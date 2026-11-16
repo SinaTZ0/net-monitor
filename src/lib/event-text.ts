@@ -37,6 +37,12 @@ export function eventDetails(event: DescribableEvent): string {
       return attempts > 1 ? m.event_detail_attempts({ count: formatNumber(attempts) }) : "";
     }
     case "config_changed": {
+      if (data.unlogged === true) {
+        return m.event_detail_unlogged({
+          added: formatNumber(asNumber(data.added)),
+          removed: formatNumber(asNumber(data.removed)),
+        });
+      }
       const count = eventCommands(event).length;
       const commands =
         count > 0 ? m.event_detail_commands({ count: formatNumber(count) }) : m.event_detail_no_commands();

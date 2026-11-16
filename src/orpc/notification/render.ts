@@ -9,6 +9,7 @@ import type { Locale } from "#/paraglide/runtime";
 // the event's fields. Written in the locale given (Persian for the channels), not the one of whoever is signed in.
 
 export type RenderableEvent = {
+  id: number;
   type: EventType;
   at: Date;
   device: { id: number; name: string } | null;
@@ -66,6 +67,18 @@ export function renderEvent({
       lines.push(m.notify_logout({ device }, o), actor);
       break;
     case "config_changed": {
+      if (data.unlogged === true) {
+        // Found by a fetch with no syslog about it (PLAN.md 3.5): who did it is unknown, the diff says what.
+        lines.push(m.notify_config_unlogged({ device }, o));
+        lines.push(
+          m.notify_config_lines(
+            { added: number.format(asNumber(data.added)), removed: number.format(asNumber(data.removed)) },
+            o,
+          ),
+          data.trigger === "manual" ? m.notify_found_manual(o) : m.notify_found_scheduled(o),
+        );
+        break;
+      }
       const commands = Array.isArray(data.commands) ? data.commands.filter((c) => typeof c === "string") : [];
       lines.push(m.notify_config_changed({ device }, o), actor);
       if (commands.length === 0) lines.push(m.notify_no_commands(o));
@@ -120,7 +133,13 @@ export function renderEvent({
   if (event.type !== "daily_report") lines.push(time.format(event.at));
   if (origin) {
     const prefix = locale === "fa" ? "" : `/${locale}`;
-    lines.push(`${origin}${prefix}${event.device ? `/devices/${event.device.id}` : "/events"}`);
+    // A configuration change opens its diff (the version holding it is fetched about 90 s after the change).
+    const path = !event.device
+      ? "/events"
+      : event.type === "config_changed"
+        ? `/configs/${event.device.id}?event=${event.id}`
+        : `/devices/${event.device.id}`;
+    lines.push(`${origin}${prefix}${path}`);
   }
   return lines.filter((line): line is string => line !== null && line !== "").join("\n");
 }

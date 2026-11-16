@@ -82,6 +82,20 @@ const poller: SnmpPoller | null = snmpOn
   : null;
 if (!snmpOn) log.warn("SNMP_AUTH_KEY or SNMP_PRIV_KEY is empty: no traffic polling");
 
+/*------ SSH ------*/
+// The simulated switches also answer the config archive's SSH fetch, which the app runs (PLAN.md 6). Off without the
+// archive's account, as the archive itself is.
+const simulatedSsh =
+  env.SIM_NETWORK && env.SWITCH_SSH_USER && env.SWITCH_SSH_PASSWORD
+    ? await (
+        await import("#/sim/ssh.server")
+      ).startSimulatedSsh({
+        db,
+        credentials: { username: env.SWITCH_SSH_USER, password: env.SWITCH_SSH_PASSWORD },
+        log: createLogger("sim"),
+      })
+    : null;
+
 /*------ Syslog ------*/
 // A relay in development stands for the switch behind it (PLAN.md 6); `env` refuses the map in production.
 const sourceMap = new Map(
@@ -183,6 +197,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   await syslog.stop();
   poller?.close();
   simulatedSnmp?.stop();
+  simulatedSsh?.stop();
   await db.$client.end();
   log.info("collector stopped");
   process.exit(0);

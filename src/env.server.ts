@@ -62,6 +62,9 @@ const envSchema = z.object({
   // The switch account the monitor itself signs in with (the config archive's SSH user, PLAN.md 3.5): its logins and
   // changes are recorded as the system's and never alert. Empty: no account is the monitor's.
   SWITCH_SSH_USER: z.string().default(""),
+  // That account's password, for the config archive's SSH fetch (PLAN.md 3.5). Empty turns the archive off. Never
+  // stored in the database or logged.
+  SWITCH_SSH_PASSWORD: z.string().default(""),
   // Encrypts the notification channels' settings (bot tokens, webhook URLs) in the database (PLAN.md 3.6). Changing it
   // makes every saved channel unreadable: enter them again. The collector doesn't send notifications, so it runs without.
   NOTIFY_SECRET_KEY: isCollector ? z.string().default("") : z.string().min(32),

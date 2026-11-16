@@ -62,6 +62,11 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions = 
   return format.format(value);
 }
 
+/** Joins words as a list in the current locale: `admin، ali و reza` in Persian, `admin, ali, and reza` in English. */
+export function formatList(values: string[]): string {
+  return new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(values);
+}
+
 /**
  * Formats a date for the current locale: the Jalali calendar with Persian digits in Persian, Gregorian in English.
  * Shown in `APP_TIME_ZONE`, like every date helper here, unless `options` names another `timeZone`.

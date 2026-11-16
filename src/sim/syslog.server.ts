@@ -57,13 +57,17 @@ export function failedLines({ user, from, attempts }: { user: string; from: stri
   }));
 }
 
-/** A typical edit: a port's description and VLAN, then `end`, which logs the `CONFIG_I`. */
-export function changeLines({ user, from, port }: { user: string; from: string; port: string }): SimLine[] {
-  const commands = [
+/** A typical edit: a port's description and VLAN. */
+export function changeCommands(port: string): string[] {
+  return [
     `interface ${longPortName(port)}`,
     `description Room-${100 + Math.floor(Math.random() * 300)}`,
-    "switchport access vlan 20",
+    `switchport access vlan ${[10, 20, 50, 160][Math.floor(Math.random() * 4)]}`,
   ];
+}
+
+/** A login, each command's CFGLOG line, then `end`, which logs the `CONFIG_I`. */
+export function changeLines({ user, from, commands }: { user: string; from: string; commands: string[] }): SimLine[] {
   return [
     ...loginLines({ user, from }),
     ...commands.map((command) => ({

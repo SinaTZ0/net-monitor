@@ -78,6 +78,8 @@ var Registry = []Setting{
 	{"SNMP_PRIV_KEY", "password:16", Stack},
 	// The monitor's own switch account (its logins never alert); the example's `nmon` when empty.
 	{"SWITCH_SSH_USER", "default", Stack},
+	// Its password, for the config archive's SSH fetch; the switch rollout sets the same one. Generated when empty.
+	{"SWITCH_SSH_PASSWORD", "password:16", Stack},
 	// Encrypts notification channel settings in the database. Generated when empty.
 	{"NOTIFY_SECRET_KEY", "secret:32:32", Stack},
 	// Optional: empty turns the wall screen (`/tv`) off; the app refuses a value shorter than 32 characters.

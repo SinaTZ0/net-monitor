@@ -682,6 +682,21 @@ open: the exit check with the real switch and a real Bale bot.
 
 ### Phase 6 — Config archive (2–3 d)
 
+**Status (2026-11-16):** built and checked against the simulated network (6). A `config_changed` event (the
+`CONFIG_I`, or a session recorded incomplete) queues `config.fetch` in its transaction, 90 s later, `stately` with the
+device as `singletonKey`; `config.fetch-all` queues every `ssh_enabled` device at 02:00 Tehran, and `/configs` has
+"Fetch all". The fetch (`src/orpc/config/ssh.server.ts`) runs `show running-config` over one SSH exec (no pager on an
+exec channel), falls back to `view full` when the output isn't a whole config, normalizes it and stores it only when its
+hash changed, with the lines added and removed; the device's latest attempt and its error are kept in `config_fetch`
+(migration 0003). A new version is linked to the latest logged change since the version before; when there is none,
+the fetch records a `config_changed` event of its own, `data.unlogged`, which alerts with `+N −M` lines. The change
+notification links to `/configs/<id>?event=<id>`, which opens the version holding that change once it's fetched; it is
+sent at once with the commands rather than held for the diff's line counts. `/configs` (switches, last change, last
+fetch and its error) and `/configs/$deviceId` (versions with who changed what, diff against the previous or any version,
+whole file, download; secrets masked with a keyed fingerprint unless shown) are admin-only. New env:
+`SWITCH_SSH_PASSWORD` (app; deploy registry `password:16`). Host keys are not pinned (Phase 8). Still open: the exit
+check against the real test switch, and whether `nmon` needs `view full` (PLAN 9).
+
 - `config.fetch` job (one per device per burst, see 3.5), normalization, hash, versions; `config.fetch-all` nightly; manual "fetch now"
   button.
 - `/configs/$deviceId` page: versions, diff between any two, download.
@@ -707,6 +722,7 @@ open: the exit check with the real switch and a real Bale bot.
 
 - Live push (LISTEN/NOTIFY → SSE) instead of polling.
 - Unsaved-config detection (running ≠ startup) as an alert.
+- Pin each switch's SSH host key on first fetch (trust on first use) and alert when it changes.
 - Availability report per device per month.
 - Drawing links on the map in edit mode.
 - Per-user TACACS+/RADIUS on the switches, so the audit log shows real people instead of a shared `admin`.
@@ -743,7 +759,9 @@ SNMP simulation has to be synthesized rather than replayed.
   (`172.31.192.1`) or, behind Docker Desktop's port proxy, `172.17.0.1`. A dev-only env map
   (`SYSLOG_DEV_SOURCE_MAP=172.17.0.1=192.168.0.24`) assigns those to the test switch. It is ignored in production.
 - **SSH config fetch** (Phase 6): a fake SSH server (ssh2 server mode) returning the redacted fixture configs, edited
-  per change, or the real test switch.
+  per change, or the real test switch. **Done in Phase 6**: one ssh2 server per simulated switch, started by
+  `pnpm collector:sim`, read by the app under `pnpm dev:sim`; `pnpm sim syslog change` edits the config it serves and
+  `pnpm sim config` edits it without syslog (README.md → Simulated Network).
 - **Still needs the real network**: everything the simulation can only imitate. Each phase's status lists its own
   real-network check.
 

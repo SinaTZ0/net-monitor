@@ -3,7 +3,16 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "#/db/client.server";
 import { device, deviceStatus, link } from "#/db/schema";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
-import { capturedLines, changeLines, failedLines, loginLines, portLines, sendSimSyslog } from "#/sim/syslog.server";
+import { changeSimConfig } from "#/sim/config.server";
+import {
+  capturedLines,
+  changeCommands,
+  changeLines,
+  failedLines,
+  loginLines,
+  portLines,
+  sendSimSyslog,
+} from "#/sim/syslog.server";
 import type { SimState } from "#/sim/network";
 
 /*===== pnpm sim =====*/
@@ -29,13 +38,20 @@ const USAGE = `Usage: pnpm sim [command]
   syslog login <switch> [user] [from]       a successful SSH login (admin from 192.168.1.10 by default)
   syslog fail <switch> [user] [from] [n]    n failed attempts (1), two log lines each, as SSH clients make
   syslog change <switch> [user] [from] [port]
-                          a login, then three commands on a port and the CONFIG_I that closes the session
+                          a login, then three commands on a port and the CONFIG_I that closes the session; the
+                          switch's config changes too, so the archive stores a new version ~90 s later
   syslog port <switch> <port> down|up       a port's LINK and LINEPROTO lines
   syslog gap <switch>     two messages with three numbers skipped between them (a lost-messages warning)
   syslog replay <switch>  the session captured from s_111 (field-data/syslog/), sent as that switch
 
+  config <switch> <command>...
+                          change the switch's config without a word in syslog (as when the messages are lost):
+                          the nightly fetch or "Fetch now" on /configs finds it as an unlogged change
+                          e.g. pnpm sim config s_413 'interface Gi0/9' 'shutdown'
+
 Switching a device off or on also sends its neighbours' port-down or port-up lines, as real switches log them.
-Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`.
+Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`. The configs live in
+.sim/configs/ (delete a file to start that switch over); the app reads them over SSH when it runs as \`pnpm dev:sim\`.
 
 A device is its name, a unique start of its name (s_413), or its address.`;
 
@@ -90,12 +106,17 @@ async function status(state: SimState): Promise<void> {
 /*------ Syslog ------*/
 /** The address of the device a CLI argument names. */
 function addressOf(arg: string | undefined): string {
+  return deviceOf(arg).address;
+}
+
+/** The device a CLI argument names; exits with the usage when there is none. */
+function deviceOf(arg: string | undefined): Row {
   if (!arg) {
     console.info(USAGE);
     process.exit(1);
   }
   const [name] = resolve(rows, [arg]);
-  return rows.find((row) => row.name === name)!.address;
+  return rows.find((row) => row.name === name)!;
 }
 
 async function syslog([scenario, target, ...rest]: string[]): Promise<void> {
@@ -113,9 +134,12 @@ async function syslog([scenario, target, ...rest]: string[]): Promise<void> {
         lines: failedLines({ user, from, attempts: Math.max(1, Number(rest[2]) || 1) }),
       });
       break;
-    case "change":
-      sent = await sendSimSyslog({ address, lines: changeLines({ user, from, port: rest[2] || "Gi0/5" }) });
+    case "change": {
+      const commands = changeCommands(rest[2] || "Gi0/5");
+      await changeSimConfig({ ...deviceOf(target), commands });
+      sent = await sendSimSyslog({ address, lines: changeLines({ user, from, commands }) });
       break;
+    }
     case "port": {
       const [port, portState] = rest;
       if (!port || (portState !== "down" && portState !== "up")) {
@@ -180,6 +204,18 @@ switch (command) {
     const names = new Set(args.length === 1 && args[0] === "all" ? state.off : resolve(rows, args));
     state.off = state.off.filter((name) => !names.has(name));
     await neighboursLog({ names: [...names], state: "up", off: new Set(state.off) });
+    break;
+  }
+  case "config": {
+    const [target, ...commands] = args;
+    if (commands.length === 0) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    await changeSimConfig({ ...deviceOf(target), commands });
+    console.info(`Changed the config of ${deviceOf(target).name}; nothing was logged.`);
+    await db.$client.end();
+    process.exit(0);
     break;
   }
   case "syslog":

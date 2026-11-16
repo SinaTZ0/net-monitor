@@ -28,7 +28,9 @@ const twItemStyles = defineStyles({
   interaction: "cursor-default outline-hidden select-none",
   focus: "focus:bg-accent focus:text-accent-foreground",
   disabled: "data-disabled:pointer-events-none data-disabled:opacity-45",
-  state: "data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive-surface",
+  // A link item to the page being shown (the narrow-screen navigation) is marked like the inline nav's current link.
+  state:
+    "aria-[current=page]:font-medium aria-[current=page]:text-brand-text data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive-surface",
   icon: "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
 });
 

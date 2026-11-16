@@ -8,13 +8,14 @@ import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { toast } from "#/components/primitive/toast/toast";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatNumber } from "#/lib/locale";
+import { downloadText } from "#/lib/download";
 import { pageMeta } from "#/lib/seo";
 import { client, orpc } from "#/orpc/client";
 import { EVENT_EXPORT_LIMIT } from "#/orpc/event/contract";
 import { m } from "#/paraglide/messages";
 import { EventFiltersBar } from "#/routes/events/components/event-filters";
 import { EventTable } from "#/routes/events/components/event-table";
-import { downloadText, eventsCsv } from "#/routes/events/csv";
+import { eventsCsv } from "#/routes/events/csv";
 import { eventsSearchSchema, toFilters } from "#/routes/events/search-params";
 import type { EventsSearch } from "#/routes/events/search-params";
 
@@ -48,6 +49,7 @@ export const Route = createFileRoute("/_site-layout/_app-layout/events")({
 function EventsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { data: page } = useSuspenseQuery(listQuery(search));
   const { data: devices = [] } = useQuery(orpc.device.list.queryOptions());
   const [exporting, setExporting] = useState(false);
@@ -102,7 +104,7 @@ function EventsPage() {
           <p>{filtered ? m.events_empty_filtered() : m.events_empty()}</p>
         </div>
       ) : (
-        <EventTable events={page.events} />
+        <EventTable events={page.events} isAdmin={isAdmin} />
       )}
 
       {/*------ Pages ------*/}
@@ -111,7 +113,7 @@ function EventsPage() {
           {search.before ? (
             <Link
               to="/events"
-              search={(prev) => ({ ...prev, before: undefined })}
+              search={{ ...search, before: undefined }}
               className={buttonVariants({ variant: "outline" })}
             >
               {m.events_newest()}
@@ -122,7 +124,7 @@ function EventsPage() {
           {page.nextBefore && (
             <Link
               to="/events"
-              search={(prev) => ({ ...prev, before: page.nextBefore ?? undefined })}
+              search={{ ...search, before: page.nextBefore ?? undefined }}
               className={buttonVariants({ variant: "outline" })}
             >
               {m.events_older()}

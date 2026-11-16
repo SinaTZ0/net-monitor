@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LogOutIcon, UserIcon } from "lucide-react";
+import { LogOutIcon, MenuIcon, UserIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
@@ -26,6 +26,7 @@ import { m } from "#/paraglide/messages";
 const NAV_ITEMS = [
   { label: m.nav_home, to: "/", admin: false },
   { label: m.nav_events, to: "/events", admin: false },
+  { label: m.nav_configs, to: "/configs", admin: true },
   { label: m.nav_topology, to: "/settings/topology", admin: true },
   { label: m.nav_notifications, to: "/settings/notifications", admin: true },
 ] as const;
@@ -33,6 +34,31 @@ const NAV_ITEMS = [
 // The current page gets the primary underline; hover and focus tint the text.
 const navItemClasses =
   "relative inline-flex h-16 items-center px-3 text-nav text-muted-foreground outline-none transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100 motion-reduce:transition-none";
+
+/*===== Narrow Screens =====*/
+
+/**
+ * Below `lg` the links don't fit beside the brand and the controls: they move into a menu. Each item is the router's
+ * link, so it navigates (and marks the current page) exactly like the inline one.
+ */
+function NavMenu({ items }: { items: readonly (typeof NAV_ITEMS)[number][] }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label={m.nav_main()} />}
+      >
+        <MenuIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        {items.map((item) => (
+          <DropdownMenuItem key={item.to} render={<Link to={item.to} activeOptions={{ exact: true }} />}>
+            {item.label()}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /*===== Account =====*/
 
@@ -68,6 +94,7 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
 /** Brand, main navigation, language switcher, theme toggle and the account menu (or a sign-in button for visitors). */
 export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
   const localeLinks = useLocaleLinks();
+  const items = NAV_ITEMS.filter((item) => !item.admin || viewer?.role === "admin");
 
   return (
     <header className="border-b bg-card">
@@ -79,8 +106,8 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
           {m.site_name()}
         </Link>
 
-        <nav aria-label={m.nav_main()} className="flex items-center">
-          {NAV_ITEMS.filter((item) => !item.admin || viewer?.role === "admin").map((item) => (
+        <nav aria-label={m.nav_main()} className="hidden items-center lg:flex">
+          {items.map((item) => (
             // The active link gets `aria-current="page"`, which the classes style. `exact` keeps "/" from matching
             // every page.
             <Link key={item.to} to={item.to} activeOptions={{ exact: true }} className={navItemClasses}>
@@ -90,6 +117,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         </nav>
 
         <div className="ms-auto flex shrink-0 items-center gap-1">
+          {viewer && <NavMenu items={items} />}
           <LocaleSwitcher links={localeLinks} />
           <ThemeToggle />
           {viewer ? (

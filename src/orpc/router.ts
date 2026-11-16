@@ -1,4 +1,12 @@
 import { collectorStatusProcedure } from "#/orpc/collector/procedure";
+import {
+  configDevicesProcedure,
+  configDiffProcedure,
+  configFetchAllProcedure,
+  configFetchNowProcedure,
+  configOverviewProcedure,
+  configTextProcedure,
+} from "#/orpc/config/procedure";
 import { deviceDetailProcedure, deviceListProcedure } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
@@ -28,6 +36,14 @@ import { tvViewProcedure } from "#/orpc/tv/procedure";
 export const router = implementer.router({
   collector: {
     status: collectorStatusProcedure,
+  },
+  config: {
+    devices: configDevicesProcedure,
+    overview: configOverviewProcedure,
+    diff: configDiffProcedure,
+    text: configTextProcedure,
+    fetchNow: configFetchNowProcedure,
+    fetchAll: configFetchAllProcedure,
   },
   device: {
     detail: deviceDetailProcedure,

@@ -68,6 +68,7 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 | `pnpm db:push`                         | Schema straight into a throwaway database, never one `db:migrate` ran |
 | `pnpm collector`                       | The collector (pings, heartbeat; PLAN.md 3.1), with `tsx`             |
 | `pnpm collector:sim`                   | The collector against the simulated network (`SIM_NETWORK=true`)      |
+| `pnpm dev:sim`                         | The app with the config archive reading the simulated switches        |
 | `pnpm sim`                             | Switches simulated devices off and on, loss, chaos (below)            |
 | `pnpm errors`                          | The error viewer on port 8000, with `go run`                          |
 | `pnpm deploy:build`                    | Rebuilds the deploy tool's binary after a change in `tools/deploy/`   |
@@ -91,6 +92,7 @@ pnpm sim reset                # everything on, no loss, no chaos, no bursts
 pnpm sim syslog change s_413  # a login, three commands on Gi0/5 and the CONFIG_I that closes the session
 pnpm sim syslog fail s_413    # a failed SSH login (two log lines, folded into one event)
 pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-data/syslog/)
+pnpm sim config s_413 'interface GigabitEthernet0/9' 'shutdown'   # a change syslog never hears of
 ```
 
 A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),
@@ -110,8 +112,15 @@ collector starts, so restart it after `pnpm db:seed:sim`.
 the switch named, to that port on this machine (`pnpm sim` lists every scenario: logins, failures, changes, port
 events, a sequence gap, the captured session). Switching a device off or on also sends its neighbours' port-down or
 port-up lines. Only `pnpm collector:sim` believes the address a simulated line claims; for the real test switch behind
-the Windows relay, map the relay's address with `SYSLOG_DEV_SOURCE_MAP`. The config fetch gets its simulation in
-Phase 6 (PLAN.md 6).
+the Windows relay, map the relay's address with `SYSLOG_DEV_SOURCE_MAP`.
+
+**SSH.** With `SWITCH_SSH_USER` and `SWITCH_SSH_PASSWORD` in `.env`, `pnpm collector:sim` also starts one SSH server per
+simulated switch (`src/sim/ssh.server.ts`, 127.0.0.1, port 16400 + the device's id) that offers only the old algorithms
+IOS 15.0 does, logs the archive's login as syslog, and prints `.sim/configs/<name>.cfg` for `show running-config`: the
+redacted s_013 config with the switch's name, address and made-up passwords. `pnpm sim syslog change` edits that file
+as well as logging the commands; `pnpm sim config` edits it silently. The app reads these servers only when it runs as
+`pnpm dev:sim` (plain `pnpm dev` would try the real addresses). Delete a file in `.sim/configs/` to start that switch
+over.
 
 ## Map and Wall Screen
 
@@ -137,6 +146,14 @@ webhook, send it a test, and choose which event types each channel gets and how 
 device and source every 5 minutes by default). Messages are in Persian; a daily report arrives at 08:00. Port events
 are sent only for ports on the map's links, and logins by the monitor's own switch account (`SWITCH_SSH_USER`) never
 alert.
+
+`/configs` (admins) is the config archive: each switch's running-config, read over SSH as `SWITCH_SSH_USER` about 90 s
+after a logged change (a burst of changes gives one read), every night at 02:00, and on "Fetch now" or "Fetch all". A
+version is stored only when the config changed (the size header, change stamps and `ntp clock-period` don't count).
+`/configs/<id>` lists the versions with who changed what, shows the diff against the version before or any other, and
+downloads one; passwords and the SNMP community are masked unless "Show passwords" is on. A change no syslog told of
+(found by a fetch) is recorded as an unlogged change and alerts like any other. The change notification links to its
+diff.
 
 Admins also get `/settings/topology`: where the switches' CDP neighbours disagree with the links (a link on another
 port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change

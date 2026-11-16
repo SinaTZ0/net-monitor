@@ -8,11 +8,12 @@ import { m } from "#/paraglide/messages";
 
 /*===== Event Table =====*/
 // One row per event: when, which device, what, who, and the details that matter for its type. A configuration
-// change's commands fold out under its row, in the switch's own left-to-right text.
+// change's commands fold out under its row, in the switch's own left-to-right text, and an admin gets a link to its
+// diff in the config archive.
 
 const dateTime = { dateStyle: "short", timeStyle: "medium" } as const;
 
-export function EventTable({ events }: { events: EventRow[] }) {
+export function EventTable({ events, isAdmin }: { events: EventRow[]; isAdmin: boolean }) {
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full min-w-3xl text-body-sm">
@@ -83,6 +84,16 @@ export function EventTable({ events }: { events: EventRow[] }) {
                     </details>
                   ) : (
                     details
+                  )}
+                  {isAdmin && row.type === "config_changed" && row.device && (
+                    <Link
+                      to="/configs/$deviceId"
+                      params={{ deviceId: String(row.device.id) }}
+                      search={{ event: row.id }}
+                      className="mt-1 block w-fit rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {m.events_view_diff()}
+                    </Link>
                   )}
                 </td>
               </tr>

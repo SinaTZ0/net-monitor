@@ -9,6 +9,7 @@
   "scripts": {
     "build": "NODE_ENV=production vite build",
     "dev": "vite dev",
+    "dev:sim": "SIM_NETWORK=true vite dev",
     "start": "node .output/server/index.mjs",
     "typecheck": "pnpm i18n:compile && pnpm generate-routes && tsc",
     "lint": "oxlint && pnpm -s lint:i18n",

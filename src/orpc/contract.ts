@@ -1,4 +1,5 @@
 import { collectorContract } from "#/orpc/collector/contract";
+import { configContract } from "#/orpc/config/contract";
 import { deviceContract } from "#/orpc/device/contract";
 import { eventContract } from "#/orpc/event/contract";
 import { mapContract } from "#/orpc/map/contract";
@@ -13,6 +14,7 @@ import { tvContract } from "#/orpc/tv/contract";
 // Source of truth for the API. The browser client is typed from this, never from the router.
 export const contract = {
   collector: collectorContract,
+  config: configContract,
   device: deviceContract,
   event: eventContract,
   map: mapContract,

@@ -410,12 +410,30 @@ export const configVersion = pgTable(
     trigger: text("trigger").notNull(),
     /** The config-change event that caused the fetch, when there was one. */
     eventId: bigint("event_id", { mode: "number" }).references(() => event.id, { onDelete: "set null" }),
+    /** Lines added and removed since the device's version before this one; null on its first. */
+    linesAdded: integer("lines_added"),
+    linesRemoved: integer("lines_removed"),
   },
   (table) => [
     index("config_version_device_id_fetched_at_idx").on(table.deviceId, table.fetchedAt),
     index("config_version_event_id_idx").on(table.eventId),
   ],
 );
+
+/**
+ * The last config fetch per device and how it went (PLAN.md 3.5), so a switch the archive can't reach shows up on
+ * `/configs` instead of only in the logs. Current only.
+ */
+export const configFetch = pgTable("config_fetch", {
+  deviceId: integer("device_id")
+    .primaryKey()
+    .references(() => device.id, { onDelete: "cascade" }),
+  attemptedAt: timestamptz("attempted_at").notNull(),
+  /** The last fetch that read a config, changed or not. */
+  succeededAt: timestamptz("succeeded_at"),
+  /** Why the last attempt failed (no secrets in it); null when it worked. */
+  error: text("error"),
+});
 
 /*===== Network: Notifications =====*/
 

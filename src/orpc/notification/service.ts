@@ -97,6 +97,7 @@ export async function deliverEvent({
 
   const event = {
     type,
+    id: row.id,
     at: row.at,
     device: row.deviceId !== null && row.deviceName !== null ? { id: row.deviceId, name: row.deviceName } : null,
     sourceIp: row.sourceIp,

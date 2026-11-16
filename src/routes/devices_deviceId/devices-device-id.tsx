@@ -85,6 +85,7 @@ function DevicePage() {
   const navigate = Route.useNavigate();
   const { data: detail } = useSuspenseQuery(deviceDetailQuery(deviceId));
   const { data: status } = useSuspenseQuery(collectorStatusQuery());
+  const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { device } = detail;
   const place = [device.buildingName, device.areaName, device.side && DEVICE_SIDE_LABEL[device.side]()]
     .filter(Boolean)
@@ -122,6 +123,16 @@ function DevicePage() {
           <span>{DEVICE_KIND_LABEL[device.kind]()}</span>
           {place && <span>{place}</span>}
           <LastUpdated status={status} />
+          {/* The archive holds the switch's passwords: only admins open it. */}
+          {isAdmin && (
+            <Link
+              to="/configs/$deviceId"
+              params={{ deviceId: String(device.id) }}
+              className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.device_config_history()}
+            </Link>
+          )}
         </div>
       </div>
       <StaleBanner status={status} />
