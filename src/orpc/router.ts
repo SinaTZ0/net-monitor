@@ -3,6 +3,7 @@ import { implementer } from "#/orpc/implementer.server";
 import { mapCampusProcedure, mapSavePositionsProcedure, mapSnapshotProcedure } from "#/orpc/map/procedure";
 import { viewerProcedure } from "#/orpc/session/procedure";
 import { siteOriginProcedure } from "#/orpc/site/procedure";
+import { trafficLinkProcedure, trafficPortProcedure } from "#/orpc/traffic/procedure";
 import { tvViewProcedure } from "#/orpc/tv/procedure";
 
 /*===== API Router =====*/
@@ -21,6 +22,10 @@ export const router = implementer.router({
   },
   site: {
     origin: siteOriginProcedure,
+  },
+  traffic: {
+    link: trafficLinkProcedure,
+    port: trafficPortProcedure,
   },
   tv: {
     view: tvViewProcedure,

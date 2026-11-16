@@ -103,7 +103,7 @@ services:
   # The long-running process that pings every device and keeps a heartbeat (PLAN.md 3.1, `src/collector.server.ts`),
   # from the app's image. Only what it uses: the database and the logging settings, no auth secrets
   # (`APP_PROCESS=collector`, `src/env.server.ts`). fping sends ICMP with the `cap_net_raw` capability Docker gives by
-  # default. Later phases publish the syslog port here (514/udp).
+  # default; SNMP goes out over UDP 161. Later phases publish the syslog port here (514/udp).
   collector:
     <<: *app-image
     # Built by `app`, like `migrate`'s.
@@ -118,6 +118,10 @@ services:
       LOG_QUERY_PARAMS: ${LOG_QUERY_PARAMS:-false}
       SENTRY_DSN: ${SENTRY_DSN:-}
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@db:5432/app
+      # SNMPv3 to the switches (PLAN.md 3.4). Empty keys turn polling off.
+      SNMP_USER: ${SNMP_USER:-nmon}
+      SNMP_AUTH_KEY: ${SNMP_AUTH_KEY:-}
+      SNMP_PRIV_KEY: ${SNMP_PRIV_KEY:-}
     # A ping round finishes within a second or two, then the collector closes its connections.
     stop_grace_period: 15s
     depends_on:

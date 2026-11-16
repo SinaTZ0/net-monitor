@@ -17,7 +17,13 @@ const USAGE = `Usage: pnpm sim [command]
   on <device>... | all    switch them back on
   loss <percent>          the chance that any one ping goes unanswered (flaps)
   chaos on|off            now and then a random device goes off by itself for 30 s to 5 min
-  reset                   everything on, no loss, no chaos
+  burst <switch> [mbps] [minutes]
+                          a large file copy to a user on the switch (600 Mbps for 5 minutes by default),
+                          carried by every link between it and the core
+  burst off               stop every burst
+  snmp off <switch>...    the switch answers ping but not SNMP: degraded after ~2 minutes
+  snmp on <switch>... | all
+  reset                   everything on, no loss, no chaos, no bursts
 
 A device is its name, a unique start of its name (s_413), or its address.`;
 
@@ -47,17 +53,24 @@ async function status(state: SimState): Promise<void> {
     .orderBy(asc(device.name));
   const outages = await readSimOutages();
   const off = new Set(state.off);
+  const snmpOff = new Set(state.snmpOff);
   const width = Math.max(0, ...rows.map((row) => row.name.length));
   for (const row of rows) {
     const switched = off.has(row.name)
       ? "OFF"
-      : outages[row.name]
-        ? `chaos off until ${outages[row.name].slice(11, 19)}`
-        : "on";
+      : snmpOff.has(row.name)
+        ? "on, SNMP off"
+        : outages[row.name]
+          ? `chaos off until ${outages[row.name].slice(11, 19)}`
+          : "on";
     const since = row.since ? ` since ${row.since.toISOString().slice(11, 19)}` : "";
     console.info(
       `${row.name.padEnd(width)}  ${row.address.padEnd(15)}  ${switched.padEnd(26)}  ${row.state ?? "unknown"}${since}`,
     );
+  }
+  const now = Date.now();
+  for (const burst of state.bursts.filter((entry) => Date.parse(entry.until) > now)) {
+    console.info(`\nburst: ${burst.mbps} Mbps to ${burst.device} until ${burst.until.slice(11, 19)}`);
   }
   console.info(`\nloss ${state.lossPercent}% · chaos ${state.chaos ? "on" : "off"} · times in UTC`);
 }
@@ -83,8 +96,40 @@ switch (command) {
   case "chaos":
     state.chaos = args[0] === "on";
     break;
+  case "burst": {
+    if (args[0] === "off") {
+      state.bursts = [];
+      break;
+    }
+    const [name] = resolve(rows, args.slice(0, 1));
+    const mbps = Number(args[1] ?? 600);
+    const minutes = Number(args[2] ?? 5);
+    if (!(mbps > 0) || !(minutes > 0)) {
+      console.error("Mbps and minutes are positive numbers.");
+      process.exit(1);
+    }
+    const now = Date.now();
+    // Ended ones are dropped here, so the list doesn't grow.
+    state.bursts = [
+      ...state.bursts.filter((burst) => Date.parse(burst.until) > now),
+      { device: name, mbps, from: new Date(now).toISOString(), until: new Date(now + minutes * 60_000).toISOString() },
+    ];
+    break;
+  }
+  case "snmp": {
+    const [mode, ...names] = args;
+    if (mode === "off") state.snmpOff = [...new Set([...state.snmpOff, ...resolve(rows, names)])];
+    else if (mode === "on") {
+      const on = new Set(names.length === 1 && names[0] === "all" ? state.snmpOff : resolve(rows, names));
+      state.snmpOff = state.snmpOff.filter((name) => !on.has(name));
+    } else {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    break;
+  }
   case "reset":
-    Object.assign(state, { off: [], lossPercent: 0, chaos: false });
+    Object.assign(state, { off: [], lossPercent: 0, chaos: false, bursts: [], snmpOff: [] });
     break;
   default:
     console.info(USAGE);

@@ -13,6 +13,7 @@ import {
   updateAreaBox,
   updateDevicePosition,
 } from "#/orpc/map/repository";
+import { readLatestLinkTraffic } from "#/orpc/traffic/service";
 
 /*===== Campus =====*/
 function emptyCounts(): StateCounts {
@@ -26,6 +27,7 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
     countDeviceStates({ db }),
     findInterBuildingLinks({ db }),
   ]);
+  const traffic = await readLatestLinkTraffic({ db, linkIds: links.map((row) => row.id) });
 
   const summaries = new Map(buildings.map((row) => [row.id, { ...row, switches: emptyCounts(), aps: emptyCounts() }]));
   for (const row of counts) {
@@ -53,6 +55,7 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
         port: row.bPort,
         state: (row.bState ?? "unknown") as DeviceState,
       },
+      traffic: traffic.get(row.id) ?? null,
     })),
   };
 }
@@ -61,8 +64,8 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
 type SnapshotResult = { kind: "success"; snapshot: MapSnapshot } | { kind: "not-found" };
 
 /**
- * One building's map in one call (PLAN.md 3.7): its floors, its devices with their states, the links that touch them,
- * and the other buildings' devices at the far end of those links.
+ * One building's map in one call (PLAN.md 3.7): its floors, its devices with their states, the links that touch them
+ * with their traffic now, and the other buildings' devices at the far end of those links.
  */
 export async function readMapSnapshot({
   db,
@@ -82,7 +85,10 @@ export async function readMapSnapshot({
   const foreignIds = [
     ...new Set(links.flatMap((row) => [row.aDeviceId, row.bDeviceId]).filter((id) => id !== null && !ids.has(id))),
   ] as number[];
-  const foreign = foreignIds.length > 0 ? await findDevicesByIds({ db, ids: foreignIds }) : [];
+  const [foreign, traffic] = await Promise.all([
+    foreignIds.length > 0 ? findDevicesByIds({ db, ids: foreignIds }) : [],
+    readLatestLinkTraffic({ db, linkIds: links.map((row) => row.id) }),
+  ]);
 
   return {
     kind: "success",
@@ -91,7 +97,7 @@ export async function readMapSnapshot({
       buildings,
       areas: areas.map(toMapArea),
       devices: [...devices, ...foreign].map(toMapDevice),
-      links: links.map(toMapLink),
+      links: links.map((row) => toMapLink({ ...row, traffic: traffic.get(row.id) ?? null })),
     },
   };
 }

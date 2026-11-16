@@ -38,6 +38,18 @@ const envSchema = z.object({
   // Development without the switches (PLAN.md 6): the collector asks the simulated network (`src/sim/`) instead of
   // pinging. Refused in production, where it would show a made-up network as the real one.
   SIM_NETWORK: z.stringbool().default(false),
+  // The collector's SNMPv3 user on every switch (PLAN.md 3.4, 4.1: `snmp-server user nmon MON v3 auth sha <auth> priv
+  // aes 128 <priv>`). An empty key turns SNMP polling off: the map then shows reachability only. The simulated network
+  // (`SIM_NETWORK`) answers to the same user. SNMPv3 needs keys of at least 8 characters.
+  SNMP_USER: z.string().default("nmon"),
+  SNMP_AUTH_KEY: z
+    .string()
+    .regex(/^(.{8,})?$/, "empty, or at least 8 characters")
+    .default(""),
+  SNMP_PRIV_KEY: z
+    .string()
+    .regex(/^(.{8,})?$/, "empty, or at least 8 characters")
+    .default(""),
   // The read-only key in the wall screen's link (`/tv?token=…`, PLAN.md 3.7). Empty turns `/tv` off; changing it
   // revokes every link handed out. Letters, digits and `-._~`, so it fits in a URL as it is.
   TV_TOKEN: z

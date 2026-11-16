@@ -136,5 +136,8 @@
   "tv_missing_details": "This page opens with a link that holds the screen's key. Ask the system's administrator for it.",
   "tv_denied_title": "This screen's link doesn't work",
   "tv_denied_details": "Its key is wrong or has been revoked. Ask the system's administrator for a new link.",
-  "tv_offline": "Can't reach the server; showing the last data received."
+  "tv_offline": "Can't reach the server; showing the last data received.",
+  "traffic_unit_kbps": "kb/s",
+  "traffic_unit_mbps": "Mb/s",
+  "traffic_unit_gbps": "Gb/s"
 }

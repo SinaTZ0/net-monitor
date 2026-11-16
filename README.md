@@ -85,13 +85,24 @@ pnpm sim off s_413            # s_413 goes down after 3 rounds (~30 s); s_411, s
 pnpm sim on all               # back up after 2 rounds
 pnpm sim loss 30              # 30% of pings unanswered: flaps the state machine has to ride out
 pnpm sim chaos on             # now and then a random device goes off by itself for 30 s to 5 min
-pnpm sim reset                # everything on, no loss, no chaos
+pnpm sim burst s_411 600 5    # a 600 Mbps file copy to a user on s_411 for 5 minutes: s_411 → s_412 → s_413 → core
+pnpm sim snmp off s_111       # s_111 answers ping but not SNMP: degraded after ~2 minutes
+pnpm sim reset                # everything on, no loss, no chaos, no bursts
 ```
 
 A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),
 which the collector reads every round. The seed only adds and updates: devices from an earlier topology stay, so empty
-the database first (`pnpm db:reset`, then `pnpm db:seed`) to start from the simulated network alone. SNMP, syslog and
-the config fetch get their simulation in the phases that add them (PLAN.md 6).
+the database first (`pnpm db:reset`, then `pnpm db:seed`) to start from the simulated network alone.
+
+**SNMP.** `pnpm collector:sim` also starts one real SNMPv3 agent per simulated switch (`src/sim/snmp.server.ts`) on
+`127.0.0.1`, port 16100 + the device's id, answering to `SNMP_USER` / `SNMP_AUTH_KEY` / `SNMP_PRIV_KEY` from `.env`, so
+the poller runs as it will against the switches. Users on the access ports and APs download and upload on a daily curve
+(busiest at 11:00 Tehran time), and every port toward the core carries the users behind it. A switch that is switched off
+stops answering and reboots when it comes back (uptime and counters from zero). CDP matches the links in the database,
+with three planted differences for the topology check: s_111 is really on the core's Gi1/0/16, an unlisted `s_414`
+hangs off s_413's Gi0/20, and an IP phone answers on n_412's Gi0/10. The agents read the devices and links when the
+collector starts, so restart it after `pnpm db:seed:sim`. Syslog and the config fetch get their simulation in the
+phases that add them (PLAN.md 6).
 
 ## Map and Wall Screen
 

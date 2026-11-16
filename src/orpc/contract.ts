@@ -2,6 +2,7 @@ import { collectorContract } from "#/orpc/collector/contract";
 import { mapContract } from "#/orpc/map/contract";
 import { sessionContract } from "#/orpc/session/contract";
 import { siteContract } from "#/orpc/site/contract";
+import { trafficContract } from "#/orpc/traffic/contract";
 import { tvContract } from "#/orpc/tv/contract";
 
 /*===== API Contract =====*/
@@ -11,5 +12,6 @@ export const contract = {
   map: mapContract,
   session: sessionContract,
   site: siteContract,
+  traffic: trafficContract,
   tv: tvContract,
 };

@@ -13,6 +13,17 @@ export const simStateSchema = z.object({
   lossPercent: z.number().min(0).max(100).default(0),
   /** Now and then a random device goes off by itself for 30 s to 5 min. */
   chaos: z.boolean().default(false),
+  /** Switches that answer ping but not SNMP (a wrong key, an ACL): they turn `degraded` after a few polls. */
+  snmpOff: z.array(z.string()).default([]),
+  /**
+   * Large file copies (`pnpm sim burst`): extra download to a user on the switch, which every link between it and the
+   * core carries too. For checking that traffic shows on the map within ~30 s (PLAN.md Phase 4's exit check).
+   */
+  bursts: z
+    .array(
+      z.object({ device: z.string(), mbps: z.number().positive(), from: z.iso.datetime(), until: z.iso.datetime() }),
+    )
+    .default([]),
 });
 export type SimState = z.infer<typeof simStateSchema>;
 

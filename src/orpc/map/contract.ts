@@ -19,6 +19,22 @@ const stateCountsSchema = z.object({
 
 export type StateCounts = z.infer<typeof stateCountsSchema>;
 
+/**
+ * A link's traffic now (PLAN.md 3.4): down is away from the core, up toward it, in bits per second. Null when there is
+ * no fresh sample: no SNMP on the measured end, that switch down, or the poller stopped.
+ */
+const linkTrafficSchema = z
+  .object({
+    downBps: z.number(),
+    upBps: z.number(),
+    /** What utilisation is measured against: the link's override, else its measured port's speed; null if unknown. */
+    speedMbps: z.number().nullable(),
+    at: z.date(),
+  })
+  .nullable();
+
+export type LinkTraffic = z.infer<typeof linkTrafficSchema>;
+
 /*===== Campus =====*/
 const campusBuildingSchema = z.object({
   id: z.int(),
@@ -41,7 +57,7 @@ const campusSchema = z.object({
   /** In the order the campus view lays them out (`building.sort`, then name). */
   buildings: z.array(campusBuildingSchema),
   /** Links whose two ends are in different buildings. */
-  links: z.array(z.object({ id: z.int(), a: campusLinkEndSchema, b: campusLinkEndSchema })),
+  links: z.array(z.object({ id: z.int(), a: campusLinkEndSchema, b: campusLinkEndSchema, traffic: linkTrafficSchema })),
 });
 
 export type Campus = z.infer<typeof campusSchema>;
@@ -89,6 +105,7 @@ const mapLinkSchema = z.object({
   bPort: z.string().nullable(),
   kind: z.enum(LINK_KINDS),
   members: z.object({ a: z.array(z.string()), b: z.array(z.string()) }).nullable(),
+  traffic: linkTrafficSchema,
 });
 
 export type MapLink = z.infer<typeof mapLinkSchema>;

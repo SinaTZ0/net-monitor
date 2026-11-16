@@ -72,6 +72,10 @@ var Registry = []Setting{
 	{"NPM_REGISTRY", "registry", Stack},
 	{"POSTGRES_PASSWORD", "secret:32", Stack},
 	{"BETTER_AUTH_SECRET", "secret:32:32", Stack},
+	// The collector's SNMPv3 user; the rollout configures the switches with the same keys. Generated when empty.
+	{"SNMP_USER", "default", Stack},
+	{"SNMP_AUTH_KEY", "password:16", Stack},
+	{"SNMP_PRIV_KEY", "password:16", Stack},
 	// Optional: empty turns the wall screen (`/tv`) off; the app refuses a value shorter than 32 characters.
 	{"TV_TOKEN", "optional", Stack},
 	// Overrides `compose.prod.yaml` reads but the example leaves out; Compose has a default for each.
