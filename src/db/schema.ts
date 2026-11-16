@@ -486,6 +486,16 @@ export const collectorHeartbeat = pgTable(
   (table) => [check("collector_heartbeat_single_row", sql`${table.id} = 1`)],
 );
 
+/** A topology difference an admin chose to ignore (`/settings/topology`, PLAN.md 3.9): an IP phone on CDP, a known gap. */
+export const topologyIgnore = pgTable("topology_ignore", {
+  /** The difference's key, built from what it is about (`unknown:<device>:<port>:<neighbour>`), so it stays ignored. */
+  key: text("key").primaryKey(),
+  /** What the difference said when it was ignored, for the list of ignored ones. */
+  summary: text("summary").notNull(),
+  ignoredBy: text("ignored_by").references(() => user.id, { onDelete: "set null" }),
+  ignoredAt: timestamptz("ignored_at").notNull().defaultNow(),
+});
+
 /*===== Deploy Steps =====*/
 // The server's record of the deploy steps it ran (`deploy/steps/`, docs/deployment.md → Deploy Steps). Only the deploy
 // tool reads and writes it, through psql; the app never does. It lives in the database so that a restored dump rolls

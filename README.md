@@ -112,6 +112,17 @@ links between their ports, and the core as small port tags beside each switch, l
 every 10 s and show a banner when the collector has gone quiet. Saved positions come from the topology file or from an
 admin's Arrange mode; what has none (a new building, a new switch) is laid out automatically.
 
+A line on the map is as wide as its traffic and coloured by how full the link is (under 30%, under 70%, above), with
+`↓down ↑up` on it (down is away from the core); hover it for the last hour, click it for its chart. A device's page
+(`/devices/<id>`, from its sheet on the map) has every port with its traffic and errors, a chart per port and its
+recent events. The collector polls the map's ports every 30 s and every other port every 5 minutes (SNMPv3,
+`SNMP_USER` / `SNMP_AUTH_KEY` / `SNMP_PRIV_KEY`); `traffic.rollup` keeps 5-minute averages for 400 days and
+`retention.prune` deletes old history nightly.
+
+Admins also get `/settings/topology`: where the switches' CDP neighbours disagree with the links (a link on another
+port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change
+the map, or ignore it.
+
 `/tv?token=<TV_TOKEN>` shows every building's map on a wall screen without signing in, read-only; add `&rotate=30` to
 show one building at a time, 30 s each. It is off while `TV_TOKEN` is empty, and changing the token revokes every link
 handed out (`openssl rand -hex 24` makes one).

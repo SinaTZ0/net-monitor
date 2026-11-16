@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { Button } from "#/components/primitive/button/button";
+import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { formatDate, formatNumber } from "#/lib/locale";
@@ -94,14 +94,13 @@ function DeviceDetails({
 
       {device.kind !== "ap" && (
         <div className="px-6">
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }} />}
+          <Link
+            to="/devices/$deviceId"
+            params={{ deviceId: String(device.id) }}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             {m.device_open_page()}
-          </Button>
+          </Link>
         </div>
       )}
 

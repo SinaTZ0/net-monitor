@@ -22,7 +22,11 @@ import { m } from "#/paraglide/messages";
 /*===== Navigation =====*/
 
 // Message functions, not their text: called in render, so each request gets its own locale's labels.
-const NAV_ITEMS = [{ label: m.nav_home, to: "/" }] as const;
+// `admin`: shown to admins only (the page itself is guarded by `admin_layout` and its procedures).
+const NAV_ITEMS = [
+  { label: m.nav_home, to: "/", admin: false },
+  { label: m.nav_topology, to: "/settings/topology", admin: true },
+] as const;
 
 // The current page gets the primary underline; hover and focus tint the text.
 const navItemClasses =
@@ -74,7 +78,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
         </Link>
 
         <nav aria-label={m.nav_main()} className="flex items-center">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.admin || viewer?.role === "admin").map((item) => (
             // The active link gets `aria-current="page"`, which the classes style. `exact` keeps "/" from matching
             // every page.
             <Link key={item.to} to={item.to} activeOptions={{ exact: true }} className={navItemClasses}>

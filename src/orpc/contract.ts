@@ -3,6 +3,7 @@ import { deviceContract } from "#/orpc/device/contract";
 import { mapContract } from "#/orpc/map/contract";
 import { sessionContract } from "#/orpc/session/contract";
 import { siteContract } from "#/orpc/site/contract";
+import { topologyContract } from "#/orpc/topology/contract";
 import { trafficContract } from "#/orpc/traffic/contract";
 import { tvContract } from "#/orpc/tv/contract";
 
@@ -14,6 +15,7 @@ export const contract = {
   map: mapContract,
   session: sessionContract,
   site: siteContract,
+  topology: topologyContract,
   traffic: trafficContract,
   tv: tvContract,
 };

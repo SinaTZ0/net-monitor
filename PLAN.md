@@ -285,8 +285,9 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
   The second building (no diagram yet) gets an automatic layout: one row per floor, south on the left, north on the
   right, chains in CDP order. Arrange it in edit mode, or draw it in draw.io and import it the same way.
 
-**Charts**: a light time-series library (uPlot or Recharts, decided in Phase 5). Read the raw table for ≤ 24 h and the
-5-minute rollup beyond that.
+**Charts**: decided in Phase 4: no library. Two series of a few hundred points are a small SVG component
+(`src/components/shared/traffic-chart/`) that keeps the app's fonts, Persian digits and theme tokens, with a crosshair,
+a keyboard range input and a table view. Read the raw table for ≤ 24 h and the 5-minute rollup beyond that.
 
 ### 3.8 Data model (Drizzle, Postgres)
 
@@ -636,6 +637,16 @@ between the two cores as a pair of tags above each map. Still open: the exit che
 
 ### Phase 4 — Bandwidth (3–4 d)
 
+**Status (2026-11-16):** built against the simulated network (6), whose switches are now real SNMPv3 agents
+(`src/sim/snmp.server.ts`). The collector discovers ports (hourly and after a reboot), polls the map's ports every
+30 s and the rest every 5 min, reads CDP hourly, and turns a switch `degraded` after four failed fast polls; rates use
+`sysUpTime` and drop readings across a reboot, a counter reset or a gap (`src/collector/traffic-rate.ts`, tested).
+`traffic.rollup` and `retention.prune` run as jobs. The map's lines show width, utilisation colour and `↓down ↑up`
+labels, a hover sparkline and a link chart; `/devices/$deviceId` has ports, charts and events; `/settings/topology`
+shows CDP drift with accept and ignore (`topology_ignore` table). Charts are a small SVG component, not a library
+(3.7). Not done: "devices that answer ping but aren't in the DB" (needs a ping sweep). Still open: the exit check
+against the real network.
+
 - SNMP discovery (interfaces, CDP) and the fast/slow pollers. Rate calculation with reboot/gap handling, unit-tested
   against fixtures.
 - `traffic.rollup` (every 5 min) and `retention.prune` (nightly) jobs.
@@ -707,7 +718,8 @@ SNMP simulation has to be synthesized rather than replayed.
 - **SNMP** (Phase 4): no recordings exist, so the agent is synthesized: an in-process `net-snmp` agent (it has an
   agent mode) or [snmpsim](https://github.com/lextudio/snmpsim) with generated `.snmprec` files, serving `sysDescr`,
   `sysUpTime`, the IF-MIB names and 64-bit counters that grow with a daily traffic curve, and CDP neighbours that
-  match `topology/simulated.json`. A device switched off in `pnpm sim` stops answering SNMP too. Decide in Phase 4.
+  match `topology/simulated.json`. A device switched off in `pnpm sim` stops answering SNMP too. **Done in Phase 4**
+  with in-process net-snmp agents (README.md → Simulated Network), plus `pnpm sim burst` and `pnpm sim snmp off`.
 - **Syslog** (Phase 5): `scripts/syslog-replay.ts` sends the fixture lines over UDP with chosen source IPs (from inside
   the dev network) or a `--as <device-ip>` override honoured only in development; a generator for logins and config
   changes on simulated devices.
