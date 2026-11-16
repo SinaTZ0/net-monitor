@@ -25,6 +25,12 @@ async function inRollback(fn: (tx: Database) => Promise<void>): Promise<void> {
     });
 }
 
+/** A stand-in for fping: every test address answers in 1.5 ms, or none does. */
+function answers(alive: boolean) {
+  return async (addresses: string[]) =>
+    new Map(addresses.map((address) => [address, alive && address.startsWith("192.0.2.") ? 1.5 : null]));
+}
+
 afterAll(async () => {
   await db.$client.end();
 });
@@ -50,8 +56,6 @@ describe("runPingRound", () => {
 
       /*------ Both Answer, Then Neither ------*/
       const hits: HitCounts = new Map();
-      const answers = (alive: boolean) => async (addresses: string[]) =>
-        new Map(addresses.map((address) => [address, alive && address.startsWith("192.0.2.") ? 1.5 : null]));
       await runPingRound({ db: tx, hits, ping: answers(true) });
       const [upSince] = await tx.select().from(deviceStatus).where(eq(deviceStatus.deviceId, parent.id));
       for (let round = 0; round < 4; round++) await runPingRound({ db: tx, hits, ping: answers(false) });
