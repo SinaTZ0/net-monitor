@@ -4,6 +4,11 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "#/db/client.server";
 import { area, building, device, deviceStatus, event, link } from "#/db/schema";
 
+/*===== Devices =====*/
+export async function findDeviceNames({ db }: { db: Database }) {
+  return db.select({ id: device.id, name: device.name, kind: device.kind }).from(device).orderBy(device.name);
+}
+
 /*===== Device =====*/
 export async function findDeviceSummary({ db, deviceId }: { db: Database; deviceId: number }) {
   const [row] = await db

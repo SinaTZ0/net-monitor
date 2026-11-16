@@ -1,8 +1,9 @@
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
-import { device, deviceStatus } from "#/db/schema";
+import { device, deviceStatus, link } from "#/db/schema";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
+import { capturedLines, changeLines, failedLines, loginLines, portLines, sendSimSyslog } from "#/sim/syslog.server";
 import type { SimState } from "#/sim/network";
 
 /*===== pnpm sim =====*/
@@ -24,6 +25,17 @@ const USAGE = `Usage: pnpm sim [command]
   snmp off <switch>...    the switch answers ping but not SNMP: degraded after ~2 minutes
   snmp on <switch>... | all
   reset                   everything on, no loss, no chaos, no bursts
+
+  syslog login <switch> [user] [from]       a successful SSH login (admin from 192.168.1.10 by default)
+  syslog fail <switch> [user] [from] [n]    n failed attempts (1), two log lines each, as SSH clients make
+  syslog change <switch> [user] [from] [port]
+                          a login, then three commands on a port and the CONFIG_I that closes the session
+  syslog port <switch> <port> down|up       a port's LINK and LINEPROTO lines
+  syslog gap <switch>     two messages with three numbers skipped between them (a lost-messages warning)
+  syslog replay <switch>  the session captured from s_111 (field-data/syslog/), sent as that switch
+
+Switching a device off or on also sends its neighbours' port-down or port-up lines, as real switches log them.
+Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`.
 
 A device is its name, a unique start of its name (s_413), or its address.`;
 
@@ -75,6 +87,82 @@ async function status(state: SimState): Promise<void> {
   console.info(`\nloss ${state.lossPercent}% · chaos ${state.chaos ? "on" : "off"} · times in UTC`);
 }
 
+/*------ Syslog ------*/
+/** The address of the device a CLI argument names. */
+function addressOf(arg: string | undefined): string {
+  if (!arg) {
+    console.info(USAGE);
+    process.exit(1);
+  }
+  const [name] = resolve(rows, [arg]);
+  return rows.find((row) => row.name === name)!.address;
+}
+
+async function syslog([scenario, target, ...rest]: string[]): Promise<void> {
+  const address = addressOf(target);
+  const user = rest[0] || "admin";
+  const from = rest[1] || "192.168.1.10";
+  let sent: number;
+  switch (scenario) {
+    case "login":
+      sent = await sendSimSyslog({ address, lines: loginLines({ user, from }) });
+      break;
+    case "fail":
+      sent = await sendSimSyslog({
+        address,
+        lines: failedLines({ user, from, attempts: Math.max(1, Number(rest[2]) || 1) }),
+      });
+      break;
+    case "change":
+      sent = await sendSimSyslog({ address, lines: changeLines({ user, from, port: rest[2] || "Gi0/5" }) });
+      break;
+    case "port": {
+      const [port, portState] = rest;
+      if (!port || (portState !== "down" && portState !== "up")) {
+        console.info(USAGE);
+        process.exit(1);
+      }
+      sent = await sendSimSyslog({ address, lines: portLines({ port, state: portState }) });
+      break;
+    }
+    case "gap":
+      sent = await sendSimSyslog({ address, lines: portLines({ port: "Gi0/9", state: "up" }), skip: 3 });
+      break;
+    case "replay":
+      sent = await sendSimSyslog({ address, raw: capturedLines() });
+      break;
+    default:
+      console.info(USAGE);
+      process.exit(1);
+  }
+  console.info(`Sent ${sent} syslog lines as ${address}.`);
+}
+
+/** The switches at the other end of each device's links log their port going down or up, if they are on. */
+async function neighboursLog({ names, state, off }: { names: string[]; state: "up" | "down"; off: Set<string> }) {
+  const all = await db
+    .select({ id: device.id, name: device.name, address: device.mgmtIp, kind: device.kind })
+    .from(device);
+  const byName = new Map(all.map((row) => [row.name, row]));
+  const byId = new Map(all.map((row) => [row.id, row]));
+  const links = await db.select().from(link);
+  for (const name of names) {
+    const switched = byName.get(name);
+    if (!switched) continue;
+    for (const row of links) {
+      const [otherId, otherPort] =
+        row.aDeviceId === switched.id
+          ? [row.bDeviceId, row.bPort]
+          : row.bDeviceId === switched.id
+            ? [row.aDeviceId, row.aPort]
+            : [null, null];
+      const other = otherId === null ? undefined : byId.get(otherId);
+      if (!other || !otherPort || off.has(other.name) || other.kind === "ap") continue;
+      await sendSimSyslog({ address: other.address, lines: portLines({ port: otherPort, state }) });
+    }
+  }
+}
+
 const state = await readSimState();
 const [command, ...args] = process.argv.slice(2);
 const rows = await db.select({ name: device.name, address: device.mgmtIp }).from(device);
@@ -82,14 +170,23 @@ const rows = await db.select({ name: device.name, address: device.mgmtIp }).from
 switch (command) {
   case undefined:
     break;
-  case "off":
-    state.off = [...new Set([...state.off, ...resolve(rows, args)])];
+  case "off": {
+    const names = resolve(rows, args);
+    state.off = [...new Set([...state.off, ...names])];
+    await neighboursLog({ names, state: "down", off: new Set(state.off) });
     break;
+  }
   case "on": {
     const names = new Set(args.length === 1 && args[0] === "all" ? state.off : resolve(rows, args));
     state.off = state.off.filter((name) => !names.has(name));
+    await neighboursLog({ names: [...names], state: "up", off: new Set(state.off) });
     break;
   }
+  case "syslog":
+    await syslog(args);
+    await db.$client.end();
+    process.exit(0);
+    break;
   case "loss":
     state.lossPercent = Math.min(100, Math.max(0, Number(args[0]) || 0));
     break;

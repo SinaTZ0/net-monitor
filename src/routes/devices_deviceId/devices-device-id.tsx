@@ -8,7 +8,9 @@ import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/c
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
 import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
-import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL, EVENT_TYPE_LABEL } from "#/lib/device-labels";
+import { EventTypeLabel } from "#/components/shared/event-type/event-type";
+import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
+import { eventActor, eventDetails } from "#/lib/event-text";
 import { collectorStatusQuery } from "#/lib/live-queries";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { orNotFound } from "#/lib/not-found";
@@ -218,7 +220,16 @@ function DevicePage() {
 
       {/*===== Events =====*/}
       <section className="flex flex-col gap-3">
-        <h2 className="text-h3">{m.device_events_title()}</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-h3">{m.device_events_title()}</h2>
+          <Link
+            to="/events"
+            search={{ device: detail.device.id }}
+            className="rounded-sm text-body-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.device_events_all()}
+          </Link>
+        </div>
         {detail.events.length === 0 ? (
           <p className="text-body-sm text-muted-foreground">{m.device_events_empty()}</p>
         ) : (
@@ -226,10 +237,15 @@ function DevicePage() {
             {detail.events.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 py-2 last:border-b-0"
+                className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b px-4 py-2 text-body-sm last:border-b-0"
               >
-                <span className="text-body-sm text-foreground">{EVENT_TYPE_LABEL[entry.type]()}</span>
-                <time dateTime={entry.at.toISOString()} className="text-caption text-muted-foreground">
+                <EventTypeLabel type={entry.type} className="text-foreground" />
+                {[eventActor(entry), eventDetails(entry)].filter(Boolean).map((text) => (
+                  <span key={text} className="text-muted-foreground">
+                    {text}
+                  </span>
+                ))}
+                <time dateTime={entry.at.toISOString()} className="ms-auto text-caption text-muted-foreground">
                   {formatDate(entry.at, dateTime)}
                 </time>
               </li>

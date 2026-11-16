@@ -50,6 +50,21 @@ const envSchema = z.object({
     .string()
     .regex(/^(.{8,})?$/, "empty, or at least 8 characters")
     .default(""),
+  // The UDP port the collector receives syslog on (PLAN.md 3.2). The container runs as a user that can't bind 514, so it
+  // listens here and Compose publishes 514 to it; in development the switches' relay sends here.
+  SYSLOG_PORT: z.coerce.number().int().min(1).max(65535).default(5514),
+  // Development only: senders whose address isn't the switch's, as `relay=switch` pairs (`172.17.0.1=192.168.0.24`):
+  // the Windows relay or Docker Desktop's port proxy hide the real source (PLAN.md 6). Refused in production.
+  SYSLOG_DEV_SOURCE_MAP: z
+    .string()
+    .regex(/^([\d.]+=[\d.]+(,[\d.]+=[\d.]+)*)?$/, "empty, or address=address pairs separated by commas")
+    .default(""),
+  // The switch account the monitor itself signs in with (the config archive's SSH user, PLAN.md 3.5): its logins and
+  // changes are recorded as the system's and never alert. Empty: no account is the monitor's.
+  SWITCH_SSH_USER: z.string().default(""),
+  // Encrypts the notification channels' settings (bot tokens, webhook URLs) in the database (PLAN.md 3.6). Changing it
+  // makes every saved channel unreadable: enter them again. The collector doesn't send notifications, so it runs without.
+  NOTIFY_SECRET_KEY: isCollector ? z.string().default("") : z.string().min(32),
   // The read-only key in the wall screen's link (`/tv?token=…`, PLAN.md 3.7). Empty turns `/tv` off; changing it
   // revokes every link handed out. Letters, digits and `-._~`, so it fits in a URL as it is.
   TV_TOKEN: z
@@ -67,6 +82,9 @@ if (!parsed.success) {
 }
 if (parsed.data.NODE_ENV === "production" && parsed.data.SIM_NETWORK) {
   throw new Error("SIM_NETWORK is for development only: unset it in production.");
+}
+if (parsed.data.NODE_ENV === "production" && parsed.data.SYSLOG_DEV_SOURCE_MAP) {
+  throw new Error("SYSLOG_DEV_SOURCE_MAP is for development only: unset it in production.");
 }
 
 /**

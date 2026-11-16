@@ -10,10 +10,14 @@ import {
   findDevicesByIds,
   findInterBuildingLinks,
   findLinksOf,
+  findRecentActivity,
   updateAreaBox,
   updateDevicePosition,
 } from "#/orpc/map/repository";
 import { readLatestLinkTraffic } from "#/orpc/traffic/service";
+
+/** A node's badges count what happened this long ago and since (PLAN.md 3.7: "logins or changes in the last hour"). */
+const ACTIVITY_WINDOW_MS = 60 * 60_000;
 
 /*===== Campus =====*/
 function emptyCounts(): StateCounts {
@@ -85,9 +89,10 @@ export async function readMapSnapshot({
   const foreignIds = [
     ...new Set(links.flatMap((row) => [row.aDeviceId, row.bDeviceId]).filter((id) => id !== null && !ids.has(id))),
   ] as number[];
-  const [foreign, traffic] = await Promise.all([
+  const [foreign, traffic, activity] = await Promise.all([
     foreignIds.length > 0 ? findDevicesByIds({ db, ids: foreignIds }) : [],
     readLatestLinkTraffic({ db, linkIds: links.map((row) => row.id) }),
+    findRecentActivity({ db, deviceIds: [...ids], since: new Date(Date.now() - ACTIVITY_WINDOW_MS) }),
   ]);
 
   return {
@@ -96,7 +101,7 @@ export async function readMapSnapshot({
       building: current,
       buildings,
       areas: areas.map(toMapArea),
-      devices: [...devices, ...foreign].map(toMapDevice),
+      devices: [...devices, ...foreign].map((row) => toMapDevice(row, activity.get(row.id))),
       links: links.map((row) => toMapLink({ ...row, traffic: traffic.get(row.id) ?? null })),
     },
   };

@@ -25,7 +25,9 @@ import { m } from "#/paraglide/messages";
 // `admin`: shown to admins only (the page itself is guarded by `admin_layout` and its procedures).
 const NAV_ITEMS = [
   { label: m.nav_home, to: "/", admin: false },
+  { label: m.nav_events, to: "/events", admin: false },
   { label: m.nav_topology, to: "/settings/topology", admin: true },
+  { label: m.nav_notifications, to: "/settings/notifications", admin: true },
 ] as const;
 
 // The current page gets the primary underline; hover and focus tint the text.

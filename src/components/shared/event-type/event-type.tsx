@@ -1,0 +1,55 @@
+import {
+  BanIcon,
+  CircleArrowDownIcon,
+  CircleArrowUpIcon,
+  CircleSlashIcon,
+  ClipboardListIcon,
+  KeyRoundIcon,
+  LogOutIcon,
+  MessageSquareWarningIcon,
+  PencilLineIcon,
+  PlugIcon,
+  SaveIcon,
+  ShieldAlertIcon,
+  TriangleAlertIcon,
+  UnplugIcon,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+import { EVENT_TYPE_LABEL } from "#/lib/device-labels";
+import type { EventType } from "#/lib/network-constants";
+import { cn } from "#/lib/utils";
+
+/*===== Event Type =====*/
+// An event's type as an icon and its word, wherever events are listed (the audit log, the device page, the map's
+// sheet). Bad news is red, a warning amber, a recovery green; the word always comes with the colour
+// (docs/frontend/app-identity.md → Constraints).
+
+export const EVENT_TYPE_LOOK: Record<EventType, { icon: LucideIcon; text: string }> = {
+  login_success: { icon: KeyRoundIcon, text: "text-foreground" },
+  login_failed: { icon: ShieldAlertIcon, text: "text-destructive" },
+  logout: { icon: LogOutIcon, text: "text-muted-foreground" },
+  config_changed: { icon: PencilLineIcon, text: "text-foreground" },
+  config_saved: { icon: SaveIcon, text: "text-muted-foreground" },
+  device_down: { icon: CircleArrowDownIcon, text: "text-destructive" },
+  device_up: { icon: CircleArrowUpIcon, text: "text-success" },
+  device_unreachable: { icon: CircleSlashIcon, text: "text-muted-foreground" },
+  port_down: { icon: UnplugIcon, text: "text-destructive" },
+  port_up: { icon: PlugIcon, text: "text-success" },
+  port_errdisabled: { icon: BanIcon, text: "text-warning" },
+  syslog_gap: { icon: MessageSquareWarningIcon, text: "text-warning" },
+  collector_stale: { icon: TriangleAlertIcon, text: "text-warning" },
+  daily_report: { icon: ClipboardListIcon, text: "text-muted-foreground" },
+};
+
+/** The type's icon in its colour, then its word in the text colour. */
+export function EventTypeLabel({ type, className }: { type: EventType; className?: string }) {
+  const look = EVENT_TYPE_LOOK[type];
+  const Icon = look.icon;
+  return (
+    <span className={cn("inline-flex items-center gap-2", className)}>
+      <Icon aria-hidden className={cn("size-4 shrink-0", look.text)} />
+      {EVENT_TYPE_LABEL[type]()}
+    </span>
+  );
+}

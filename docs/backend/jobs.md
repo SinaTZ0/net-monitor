@@ -28,14 +28,15 @@ export const discardMediaJob = defineJob({
 });
 ```
 
-| Field             | What it is                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `name`            | The queue's name, `<feature>.<what-it-does>`. Never reuse one for a different payload.             |
-| `schema`          | The payload, an object. Checked when the job is queued and again when it runs.                     |
-| `run`             | The work. Calls a service, like a procedure does; throwing fails the run.                          |
-| `cron`            | Optional. A cron expression in UTC (`0 * * * *`) for a job that runs on a schedule, without data.  |
-| `retryLimit`      | How many times a failed run is tried again. 5 by default, waiting about 2 s, 4 s, 8 s, 16 s, 32 s. |
-| `expireInSeconds` | A run still going after this long counts as lost and is started again. 5 minutes by default.       |
+| Field             | What it is                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`            | The queue's name, `<feature>.<what-it-does>`. Never reuse one for a different payload.                        |
+| `schema`          | The payload, an object. Checked when the job is queued and again when it runs.                                |
+| `run`             | The work. Calls a service, like a procedure does; throwing fails the run.                                     |
+| `cron`            | Optional. A cron expression in UTC (`0 * * * *`) for a job that runs on a schedule, without data.             |
+| `retryLimit`      | How many times a failed run is tried again. 5 by default, waiting about 2 s, 4 s, 8 s, 16 s, 32 s.            |
+| `expireInSeconds` | A run still going after this long counts as lost and is started again. 5 minutes by default.                  |
+| `pollSeconds`     | How often the worker looks for a waiting run (≥ 0.5). 2 s by default; one run per look sets a backlog's pace. |
 
 Then add it to the list in `src/jobs.server.ts`. A job that isn't listed can still be queued, but nothing runs it.
 

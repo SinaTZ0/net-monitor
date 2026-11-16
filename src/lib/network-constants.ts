@@ -38,7 +38,8 @@ export type LinkSide = (typeof LINK_SIDES)[number];
 /*------ Events ------*/
 /**
  * What an event records (PLAN.md 3.8). `logout` is kept for switches that log it, though IOS 15.0(2)SE2 doesn't for
- * SSH sessions (PLAN.md 3.2).
+ * SSH sessions (PLAN.md 3.2). `daily_report` is the morning summary (`report.daily`), recorded as an event so it goes
+ * out through the same rules and retries as the rest, and its absence shows the monitor itself is down.
  */
 export const EVENT_TYPES = [
   "login_success",
@@ -54,6 +55,7 @@ export const EVENT_TYPES = [
   "port_errdisabled",
   "syslog_gap",
   "collector_stale",
+  "daily_report",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -63,6 +65,7 @@ export const CONFIG_TRIGGERS = ["syslog", "scheduled", "manual"] as const;
 export type ConfigTrigger = (typeof CONFIG_TRIGGERS)[number];
 
 /*------ Notifications ------*/
+/** Email (SMTP) is planned and not built yet: a channel can't be made with it. */
 export const NOTIFICATION_CHANNEL_KINDS = ["bale", "telegram", "email", "webhook"] as const;
 export type NotificationChannelKind = (typeof NOTIFICATION_CHANNEL_KINDS)[number];
 

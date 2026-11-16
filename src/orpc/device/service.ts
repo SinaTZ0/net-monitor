@@ -1,7 +1,14 @@
 import type { Database } from "#/db/client.server";
+import { DEVICE_KINDS } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
 import type { DeviceDetail, DevicePort } from "#/orpc/device/contract";
-import { findDeviceLinks, findDeviceSummary, findPorts, findRecentEvents } from "#/orpc/device/repository";
+import {
+  findDeviceLinks,
+  findDeviceNames,
+  findDeviceSummary,
+  findPorts,
+  findRecentEvents,
+} from "#/orpc/device/repository";
 
 /*===== Device Detail =====*/
 const RECENT_EVENTS = 20;
@@ -70,4 +77,13 @@ export async function readDeviceDetail({
       events: events.map((row) => ({ ...row, type: row.type as EventType })),
     },
   };
+}
+
+/** Every device's ID, name and kind, by name. */
+export async function listDevices({ db }: { db: Database }) {
+  const rows = await findDeviceNames({ db });
+  return rows.map((row) => ({
+    ...row,
+    kind: DEVICE_KINDS.includes(row.kind as DeviceKind) ? (row.kind as DeviceKind) : "other",
+  }));
 }

@@ -79,6 +79,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       BETTER_AUTH_URL: ${SITE_SCHEME:-https}://${DOMAIN}
       TV_TOKEN: ${TV_TOKEN:-}
+      # Encrypts the notification channels' settings in the database (PLAN.md 3.6).
+      NOTIFY_SECRET_KEY: ${NOTIFY_SECRET_KEY:?set NOTIFY_SECRET_KEY in .env}
       # Seconds the server gives open requests to finish after SIGTERM, before it closes them (srvx; 5 by default,
       # which cuts a slow request off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
       SERVER_SHUTDOWN_TIMEOUT: 25
@@ -103,7 +105,9 @@ services:
   # The long-running process that pings every device and keeps a heartbeat (PLAN.md 3.1, `src/collector.server.ts`),
   # from the app's image. Only what it uses: the database and the logging settings, no auth secrets
   # (`APP_PROCESS=collector`, `src/env.server.ts`). fping sends ICMP with the `cap_net_raw` capability Docker gives by
-  # default; SNMP goes out over UDP 161. Later phases publish the syslog port here (514/udp).
+  # default; SNMP goes out over UDP 161. Syslog comes in on 514/udp, published to the unprivileged port it listens on;
+  # Docker's DNAT keeps the switch's address as the source, which is how a message is matched to its device (PLAN.md
+  # 3.1: verify on the server, or fall back to `network_mode: host`).
   collector:
     <<: *app-image
     # Built by `app`, like `migrate`'s.
@@ -122,6 +126,11 @@ services:
       SNMP_USER: ${SNMP_USER:-nmon}
       SNMP_AUTH_KEY: ${SNMP_AUTH_KEY:-}
       SNMP_PRIV_KEY: ${SNMP_PRIV_KEY:-}
+      SYSLOG_PORT: 5514
+      # The monitor's own switch account: its logins and changes never alert (PLAN.md 3.2).
+      SWITCH_SSH_USER: ${SWITCH_SSH_USER:-nmon}
+    ports:
+      - "514:5514/udp"
     # A ping round finishes within a second or two, then the collector closes its connections.
     stop_grace_period: 15s
     depends_on:

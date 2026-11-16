@@ -76,6 +76,10 @@ var Registry = []Setting{
 	{"SNMP_USER", "default", Stack},
 	{"SNMP_AUTH_KEY", "password:16", Stack},
 	{"SNMP_PRIV_KEY", "password:16", Stack},
+	// The monitor's own switch account (its logins never alert); the example's `nmon` when empty.
+	{"SWITCH_SSH_USER", "default", Stack},
+	// Encrypts notification channel settings in the database. Generated when empty.
+	{"NOTIFY_SECRET_KEY", "secret:32:32", Stack},
 	// Optional: empty turns the wall screen (`/tv`) off; the app refuses a value shorter than 32 characters.
 	{"TV_TOKEN", "optional", Stack},
 	// Overrides `compose.prod.yaml` reads but the example leaves out; Compose has a default for each.

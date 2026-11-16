@@ -31,4 +31,5 @@ export const EVENT_TYPE_LABEL: Record<EventType, () => string> = {
   port_errdisabled: m.event_type_port_errdisabled,
   syslog_gap: m.event_type_syslog_gap,
   collector_stale: m.event_type_collector_stale,
+  daily_report: m.event_type_daily_report,
 };

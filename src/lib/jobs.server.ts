@@ -51,6 +51,11 @@ type JobSpec<Schema extends z.ZodType<object>> = {
   policy?: Extract<QueuePolicy, "standard" | "short" | "singleton" | "stately" | "exclusive">;
   retryLimit?: number;
   expireInSeconds?: number;
+  /**
+   * How often the worker looks for a waiting run, in seconds (at least 0.5). One run is taken per look, so this caps a
+   * backlog's pace: the default 2 s suits scheduled work, a job someone waits on (a notification) wants less.
+   */
+  pollSeconds?: number;
 };
 
 /** How one run is queued: pg-boss's send options this app uses. */
@@ -68,7 +73,7 @@ export type EnqueueOptions = {
 /** A job without its payload's type: what the registry (`src/jobs.server.ts`) and the workers hold. */
 export type RegisteredJob = Pick<
   JobSpec<z.ZodType<object>>,
-  "name" | "schema" | "cron" | "policy" | "retryLimit" | "expireInSeconds"
+  "name" | "schema" | "cron" | "policy" | "retryLimit" | "expireInSeconds" | "pollSeconds"
 > & {
   run: (data: never) => Promise<void>;
 };
@@ -202,7 +207,8 @@ export function startJobs({ jobs }: { jobs: RegisteredJob[] }): void {
         await ensureQueue(queue, job);
         // A queue made by an earlier deploy keeps its settings unless they're set again.
         await queue.updateQueue(job.name, queueOptions(job));
-        await queue.work(job.name, { batchSize: 1 }, async ([run]) => {
+        const polling = job.pollSeconds ? { pollingIntervalSeconds: job.pollSeconds } : {};
+        await queue.work(job.name, { batchSize: 1, ...polling }, async ([run]) => {
           if (run) await runJob({ name: job.name, id: run.id, data: run.data, attempt: run.retryCount });
         });
         if (job.cron) await queue.schedule(job.name, job.cron);

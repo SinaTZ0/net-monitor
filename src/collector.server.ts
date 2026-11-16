@@ -6,13 +6,14 @@ import { runPingRound } from "#/collector/reachability.server";
 import type { HitCounts, RoundSummary } from "#/collector/reachability.server";
 import { createSnmpPoller, FAST_POLL_MS, SLOW_POLL_MS } from "#/collector/snmp-poller.server";
 import type { PollSummary, SnmpPoller } from "#/collector/snmp-poller.server";
+import { startSyslogListener } from "#/collector/syslog.server";
 import { db } from "#/db/client.server";
 import { env } from "#/env.server";
 import { createLogger } from "#/lib/logger.server";
 
 /*===== Collector =====*/
-// The long-running process beside the app (PLAN.md 3.1): it pings every device, polls the switches' traffic over SNMP
-// and keeps a heartbeat. Phase 5 adds the syslog listener here. Run with `pnpm collector` in development; in production it's the
+// The long-running process beside the app (PLAN.md 3.1): it receives the switches' syslog, pings every device, polls
+// their traffic over SNMP and keeps a heartbeat. Run with `pnpm collector` in development; in production it's the
 // `collector` service of `compose.prod.yaml`, from the app's image, as `deploy/collector.mjs` (bundled by the
 // Dockerfile).
 
@@ -81,6 +82,22 @@ const poller: SnmpPoller | null = snmpOn
   : null;
 if (!snmpOn) log.warn("SNMP_AUTH_KEY or SNMP_PRIV_KEY is empty: no traffic polling");
 
+/*------ Syslog ------*/
+// A relay in development stands for the switch behind it (PLAN.md 6); `env` refuses the map in production.
+const sourceMap = new Map(
+  env.SYSLOG_DEV_SOURCE_MAP.split(",")
+    .filter(Boolean)
+    .map((pair) => pair.split("=") as [string, string]),
+);
+const syslog = await startSyslogListener({
+  db,
+  port: env.SYSLOG_PORT,
+  log: createLogger("syslog"),
+  systemUser: env.SWITCH_SSH_USER,
+  sourceMap,
+  acceptEnvelope: env.SIM_NETWORK,
+});
+
 const stop = new AbortController();
 const hits: HitCounts = new Map();
 let lastRound: (RoundSummary & { at: string; ms: number }) | null = null;
@@ -140,15 +157,20 @@ const loops = [
     name: "heartbeat",
     intervalMs: HEARTBEAT_INTERVAL_MS,
     signal: stop.signal,
-    task: () => writeHeartbeat({ db, version: VERSION, stats: { ping: lastRound, snmp: snmpStats } }),
+    task: () =>
+      writeHeartbeat({ db, version: VERSION, stats: { ping: lastRound, snmp: snmpStats, syslog: syslog.stats() } }),
   }),
 ];
 
-log.info({ version: VERSION || "development", simulated: env.SIM_NETWORK, snmp: snmpOn }, "collector started");
+log.info(
+  { version: VERSION || "development", simulated: env.SIM_NETWORK, snmp: snmpOn, syslogPort: env.SYSLOG_PORT },
+  "collector started",
+);
 
 /*===== Shutdown =====*/
 // Docker sends SIGTERM on stop and deploy; Ctrl+C sends SIGINT. The rounds in progress finish (a ping round takes about
-// a second, an SNMP round a few with switches timing out), then the sessions and the pool close. A second signal exits
+// a second, an SNMP round a few with switches timing out), the syslog socket closes after storing what it received,
+// then the sessions and the pool close. A second signal exits
 // at once.
 let stopping = false;
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
@@ -157,6 +179,8 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   log.info({ signal }, "collector stopping");
   stop.abort();
   await Promise.all(loops);
+  // Waits for the messages already received to be stored.
+  await syslog.stop();
   poller?.close();
   simulatedSnmp?.stop();
   await db.$client.end();

@@ -39,7 +39,11 @@ export const routes = rootRoute("__root.tsx", [
       index("home/home.tsx"),
       route("/map/$buildingId", "map_buildingId/map-building-id.tsx"),
       route("/devices/$deviceId", "devices_deviceId/devices-device-id.tsx"),
-      layout("admin_layout/admin-layout.tsx", [route("/settings/topology", "settings_topology/settings-topology.tsx")]),
+      route("/events", "events/events.tsx"),
+      layout("admin_layout/admin-layout.tsx", [
+        route("/settings/topology", "settings_topology/settings-topology.tsx"),
+        route("/settings/notifications", "settings_notifications/settings-notifications.tsx"),
+      ]),
     ]),
     ...designStudies("site"),
     // Last, and for every address nothing above answers: a 404 inside the site's header and footer.

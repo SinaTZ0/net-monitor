@@ -1,8 +1,8 @@
-import { and, asc, count, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "#/db/client.server";
-import { area, building, device, deviceStatus, link } from "#/db/schema";
+import { area, building, device, deviceStatus, event, link } from "#/db/schema";
 
 /*===== Buildings =====*/
 export function findBuildings({ db }: { db: Database }) {
@@ -122,6 +122,39 @@ export function findLinksOf({ db, deviceIds }: { db: Database; deviceIds: number
     .from(link)
     .where(or(inArray(link.aDeviceId, deviceIds), inArray(link.bDeviceId, deviceIds)))
     .orderBy(asc(link.id));
+}
+
+/*===== Activity =====*/
+/**
+ * Per device, the logins, failed logins (counting each folded attempt) and configuration changes since `since`, left
+ * out the monitor's own. Devices with none are missing from the map.
+ */
+export async function findRecentActivity({ db, deviceIds, since }: { db: Database; deviceIds: number[]; since: Date }) {
+  if (deviceIds.length === 0) return new Map<number, { logins: number; failedLogins: number; changes: number }>();
+  const rows = await db
+    .select({
+      deviceId: event.deviceId,
+      logins: sql<number>`count(*) filter (where ${event.type} = 'login_success')::int`,
+      failedLogins: sql<number>`coalesce(sum(coalesce((${event.data}->>'attempts')::int, 1)) filter (where ${event.type} = 'login_failed'), 0)::int`,
+      changes: sql<number>`count(*) filter (where ${event.type} = 'config_changed')::int`,
+    })
+    .from(event)
+    .where(
+      and(
+        inArray(event.deviceId, deviceIds),
+        gte(event.at, since),
+        eq(event.isSystem, false),
+        inArray(event.type, ["login_success", "login_failed", "config_changed"]),
+      ),
+    )
+    .groupBy(event.deviceId);
+  return new Map(
+    rows.flatMap((row) =>
+      row.deviceId === null
+        ? []
+        : [[row.deviceId, { logins: row.logins, failedLogins: row.failedLogins, changes: row.changes }] as const],
+    ),
+  );
 }
 
 /*===== Positions =====*/

@@ -92,6 +92,8 @@ const mapDeviceSchema = z.object({
   since: z.date().nullable(),
   rttMs: z.number().nullable(),
   lastPingAt: z.date().nullable(),
+  /** Logins, failed logins and configuration changes in the last hour, not the monitor's own: the node's badges. */
+  activity: z.object({ logins: z.int(), failedLogins: z.int(), changes: z.int() }),
 });
 
 export type MapDevice = z.infer<typeof mapDeviceSchema>;

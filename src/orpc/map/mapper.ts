@@ -28,7 +28,7 @@ export function toMapArea(row: AreaRow): MapArea {
   };
 }
 
-type DeviceRow = Omit<MapDevice, "kind" | "side" | "position" | "state"> & {
+type DeviceRow = Omit<MapDevice, "kind" | "side" | "position" | "state" | "activity"> & {
   kind: string;
   side: string | null;
   x: number | null;
@@ -36,9 +36,12 @@ type DeviceRow = Omit<MapDevice, "kind" | "side" | "position" | "state"> & {
   state: string | null;
 };
 
-export function toMapDevice({ x, y, ...row }: DeviceRow): MapDevice {
+const NO_ACTIVITY: MapDevice["activity"] = { logins: 0, failedLogins: 0, changes: 0 };
+
+export function toMapDevice({ x, y, ...row }: DeviceRow, activity = NO_ACTIVITY): MapDevice {
   return {
     ...row,
+    activity,
     kind: row.kind as DeviceKind,
     side: row.side as DeviceSide | null,
     position: x !== null && y !== null ? { x, y } : null,

@@ -1,0 +1,135 @@
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { DownloadIcon, ScrollTextIcon } from "lucide-react";
+import { useCallback, useState } from "react";
+
+import { Button } from "#/components/primitive/button/button";
+import { buttonVariants } from "#/components/primitive/button/button.styles";
+import { toast } from "#/components/primitive/toast/toast";
+import { describeApiFailure } from "#/lib/api-error";
+import { formatNumber } from "#/lib/locale";
+import { pageMeta } from "#/lib/seo";
+import { client, orpc } from "#/orpc/client";
+import { EVENT_EXPORT_LIMIT } from "#/orpc/event/contract";
+import { m } from "#/paraglide/messages";
+import { EventFiltersBar } from "#/routes/events/components/event-filters";
+import { EventTable } from "#/routes/events/components/event-table";
+import { downloadText, eventsCsv } from "#/routes/events/csv";
+import { eventsSearchSchema, toFilters } from "#/routes/events/search-params";
+import type { EventsSearch } from "#/routes/events/search-params";
+
+/*===== Route =====*/
+// The audit log (PLAN.md 3.7): logins, configuration changes, outages and port changes, newest first, with filters in
+// the URL and a CSV export of what the filters match.
+
+/** The newest page is read again this often, so a login shows up without a reload. */
+const REFRESH_MS = 15_000;
+
+const listQuery = (search: EventsSearch) =>
+  orpc.event.list.queryOptions({
+    input: { ...toFilters(search), before: search.before },
+    refetchInterval: search.before ? false : REFRESH_MS,
+  });
+
+export const Route = createFileRoute("/_site-layout/_app-layout/events")({
+  validateSearch: eventsSearchSchema,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context, deps }) => {
+    await Promise.all([
+      context.queryClient.ensureQueryData(listQuery(deps)),
+      context.queryClient.ensureQueryData(orpc.device.list.queryOptions()),
+    ]);
+  },
+  head: (args) => pageMeta({ args, title: m.events_title(), index: false }),
+  component: EventsPage,
+});
+
+/*===== Page =====*/
+function EventsPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: page } = useSuspenseQuery(listQuery(search));
+  const { data: devices = [] } = useQuery(orpc.device.list.queryOptions());
+  const [exporting, setExporting] = useState(false);
+  const filtered = Object.entries(toFilters(search)).some(([, value]) => value !== undefined);
+
+  /** A filter change starts again from the newest page. */
+  const setFilters = useCallback(
+    (patch: Partial<EventsSearch>) =>
+      void navigate({ search: (prev) => ({ ...prev, ...patch, before: undefined }), replace: true }),
+    [navigate],
+  );
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const result = await client.event.export(toFilters(search));
+      const day = new Date().toISOString().slice(0, 10);
+      downloadText({ text: eventsCsv(result.events), filename: `events-${day}.csv`, type: "text/csv;charset=utf-8" });
+      if (result.truncated) {
+        toast.add({ title: m.events_export_truncated({ count: formatNumber(EVENT_EXPORT_LIMIT) }), type: "warning" });
+      }
+    } catch (error) {
+      toast.add({
+        title: describeApiFailure({ error, fallback: m.events_export_failed() }).message ?? m.events_export_failed(),
+        type: "error",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
+      {/*===== Header =====*/}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-h1">{m.events_title()}</h1>
+          <p className="max-w-prose text-body-lg text-muted-foreground">{m.events_intro()}</p>
+        </div>
+        <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
+          <DownloadIcon data-icon="inline-start" />
+          {m.events_export()}
+        </Button>
+      </div>
+
+      <EventFiltersBar search={search} devices={devices} onChange={setFilters} />
+
+      {/*===== Log =====*/}
+      {page.events.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center text-muted-foreground">
+          <ScrollTextIcon aria-hidden className="size-8" />
+          <p>{filtered ? m.events_empty_filtered() : m.events_empty()}</p>
+        </div>
+      ) : (
+        <EventTable events={page.events} />
+      )}
+
+      {/*------ Pages ------*/}
+      {(search.before || page.nextBefore) && (
+        <nav aria-label={m.events_pages_label()} className="flex justify-between gap-3">
+          {search.before ? (
+            <Link
+              to="/events"
+              search={(prev) => ({ ...prev, before: undefined })}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {m.events_newest()}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {page.nextBefore && (
+            <Link
+              to="/events"
+              search={(prev) => ({ ...prev, before: page.nextBefore ?? undefined })}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {m.events_older()}
+            </Link>
+          )}
+        </nav>
+      )}
+    </section>
+  );
+}

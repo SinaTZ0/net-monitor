@@ -658,6 +658,21 @@ against the real network.
 
 ### Phase 5 — Syslog events and notifications (2–3 d)
 
+**Status (2026-11-16):** built and checked against the simulated network (6). The collector listens on UDP
+`SYSLOG_PORT` (5514; Compose publishes 514 to it), stores every line in `syslog_message` and turns logins, failed
+logins (lines of one attempt folded, with a count), configuration sessions (CFGLOG commands grouped into the
+`CONFIG_I`, or recorded as incomplete after 30 minutes), saves, port changes (with the map link they are on) and
+sequence gaps (reported after 30 s, so a late datagram isn't one) into events (`src/collector/syslog*.ts`, parser tested
+on the s_111 capture). The `SWITCH_SSH_USER` account's events are the system's and never alert. Every event, the ping
+rounds' and the watchdog's too, is written by `recordEvents`, which queues `notify.event` in the same transaction.
+Channels: Bale, Telegram (both with an optional Bot API address, for a mirror) and webhook, settings encrypted with
+`NOTIFY_SECRET_KEY`; email is not built yet. Rules per event type and channel with a per-type throttle (failed logins 5
+minutes); port events go out only for map links; an event older than 12 hours when its run comes isn't sent.
+`report.daily` records yesterday's summary as a `daily_report` event at 08:00 Tehran. `/events` (filters in the URL, CSV
+export), event chips on the map's nodes, and `/settings/notifications` (channels, test message, rules, latest
+deliveries). Not done: a separate "unknown senders" list (their events show the sender's address in `/events`). Still
+open: the exit check with the real switch and a real Bale bot.
+
 - Syslog listener, parser (fixtures from Phase 0), raw + event storage, command grouping, system-user tagging,
   sequence-gap detection.
 - `/events` page with filters and CSV export. Event badges on map nodes.
@@ -720,9 +735,10 @@ SNMP simulation has to be synthesized rather than replayed.
   `sysUpTime`, the IF-MIB names and 64-bit counters that grow with a daily traffic curve, and CDP neighbours that
   match `topology/simulated.json`. A device switched off in `pnpm sim` stops answering SNMP too. **Done in Phase 4**
   with in-process net-snmp agents (README.md → Simulated Network), plus `pnpm sim burst` and `pnpm sim snmp off`.
-- **Syslog** (Phase 5): `scripts/syslog-replay.ts` sends the fixture lines over UDP with chosen source IPs (from inside
-  the dev network) or a `--as <device-ip>` override honoured only in development; a generator for logins and config
-  changes on simulated devices.
+- **Syslog** (Phase 5): a generator for logins and config changes on simulated devices, and a replay of the captured
+  fixture as any switch, sent over UDP with an `@<device-ip>` envelope honoured only under `SIM_NETWORK`. **Done in
+  Phase 5** as `pnpm sim syslog` (`src/sim/syslog.server.ts`); switching a device off or on also makes its neighbours
+  log the port change.
 - **Live syslog from the test switch in dev** arrives through the Windows relay, so its source is the relay
   (`172.31.192.1`) or, behind Docker Desktop's port proxy, `172.17.0.1`. A dev-only env map
   (`SYSLOG_DEV_SOURCE_MAP=172.17.0.1=192.168.0.24`) assigns those to the test switch. It is ignored in production.

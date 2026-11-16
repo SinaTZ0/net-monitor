@@ -1,7 +1,17 @@
 import { collectorStatusProcedure } from "#/orpc/collector/procedure";
-import { deviceDetailProcedure } from "#/orpc/device/procedure";
+import { deviceDetailProcedure, deviceListProcedure } from "#/orpc/device/procedure";
+import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
 import { mapCampusProcedure, mapSavePositionsProcedure, mapSnapshotProcedure } from "#/orpc/map/procedure";
+import {
+  notificationCreateChannelProcedure,
+  notificationDeleteChannelProcedure,
+  notificationOverviewProcedure,
+  notificationSetRuleProcedure,
+  notificationSetThrottleProcedure,
+  notificationTestProcedure,
+  notificationUpdateChannelProcedure,
+} from "#/orpc/notification/procedure";
 import { viewerProcedure } from "#/orpc/session/procedure";
 import { siteOriginProcedure } from "#/orpc/site/procedure";
 import {
@@ -21,11 +31,25 @@ export const router = implementer.router({
   },
   device: {
     detail: deviceDetailProcedure,
+    list: deviceListProcedure,
+  },
+  event: {
+    list: eventListProcedure,
+    export: eventExportProcedure,
   },
   map: {
     campus: mapCampusProcedure,
     snapshot: mapSnapshotProcedure,
     savePositions: mapSavePositionsProcedure,
+  },
+  notification: {
+    overview: notificationOverviewProcedure,
+    createChannel: notificationCreateChannelProcedure,
+    updateChannel: notificationUpdateChannelProcedure,
+    deleteChannel: notificationDeleteChannelProcedure,
+    setRule: notificationSetRuleProcedure,
+    setThrottle: notificationSetThrottleProcedure,
+    test: notificationTestProcedure,
   },
   session: {
     viewer: viewerProcedure,

@@ -88,6 +88,9 @@ pnpm sim chaos on             # now and then a random device goes off by itself 
 pnpm sim burst s_411 600 5    # a 600 Mbps file copy to a user on s_411 for 5 minutes: s_411 → s_412 → s_413 → core
 pnpm sim snmp off s_111       # s_111 answers ping but not SNMP: degraded after ~2 minutes
 pnpm sim reset                # everything on, no loss, no chaos, no bursts
+pnpm sim syslog change s_413  # a login, three commands on Gi0/5 and the CONFIG_I that closes the session
+pnpm sim syslog fail s_413    # a failed SSH login (two log lines, folded into one event)
+pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-data/syslog/)
 ```
 
 A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),
@@ -101,8 +104,14 @@ the poller runs as it will against the switches. Users on the access ports and A
 stops answering and reboots when it comes back (uptime and counters from zero). CDP matches the links in the database,
 with three planted differences for the topology check: s_111 is really on the core's Gi1/0/16, an unlisted `s_414`
 hangs off s_413's Gi0/20, and an IP phone answers on n_412's Gi0/10. The agents read the devices and links when the
-collector starts, so restart it after `pnpm db:seed:sim`. Syslog and the config fetch get their simulation in the
-phases that add them (PLAN.md 6).
+collector starts, so restart it after `pnpm db:seed:sim`.
+
+**Syslog.** The collector listens on `SYSLOG_PORT` (5514). `pnpm sim syslog` sends lines the way s_111 writes them, as
+the switch named, to that port on this machine (`pnpm sim` lists every scenario: logins, failures, changes, port
+events, a sequence gap, the captured session). Switching a device off or on also sends its neighbours' port-down or
+port-up lines. Only `pnpm collector:sim` believes the address a simulated line claims; for the real test switch behind
+the Windows relay, map the relay's address with `SYSLOG_DEV_SOURCE_MAP`. The config fetch gets its simulation in
+Phase 6 (PLAN.md 6).
 
 ## Map and Wall Screen
 
@@ -118,6 +127,16 @@ A line on the map is as wide as its traffic and coloured by how full the link is
 recent events. The collector polls the map's ports every 30 s and every other port every 5 minutes (SNMPv3,
 `SNMP_USER` / `SNMP_AUTH_KEY` / `SNMP_PRIV_KEY`); `traffic.rollup` keeps 5-minute averages for 400 days and
 `retention.prune` deletes old history nightly.
+
+`/events` is the audit log: every login, failed login, configuration change (with its commands), outage and port
+change, filtered by type, device, switch user, source address and date, and exported as CSV. The map marks a switch
+with the last hour's logins, failures and changes.
+
+Notifications go out from `/settings/notifications` (admins): add a Bale or Telegram bot with its group's chat ID, or a
+webhook, send it a test, and choose which event types each channel gets and how often (failed logins at most once per
+device and source every 5 minutes by default). Messages are in Persian; a daily report arrives at 08:00. Port events
+are sent only for ports on the map's links, and logins by the monitor's own switch account (`SWITCH_SSH_USER`) never
+alert.
 
 Admins also get `/settings/topology`: where the switches' CDP neighbours disagree with the links (a link on another
 port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change

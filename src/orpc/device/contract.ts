@@ -87,6 +87,12 @@ export const deviceDetailContract = oc
   .input(z.strictObject({ deviceId: z.int().positive() }))
   .output(deviceDetailSchema);
 
+/** Every device's ID and name, by name: what a device filter offers (`/events`). */
+export const deviceListContract = oc
+  .errors({ ...commonErrors, ...authErrors })
+  .output(z.array(z.object({ id: z.int(), name: z.string(), kind: z.enum(DEVICE_KINDS) })));
+
 export const deviceContract = {
   detail: deviceDetailContract,
+  list: deviceListContract,
 };

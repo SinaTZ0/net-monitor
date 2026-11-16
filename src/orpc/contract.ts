@@ -1,6 +1,8 @@
 import { collectorContract } from "#/orpc/collector/contract";
 import { deviceContract } from "#/orpc/device/contract";
+import { eventContract } from "#/orpc/event/contract";
 import { mapContract } from "#/orpc/map/contract";
+import { notificationContract } from "#/orpc/notification/contract";
 import { sessionContract } from "#/orpc/session/contract";
 import { siteContract } from "#/orpc/site/contract";
 import { topologyContract } from "#/orpc/topology/contract";
@@ -12,7 +14,9 @@ import { tvContract } from "#/orpc/tv/contract";
 export const contract = {
   collector: collectorContract,
   device: deviceContract,
+  event: eventContract,
   map: mapContract,
+  notification: notificationContract,
   session: sessionContract,
   site: siteContract,
   topology: topologyContract,

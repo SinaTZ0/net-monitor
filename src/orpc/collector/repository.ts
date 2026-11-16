@@ -2,6 +2,7 @@ import { and, eq, gt } from "drizzle-orm";
 
 import { collectorHeartbeat, event } from "#/db/schema";
 import type { Database } from "#/db/client.server";
+import { recordEvents } from "#/orpc/event/record.server";
 
 /*===== Heartbeat =====*/
 /** The collector's heartbeat row, or null when it has never run against this database. */
@@ -33,9 +34,11 @@ export async function insertStaleEvent({
   lastHeartbeatAt: Date;
   version: string;
 }): Promise<void> {
-  await db.insert(event).values({
-    type: "collector_stale",
-    data: { lastHeartbeatAt: lastHeartbeatAt.toISOString(), version },
-    isSystem: true,
-  });
+  // Not the system's own doing in the `is_system` sense: nobody else would say the collector stopped, so it alerts.
+  await db.transaction((tx) =>
+    recordEvents({
+      db: tx,
+      events: [{ type: "collector_stale", data: { lastHeartbeatAt: lastHeartbeatAt.toISOString(), version } }],
+    }),
+  );
 }

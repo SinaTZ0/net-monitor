@@ -4,10 +4,11 @@ import { blocksChildren, nextDeviceState, parentsFirst } from "#/collector/devic
 import type { DeviceCounters } from "#/collector/device-state";
 import { pingHosts } from "#/collector/ping.server";
 import type { PingResults } from "#/collector/ping.server";
-import { device, deviceStatus, event } from "#/db/schema";
+import { device, deviceStatus } from "#/db/schema";
 import type { Database } from "#/db/client.server";
 import { DEVICE_STATES } from "#/lib/network-constants";
-import type { DeviceState } from "#/lib/network-constants";
+import type { DeviceState, EventType } from "#/lib/network-constants";
+import { recordEvents } from "#/orpc/event/record.server";
 
 /*===== Reachability =====*/
 // One ping round over every device (PLAN.md 3.3): ping them all with one fping, run each through the state machine,
@@ -64,7 +65,7 @@ export async function runPingRound({
   /*------ States, Parents First ------*/
   const byId = new Map(rows.map((row) => [row.id, row]));
   const decided = new Map<number, DeviceCounters>();
-  const changes: { deviceId: number; type: string; from: DeviceState; to: DeviceState }[] = [];
+  const changes: { deviceId: number; type: EventType; from: DeviceState; to: DeviceState }[] = [];
 
   for (const id of parentsFirst(rows)) {
     const row = byId.get(id)!;
@@ -110,14 +111,16 @@ export async function runPingRound({
         },
       });
     if (changes.length > 0) {
-      await tx.insert(event).values(
-        changes.map((change) => ({
+      // Each change queues its notification with it (`recordEvents`).
+      await recordEvents({
+        db: tx,
+        events: changes.map((change) => ({
           at: now,
           deviceId: change.deviceId,
           type: change.type,
           data: { from: change.from, to: change.to },
         })),
-      );
+      });
     }
   });
 
