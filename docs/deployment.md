@@ -250,6 +250,8 @@ By hand, Compose builds the new image, runs `migrate`, and starts the new app co
    (`lb_try_duration` in `deploy/Caddyfile`).
 4. Stop and remove the old container. On SIGTERM it stops taking requests and gets 25 seconds to finish the ones it's
    serving (`SERVER_SHUTDOWN_TIMEOUT` in `compose.prod.yaml`; Docker kills it after `stop_grace_period`, 30 seconds).
+   Its job workers get up to 20 seconds to finish their runs (`stopJobs`, `src/server.ts`), then the database pool
+   closes and the process exits on its own.
 5. Recreate the `collector` on the new image. It serves no one, so it is simply replaced, after the migrations its new
    code may need; it misses a ping round or two.
 

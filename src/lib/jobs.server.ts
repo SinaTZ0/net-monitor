@@ -115,10 +115,12 @@ export function defineJob<Schema extends z.ZodType<object>>(spec: JobSpec<Schema
 const BOSS = Symbol.for("app.jobs.boss");
 const QUEUES = Symbol.for("app.jobs.queues");
 const HANDLERS = Symbol.for("app.jobs.handlers");
+const STOPPED = Symbol.for("app.jobs.stopped");
 const state = globalThis as typeof globalThis & {
   [BOSS]?: Promise<PgBoss>;
   [QUEUES]?: Set<string>;
   [HANDLERS]?: Map<string, RegisteredJob>;
+  [STOPPED]?: boolean;
 };
 
 /**
@@ -219,5 +221,30 @@ export function startJobs({ jobs }: { jobs: RegisteredJob[] }): void {
       }
       log.info({ jobs: jobs.map((job) => job.name) }, "background jobs started");
     })
-    .catch((error: unknown) => log.error({ err: error }, "background jobs could not start"));
+    .catch((error: unknown) => {
+      // A stop that came while the workers were still being set up makes the rest of the setup fail; that's expected.
+      if (!state[STOPPED]) log.error({ err: error }, "background jobs could not start");
+    });
+}
+
+/*===== Stopping =====*/
+/** How long a stopping process waits for the runs in progress; under the server's own `SERVER_SHUTDOWN_TIMEOUT`. */
+const STOP_TIMEOUT_MS = 20_000;
+
+/**
+ * Stops the workers and the schedule, waiting up to `STOP_TIMEOUT_MS` for the runs in progress. A run cut off here is
+ * started again by another process once its `expireInSeconds` has passed. pg-boss's timers would otherwise keep the
+ * process alive after the HTTP server closed, until Docker killed it.
+ */
+export async function stopJobs(): Promise<void> {
+  const boss = state[BOSS];
+  if (!boss || state[STOPPED]) return;
+  state[STOPPED] = true;
+  try {
+    // `close: false`: the pool is the app's, closed by the caller once the HTTP server is done with it too.
+    await (await boss).stop({ graceful: true, close: false, timeout: STOP_TIMEOUT_MS });
+    log.info("background jobs stopped");
+  } catch (error) {
+    log.error({ err: error }, "background jobs did not stop cleanly");
+  }
 }

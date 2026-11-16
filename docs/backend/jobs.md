@@ -121,7 +121,8 @@ takes longer than its interval isn't joined by the next. Times that passed while
 `startJobs` (`src/server.ts`) starts a worker for every listed job inside the app's process, one run at a time per
 job. During a deploy the old and the new app container run side by side for a moment; both work the queue, and each
 run still goes to one of them. A run the old container was in the middle of when it stopped is started again once
-its `expireInSeconds` has passed.
+its `expireInSeconds` has passed. On SIGTERM, `stopJobs` stops the workers and waits up to 20 seconds for the
+runs in progress, so a short run finishes instead of being cut off.
 
 pg-boss uses the app's own connection pool, so the queue adds no database connections. It creates and upgrades the
 `pgboss` schema itself when the app starts; there's no migration to write, and `pnpm db:generate` doesn't see it.

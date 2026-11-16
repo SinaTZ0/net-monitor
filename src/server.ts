@@ -1,8 +1,9 @@
 import { createServerEntry, createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
+import { db } from "#/db/client.server";
 import { jobs } from "#/jobs.server";
 import { readClientId } from "#/lib/client-id";
-import { startJobs } from "#/lib/jobs.server";
+import { startJobs, stopJobs } from "#/lib/jobs.server";
 import { defineLocaleHeaderStrategy } from "#/lib/locale.server";
 import { createLogger } from "#/lib/logger.server";
 import { logRequest } from "#/lib/request-log.server";
@@ -18,6 +19,26 @@ const log = createLogger("http");
 // The server entry is loaded once when the server starts, which makes it the place to start the workers that run the
 // queued and scheduled jobs in this process (docs/backend/jobs.md).
 startJobs({ jobs });
+
+/*------ Stopping ------*/
+// On SIGTERM (a deploy, `docker compose stop`) the server (srvx) stops taking requests and lets the open ones finish,
+// but the job workers and the database pool would keep the process alive until Docker killed it. Stopping them lets it
+// exit by itself once the last request is done. Production only: in development Vite owns the process and its Ctrl+C.
+const STOPPING = Symbol.for("app.server.stopping");
+const processState = globalThis as typeof globalThis & { [STOPPING]?: boolean };
+if (import.meta.env.PROD && !processState[STOPPING]) {
+  processState[STOPPING] = false;
+  const stop = async (signal: NodeJS.Signals) => {
+    if (processState[STOPPING]) return;
+    processState[STOPPING] = true;
+    log.info({ signal }, "stopping");
+    await stopJobs();
+    // Ends once every checked-out connection is back, so a request still running finishes its queries first.
+    await db.$client.end();
+  };
+  process.once("SIGTERM", (signal) => void stop(signal));
+  process.once("SIGINT", (signal) => void stop(signal));
+}
 
 /*===== Locale =====*/
 // The strategy `/rpc` requests resolve their locale with (`project.inlang/paraglide.config.ts`).
