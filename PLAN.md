@@ -209,8 +209,9 @@ out automatically.
 
 - On CONFIG_I: enqueue `config.fetch { deviceId }` with `startAfter: 90 s` and `singletonKey: device id`. A second
   CONFIG_I while a fetch is still waiting is dropped, so a burst of changes gives one fetch, 90 s after the first
-  change. A change made after that fetch has started queues a new one. The template's `enqueue` only takes `data` and
-  `db` today, so Phase 1 extends it to pass pg-boss send options through (`singletonKey`, `startAfter`).
+  change. A change made after that fetch has started queues a new one. Needs `policy: "stately"` on the job: on a
+  `standard` queue pg-boss doesn't drop by key (Phase 1 added `options` and `policy` to `defineJob`, docs/backend/jobs.md
+  → Collapsing a Burst).
 - Job: SSH (`ssh2`) as a dedicated low-privilege user, `terminal length 0`, `show running-config` (or
   `show running-config view full` if the user is not level 15, decided in Phase 0), normalize (drop
   `Building configuration…`, `Current configuration : N bytes`, `! Last configuration change at …`,
@@ -223,8 +224,9 @@ out automatically.
 - Also flags **unsaved changes** (running ≠ startup): optional, via `show archive config differences` or
   comparing `show startup-config`, in Phase 8.
 - Credentials: env vars (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD` or a key). Never in the DB, never logged.
-- The switches run IOS 15.0, which only offers old SSH algorithms. The `ssh2` client is configured with the legacy
-  list that works in Step 0 (likely `diffie-hellman-group14-sha1`/`group1-sha1`, `ssh-rsa` host key, `aes*-cbc`).
+- The switches run IOS 15.0, which only offers old SSH algorithms. Verified with `ssh2` (pure JS, no native
+  binding) against s_111 on 2026-11-16: `kex: diffie-hellman-group14-sha1`, `serverHostKey: ssh-rsa`,
+  `cipher: aes128-cbc`, `hmac: hmac-sha1`.
 - **Secrets in archived configs**: the switches use reversible type-7 passwords and a plain-text SNMP community, so
   every archived config contains them. `/configs` is admin-only, and the viewer, diff and download mask
   `password 7 …`, `secret …`, `community …` and `key …` values by default (hash is computed on the unmasked text).
@@ -560,6 +562,22 @@ plaintext / hidekeys`. Rollback: `no logging host 192.168.94.253`, `service time
 | Open questions                                        | Q7 answered earlier; Q16 partly (a second receiver `192.168.3.204` exists); new Q20–Q21                                                                                                                                                                                                                |
 
 ### Phase 1 — Project bootstrap (1–2 d)
+
+**Status (2026-11-16):**
+
+| Item                                                          | State                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Repo from the template                                        | Done (`a8937f7`)                                                                      |
+| Remove `note`, media/S3/SeaweedFS, Altcha, public sign-up     | Done (`6f7baf7`). Roles `viewer`/`admin`; `deploy.sh admin` creates the first admin   |
+| `enqueue` send options                                        | Done (`c6434f7`), plus a per-job queue `policy`                                       |
+| `@xyflow/react`, `net-snmp`, `ssh2`, `diff`, `fping` in image | Done (ssh2's optional native builds denied in `pnpm-workspace.yaml`)                  |
+| Drizzle schema (3.8)                                          | Done (`c8193f3`, migration `0001_network`). Admin seed: `pnpm db:seed`                |
+| Rename Compose project, images, app identity                  | **Waiting on the app's name** (Persian + English) and the short name (`net-monitor`?) |
+| Caddy for the LAN (`TLS_MODE=files` or HTTP)                  | Open, decide with the monitor server                                                  |
+| Discovery/merge scripts, `db:seed:topology`                   | Waits for Phase 0 discovery                                                           |
+
+Dev database: a `net_monitor` role and database on the developer's own Postgres container (localhost:5432), not
+`compose.dev.yaml`'s.
 
 - New repo `net-monitor` from `template-start` on GitHub (`main` = `0770be0`, the pg-boss commit). Rename the
   Compose project, image names and app identity. Phase 1 can start before Phase 0 ends: only the topology seed

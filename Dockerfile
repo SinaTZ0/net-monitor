@@ -51,6 +51,11 @@ RUN pnpm exec esbuild src/db/seed-admin.ts --bundle \
 # ===== Runtime =====
 FROM node:26-slim AS runtime
 WORKDIR /app
+# fping: the collector's reachability check (PLAN.md 3.3), one process pinging every device. Debian installs it with
+# the `cap_net_raw` file capability, so it sends ICMP as the `node` user, given Docker's default capabilities.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fping \
+  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV PORT=3000
 # Maps error stacks back to the source with the server bundle's source maps, so logs and error reports name real files.

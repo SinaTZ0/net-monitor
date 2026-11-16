@@ -2,4 +2,7 @@ allowBuilds:
   esbuild: true
   # Its postinstall installs the git hooks; the `prepare` script does that explicitly instead.
   lefthook: false
-  sharp: true
+  # ssh2's native crypto binding and cpu-features are optional speed-ups with pure JavaScript fallbacks. Building them
+  # would need a compiler in the image, for a config fetch that runs a few times a day.
+  ssh2: false
+  cpu-features: false
