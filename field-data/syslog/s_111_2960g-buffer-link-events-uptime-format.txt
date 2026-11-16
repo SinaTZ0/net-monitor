@@ -1,0 +1,9 @@
+# From the switch's local log buffer ("show logging", 2026-11-16), old "service timestamps log uptime" format.
+# Not received over syslog; the text after the timestamp is what LINK/LINEPROTO messages look like on this IOS.
+1y1w: %LINK-3-UPDOWN: Interface GigabitEthernet0/14, changed state to down
+1y1w: %LINK-3-UPDOWN: Interface GigabitEthernet0/14, changed state to up
+1y1w: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/14, changed state to up
+1y1w: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/3, changed state to down
+1y1w: %LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state to down
+1y1w: %LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state to up
+1y1w: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/3, changed state to up

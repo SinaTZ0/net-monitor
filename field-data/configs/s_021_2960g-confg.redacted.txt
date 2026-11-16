@@ -1,0 +1,425 @@
+
+!
+! Last configuration change at 14:36:24 Tehran Tue Nov 22 2022 by golzarh
+! NVRAM config last updated at 14:36:27 Tehran Tue Nov 22 2022 by golzarh
+!
+version 15.0
+no service pad
+service timestamps debug uptime
+service timestamps log uptime
+service password-encryption
+!
+hostname s_021_2960g
+!
+boot-start-marker
+boot-end-marker
+!
+enable secret 5 <redacted>
+!
+username administrator privilege 15 password 7 <redacted>
+username assistant privilege 14 password 7 <redacted>
+username aasp privilege 15 password 7 <redacted>
+username lanbuilding privilege 15 password 7 <redacted>
+username golzarh privilege 15 password 7 <redacted>
+no aaa new-model
+clock timezone Tehran 3 30
+clock summer-time Tehran recurring 3 Mon Mar 0:00 4 Thu Sep 0:00
+system mtu routing 1500
+authentication mac-move permit
+!
+!
+no ip domain-lookup
+ip domain-name 4.2.2.4
+!
+!
+crypto pki trustpoint HTTPS_SS_CERT_KEYPAIR
+ enrollment selfsigned
+ serial-number
+ revocation-check none
+ rsakeypair HTTPS_SS_CERT_KEYPAIR
+!
+!
+crypto pki certificate chain HTTPS_SS_CERT_KEYPAIR
+ certificate self-signed 01 nvram:797CFF80host#1.cer
+!
+!
+!
+!
+!
+errdisable recovery cause udld
+errdisable recovery cause bpduguard
+errdisable recovery cause security-violation
+errdisable recovery cause channel-misconfig (STP)
+errdisable recovery cause pagp-flap
+errdisable recovery cause dtp-flap
+errdisable recovery cause link-flap
+errdisable recovery cause gbic-invalid
+errdisable recovery cause psecure-violation
+errdisable recovery cause dhcp-rate-limit
+errdisable recovery cause vmps
+errdisable recovery cause storm-control
+errdisable recovery cause loopback
+errdisable recovery interval 30
+spanning-tree mode pvst
+spanning-tree extend system-id
+!
+vlan internal allocation policy ascending
+!
+ip ssh version 2
+!
+!
+!
+!
+!
+interface GigabitEthernet0/1
+ description LibrarySection_12(Floor)
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/2
+ description LibrarySection_11(Floor)
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/3
+ description LibrarySection_TinClient
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ ip access-group LibrarySearchPCs in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/4
+ description LibrarySection_10(Floor)
+ switchport access vlan 160
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/5
+ description LIbrarySection-TinClient
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ ip access-group LibrarySearchPCs in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/6
+ description Library-Manager-Room
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/7
+ description Library06
+ switchport access vlan 50
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/8
+ description Boofe-Device-out
+ switchport access vlan 180
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/9
+ description Library04
+ switchport access vlan 50
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/10
+ description Library03
+ switchport access vlan 50
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/11
+ description Accesspoint
+ switchport access vlan 50
+ switchport block multicast
+ switchport block unicast
+ ip access-group General_in in
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/12
+ description LibraryManager_Room
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/13
+ description vazifeh
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/14
+ description N/A
+ switchport access vlan 185
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/15
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/16
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/17
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/18
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/19
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/20
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/21
+ description N/A
+ switchport access vlan 2
+!
+interface GigabitEthernet0/22
+ description Uplink_s_013_2960g_port22
+ switchport access vlan 2
+ switchport mode trunk
+ switchport block multicast
+ switchport block unicast
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+!
+interface GigabitEthernet0/23
+ description N/A
+ switchport access vlan 2
+ switchport block multicast
+ switchport block unicast
+ shutdown
+ storm-control broadcast level 20.00 10.00
+ storm-control multicast level 40.00 20.00
+ storm-control unicast level 50.00 40.00
+ storm-control action shutdown
+!
+interface GigabitEthernet0/24
+ description Uplink_s_013_2960g_port22
+ switchport mode trunk
+!
+interface Vlan1
+ ip address 192.168.0.23 255.255.255.0
+ ip access-group ip_policy_access01 in
+ no ip route-cache
+!
+ip default-gateway 192.168.0.1
+no ip http server
+ip http authentication local
+ip http secure-server
+!
+ip access-list extended General_in
+ permit udp any any eq bootps
+ permit ip any host 192.168.50.1
+ permit ip any host 192.168.50.98
+ deny   ip any 192.168.50.0 0.0.1.255
+ permit tcp any any
+ permit udp any any
+ permit gre any any
+ deny   ip any any
+ip access-list extended LibrarySearchPCs
+ permit udp any any eq bootps domain
+ permit tcp any host 2.185.128.13 eq www 443
+ permit tcp any host 2.185.128.16 eq www 443
+ permit tcp any host 2.185.128.19 eq www 443
+ip access-list extended LibrarySection_in
+ permit udp any any eq bootps
+ permit ip any host 192.168.185.1
+ deny   ip any 192.168.185.0 0.0.0.255
+ permit tcp any any
+ permit igmp any any
+ permit udp any any
+ permit gre any any
+ deny   ip any any
+ip access-list extended ip_policy_access01
+ permit tcp host 192.168.0.101 host 192.168.0.23 eq 22 time-range Administrators_Access
+ permit tcp host 192.168.94.254 host 192.168.0.23 eq 22 time-range Administrators_Access
+ permit tcp host 192.168.0.101 host 192.168.0.23 eq 443 time-range Administrators_Access
+ permit tcp host 192.168.94.254 host 192.168.0.23 eq 443 time-range Administrators_Access
+ permit udp host 192.168.0.101 host 192.168.0.23 time-range Administrators_Access
+ permit udp host 192.168.94.254 host 192.168.0.23 time-range Administrators_Access
+ permit udp any host 192.168.0.23 eq ntp time-range NTP_Access
+ permit icmp host 192.168.0.101 host 192.168.0.23 echo
+ permit icmp host 192.168.94.254 host 192.168.0.23 echo
+ permit udp host 2.185.128.99 host 192.168.0.23 eq snmp
+ permit icmp host 2.185.128.99 host 192.168.0.23 echo
+ip sla enable reaction-alerts
+logging host 192.168.185.46
+snmp-server community <redacted> RW
+snmp-server location South_Wing
+snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+snmp-server enable traps transceiver all
+snmp-server enable traps tty
+snmp-server enable traps cluster
+snmp-server enable traps entity
+snmp-server enable traps cpu threshold
+snmp-server enable traps vtp
+snmp-server enable traps vlancreate
+snmp-server enable traps vlandelete
+snmp-server enable traps flash insertion removal
+snmp-server enable traps port-security
+snmp-server enable traps auth-framework sec-violation
+snmp-server enable traps dot1x auth-fail-vlan guest-vlan no-auth-fail-vlan no-guest-vlan
+snmp-server enable traps envmon fan shutdown supply temperature status
+snmp-server enable traps power-ethernet police
+snmp-server enable traps config-copy
+snmp-server enable traps config
+snmp-server enable traps config-ctid
+snmp-server enable traps energywise
+snmp-server enable traps ipsla
+snmp-server enable traps bridge newroot topologychange
+snmp-server enable traps stpx inconsistency root-inconsistency loop-inconsistency
+snmp-server enable traps syslog
+snmp-server enable traps mac-notification change move threshold
+snmp-server enable traps vlan-membership
+snmp-server enable traps errdisable
+!
+privilege exec level 14 show
+privilege exec level 14 clear ip dhcp snooping
+privilege exec level 14 clear ip dhcp conflict
+privilege exec level 14 clear ip dhcp binding
+privilege exec level 14 clear ip dhcp
+privilege exec level 14 clear ip
+privilege exec level 14 clear
+banner login 
+ID: s_021_2960g
+'
+!
+line con 0
+line vty 0 4
+ timeout login response 60
+ login local
+ transport input ssh
+line vty 5 15
+ timeout login response 60
+ login local
+ transport input ssh
+!
+ntp server 64.90.182.55
+ntp server 209.51.161.238
+ntp server 198.60.22.240
+ntp server 206.246.118.250
+time-range Administrators_Access
+ periodic Monday Tuesday Wednesday Thursday Saturday Sunday 8:00 to 16:00
+!
+time-range NTP_Access
+ periodic daily 0:01 to 23:59
+!
+end

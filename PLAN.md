@@ -1,0 +1,735 @@
+# Network Monitor — Plan
+
+A small, self-hosted dashboard for the Cisco switches of **two buildings** (the main building and a second one of about
+the same size, so roughly 45–50 switches). It does three things:
+
+1. **Audit log + alerts**: records every SSH/console login (success, failure; IOS 15.0 doesn't log SSH logouts) and every configuration change
+   (who, from where, which commands), and sends a notification for each.
+2. **Config archive**: keeps a copy of every switch's running-config after each change, with a readable diff.
+3. **Live map**: a custom graphic of each building (floors, south/north side, switches, links) plus the link between
+   the buildings, showing whether each switch is reachable and how much traffic each link carries.
+
+Anything beyond that (full NMS features: CPU/memory/temperature, NetFlow, auto-provisioning) is out of scope for v1.
+See "Later" at the end.
+
+Built from [`template-start`](https://github.com/SinaTZ0/template-start) (TanStack Start, oRPC, Drizzle + Postgres,
+Better-Auth, pg-boss, Paraglide fa/en, Docker Compose deploy), plus [React Flow](https://reactflow.dev)
+(`@xyflow/react`) for the map.
+
+Topology inputs: `topology/phv1.drawio` (the original draw.io file, titled "ساختمان اصلی" / Main Building) and
+`topology/phv1.drawio.png` (an export of the same diagram). The second building has no diagram yet. **The diagram may
+contain mistakes**, so it is used for names, floors and layout only. Links are confirmed from what the switches report
+themselves (CDP), see 3.9.
+
+---
+
+## 1. Inventory
+
+### Main building (from the diagram, **unverified**: may contain mistakes, checked against CDP in Phase 0)
+
+23 managed switches on the management network `192.168.0.0/24`, 7 access points on `192.168.48.0/23`. "Core port"
+means the orange labels in the diagram; they are assumed to be ports on a core switch that isn't drawn (see Open
+Questions). Rows marked ✔ were checked against the switch's own running-config (`field-data/`), see 4.0.
+
+| Area      | Side  | Switch             | IP    | Links                                                                                                           |
+| --------- | ----- | ------------------ | ----- | --------------------------------------------------------------------------------------------------------------- |
+| 4th floor | South | s_411_2960g        | .0.29 | p24 → s_412 p23                                                                                                 |
+|           |       | s_412_2960g        | .0.30 | p24 → s_413 p22                                                                                                 |
+|           |       | s_413_2960g        | .0.31 | p23 → core 19 · p16 → AP Floor5-Site-Girls · p21 → AP Amphi Floor3 + AP s-Floor4-temp                           |
+|           | North | n_411_2960g        | .0.38 | p23-24 → core 17-18 · p22 → n_412 p23                                                                           |
+|           |       | n_412_2960g        | .0.39 | p24 → AP N-Floor4(Manager)                                                                                      |
+| 3rd floor | South | s_311_2960g        | .0.27 | p24 → core 15 · p23 → s_312 p24                                                                                 |
+|           |       | s_312_2960g        | .0.28 | p21 → s_314 p1                                                                                                  |
+|           |       | s_314_2960 (not G) | .0.44 | —                                                                                                               |
+|           | North | n_311_2960g        | .0.36 | p24 → n_313 p22                                                                                                 |
+|           |       | n_312_2960g        | .0.37 | p24 → n_313 p21                                                                                                 |
+|           |       | n_313_2960g        | .0.40 | p23-24 → core 13-14 · ? → AP N-Floor3 · ? → AP Session Room Floor3                                              |
+| 2nd floor | South | s_212_2960g        | .0.25 | p23-24 → core 11-12 · p22 → s_213 p24                                                                           |
+|           |       | s_213_2960g        | .0.26 | —                                                                                                               |
+|           | North | n_211_2960g        | .0.35 | p24 → core 7                                                                                                    |
+| 1st floor | South | s_111_2960g        | .0.24 | p24 → core 15 (duplicate of s_311?)                                                                             |
+|           | North | n_111_2960g        | .0.34 | p24 → core 5                                                                                                    |
+| Ground    | South | s_012_2960g        | .0.22 | p24 → core 21                                                                                                   |
+|           |       | s_013_2960g ✔      | .0.21 | Po1 (p23+p24, LACP) → core 3750 stack "512-3" Po6 · p22 → s_021 p24 · p19 → AP ws_01 (WAP4410N, not in diagram) |
+|           |       | s_021_2960g ✔      | .0.23 | p24 → s_013 p22 · p22 trunk, also described "Uplink_s_013_2960g_port22" (verify) · p11 → AP Library             |
+|           | North | n_011_2960g        | .0.33 | p23 → core 1 · p24 → firestation42 p24                                                                          |
+| Outside   | —     | firestation49      | .0.49 | p24 → core 22 · p23 → firestation41 p24                                                                         |
+|           |       | firestation41      | .0.41 | —                                                                                                               |
+|           |       | firestation42      | .0.42 | —                                                                                                               |
+
+APs: Floor5-Site-Girls .48.50 · Amphi Floor3 .49.171 · s-Floor4-temp .48.31 · N-Floor4(Manager) .48.154 ·
+N-Floor3 .48.236 · Session Room Floor3 .48.234 · Library .48.32.
+
+**Daisy chains** (they matter for alert dependencies): s_411→s_412→s_413→core · s_314→s_312→s_311→core ·
+n_311/n_312→n_313→core · n_412→n_411→core · s_213→s_212→core · s_021→s_013→core · firestation42→n_011→core ·
+firestation41→firestation49→core. (These chains are only as right as the diagram. CDP will confirm them.)
+
+**Diagram issues already visible**: core port 15 used twice (s_311 and s_111) · two "?" ports on n_313 · s_413 p21
+feeding two APs · in the file, all 11 switch-to-switch links are properly attached, but 10 of the 12 core-port lines
+and 1 of the 7 AP lines are attached at one end only.
+
+**Found in the running-configs** (s_013, s_021): s_013's uplink is a 2×1G LACP port-channel (p23+p24) to a 3750
+stack (core-side Po6), not "p23 → core 3", so the orange numbers may not be core port numbers · s_013 p19 has an AP
+(`Accesspoint_ws_01_wap4400n`) that the diagram doesn't show · s_021 has two active trunks (p22 and p24) both described
+as the uplink to s_013, while s_013 only has one port (p22) going to s_021: either a stale description or a second
+link.
+
+### Second building (no data yet)
+
+Same size as the main building, so expect about 20–25 switches and a similar number of APs. Unknown so far: switch
+names and IPs (same `192.168.0.0/24` range or another one), where its uplinks land (same core or its own), and how it
+connects to the main building. Phase 0 discovery fills this table. A diagram is optional, since the map can lay it
+out automatically.
+
+---
+
+## 2. Decisions
+
+| Topic                    | Decision                                                                                                                                                       | Why                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build vs buy             | Build                                                                                                                                                          | Only three features needed. LibreNMS/Zabbix are heavy and their UI didn't fit.                                                                                      |
+| Base                     | `template-start` from GitHub (`main` = `0770be0`, the pg-boss commit; identical to the local copy)                                                             | Auth, DB, i18n, deploy, error viewer, jobs already solved.                                                                                                          |
+| Map                      | React Flow (`@xyflow/react`)                                                                                                                                   | Custom nodes and edges, ports as handles, pan/zoom, group nodes for floors. MIT.                                                                                    |
+| Processes                | **app** (web + jobs) and **collector** (syslog, ping, SNMP) as separate containers from one image                                                              | A deploy or crash of the web app must not drop syslog or leave gaps in traffic data.                                                                                |
+| Storage                  | Postgres only (no TimescaleDB, no Redis)                                                                                                                       | About 60–70 devices across both buildings. Raw samples kept 7 days, rollups for a year. pg-boss already lives in Postgres.                                          |
+| Background work          | pg-boss jobs (template's `defineJob`)                                                                                                                          | Config fetch, notifications, rollups and retention need retries or schedules. The collector only _enqueues_; workers run in the app.                                |
+| Live updates             | v1: TanStack Query `refetchInterval` 10 s. v2 (optional): Postgres `LISTEN/NOTIFY` → oRPC event iterator (SSE)                                                 | Polling is enough for this many devices and has no moving parts.                                                                                                    |
+| SNMP                     | v3 authPriv, read-only, ACL to the monitor's IP                                                                                                                | v2c sends community strings in clear text.                                                                                                                          |
+| Reachability             | ICMP via `fping` (installed in the image), batched                                                                                                             | One process pings all ~70 hosts every 10 s with loss and RTT. No native Node modules.                                                                               |
+| Notifications            | Pluggable channels: Bale bot (default), Telegram bot, email (SMTP), generic webhook                                                                            | Telegram may be blocked. Bale's bot API is Telegram-compatible.                                                                                                     |
+| Time                     | Store UTC (`timestamptz`), show Asia/Tehran (UTC+03:30, no DST since 2022)                                                                                     | Switches send local time. The receive time is authoritative and device time is kept for reference.                                                                  |
+| Topology source of truth | Database, seeded from a reviewed `topology/topology.json` that merges **CDP discovery (links, ports, models)** with **the diagram (names, floors, positions)** | The diagram may be wrong, and most of its core-port lines aren't attached at both ends. The switches' own CDP tables are the ground truth for who connects to whom. |
+| Topology sources         | In priority order: CDP → interface descriptions (`Uplink_<host>_port<N>`, also SNMP `ifAlias`) → diagram                                                       | Descriptions are maintained on the switches and mostly right, but can be stale (s_021 p22).                                                                         |
+| Switch access            | Monitor's IP appended to each switch's existing management ACL (`ip_policy_access01`), no time-range                                                           | The switches only accept SSH/SNMP/ping from two admin hosts during office hours (see 4.0).                                                                          |
+| Buildings                | `building` level above floors, in v1                                                                                                                           | Two buildings now. Adding the level later would mean reworking the schema, the map and the filters.                                                                 |
+
+---
+
+## 3. Architecture
+
+```
+                         ┌───────────────────────── monitor server (LAN) ──────────────────────────┐
+ ~48 switches ─syslog 514/udp─►┐                                                                   │
+          ◄──SNMPv3 get───────┤  collector (node, long-running)                                     │
+          ◄──ICMP (fping)─────┤   ├─ syslog listener → parse → syslog_messages + events             │
+ ~14 APs ◄──ICMP──────────────┘   │       └─ CONFIG_I → enqueue config.fetch (debounced)            │
+                                  │       └─ any alertable event → enqueue notify.event             │
+                                  ├─ pinger (10 s) → device state machine → events (down/up)        │
+                                  ├─ SNMP poller (30 s map ports / 5 min all ports) → samples       │
+                                  └─ heartbeat row every 10 s                                       │
+                                               │                                                    │
+                                           Postgres  (app tables + pgboss schema)                    │
+                                               │                                                    │
+ browser ◄── Caddy ◄── app (Nitro: oRPC + SSR) ┤ + pg-boss workers:                                  │
+                                               │   config.fetch (SSH "show run") · notify.event      │
+                                               │   traffic.rollup · retention.prune · config.fetch-all│
+                                               │   collector.watchdog · report.daily                  │
+                         └──────────────────────────────────────────────────────────────────────────┘
+```
+
+### 3.1 Collector process
+
+- Code in `src/collector/`, entry `src/collector.server.ts`. Bundled with esbuild into `deploy-dist/collector.mjs`,
+  the same way the template bundles seeds, and run from the app image as its own Compose service
+  (`command: ["node", "deploy-dist/collector.mjs"]`, `restart: unless-stopped`).
+- Reuses `src/db/`, the env loader, pino logging and the job definitions (enqueue only).
+- **Networking**: bridge network with `514:514/udp` published, so `db` resolves as in the template. Docker's
+  iptables DNAT normally preserves the switch's source IP. **Verify on the monitor server** (native Linux Docker).
+  The dev machine can't answer this: its `docker` is Docker Desktop's engine, whose port proxy shows every sender as
+  `172.17.0.1` (seen 2026-11-16). Fallback: `network_mode: host` with Postgres published on `127.0.0.1:5432`.
+- Graceful shutdown: stop polling, flush buffered writes, close the UDP socket.
+- Writes a heartbeat (`collector_heartbeat.at`) every 10 s. The app shows a "data is stale" banner and the watchdog job
+  alerts when it's older than 60 s.
+
+### 3.2 Syslog pipeline
+
+- `dgram` UDP socket on 514. Messages are RFC 3164-ish. Real lines from s_111 (IOS 15.0(2)SE2, 4.1 timestamps,
+  captured 2026-11-16, in `field-data/syslog/`):
+  - `<189>11978: 011974: *Mar 13 02:18:55.185 Tehran: %SYS-5-CONFIG_I: Configured from console by nmon-dev on vty0 (192.168.94.254)`
+  - `<189>11974: 011970: *Mar 13 02:18:45.899 Tehran: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: nmon-dev] [Source: 192.168.94.254] [localport: 22] at 02:18:45 Tehran Sun Mar 13 1994`
+  - `<188>11979: 011975: *Mar 13 02:19:05.965 Tehran: %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: nmon-dev] [Source: 192.168.94.254] [localport: 22] [Reason: Login Authentication Failed] at 02:19:05 Tehran Sun Mar 13 1994`
+  - `<189>11976: 011972: *Mar 13 02:18:52.190 Tehran: %PARSER-5-CFGLOG_LOGGEDCMD: User:nmon-dev  logged command:shutdown `
+  - `%LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state to down` /
+    `%LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/3, changed state to down` (port events; only
+    seen in the local buffer so far, in the old uptime format)
+- What the captures showed:
+  - **Two leading numbers**: the first (`11978:`) is the counter IOS adds to every message sent to a syslog host; the
+    second (`011974:`) comes from `service sequence-numbers` and is the one used for gap detection.
+  - **`*` before the timestamp** means the clock is not authoritative (NTP not synced). The switch clock is in 1994,
+    so device time is stored for reference only and the receive time is used everywhere.
+  - **No `%SYS-6-LOGOUT`** on this IOS version for SSH sessions. Logout isn't recorded; the audit log shows logins
+    and changes only.
+  - **One SSH attempt can log two `LOGIN_FAILED` lines** (one per auth method the client tries). Failed logins
+    from the same source within a few seconds are counted as one attempt for alerts.
+  - `CFGLOG_LOGGEDCMD` has a double space after `User:x` and a trailing space after the command. Trim both.
+  - Admin shutdown / no shutdown on a port with no link logs nothing; only real link changes produce
+    `LINK`/`LINEPROTO` lines.
+- Device lookup by **source IP**, not hostname. Unknown source → stored with `device_id = null` and shown in an
+  "unknown senders" list.
+- Every message goes to `syslog_messages` (raw, 90-day retention). Known mnemonics also create a row in `events`
+  (long retention), with parsed `user`, `source_ip` and `command`.
+- **Grouping config commands**: CFGLOG_LOGGEDCMD lines from the same device and user are attached to the following
+  CONFIG_I event (which closes the group, since there is no LOGOUT), so one notification says "admin from
+  192.168.1.10 changed s_413: 4 commands" instead of sending five messages.
+- **Our own logins** (the config fetcher's SSH user from the monitor IP) are tagged `system` and never alert.
+- Parser is pure functions with unit tests over real captured lines (fixtures from Phase 0).
+- `service sequence-numbers` on the switches lets us detect lost UDP messages (gaps per device → warning).
+
+### 3.3 Reachability and device state
+
+- `fping -C 1 -q -t 800 <ips…>` every 10 s, parsed per host (RTT or loss).
+- Per-device state machine: `up` → `down` after **3 consecutive** misses (~30 s); `down` → `up` after **2** hits. This
+  avoids flapping alerts.
+- **Dependencies**: each device has a `parent_device_id` (derived from links toward the core, editable). If the
+  parent is down, the child becomes `unreachable` instead of `down`, and only the parent alerts.
+- Extra state `degraded`: ping OK but SNMP failing for more than 3 polls (wrong credentials, ACL, high CPU).
+- Every transition writes `device_status` (current) and a `down`/`up` event (history, used for availability %).
+
+### 3.4 SNMP polling (bandwidth)
+
+- `net-snmp` npm package, SNMPv3 authPriv, credentials from env (same user on every switch; per-device override later
+  if needed).
+- **Discovery** (at start and hourly, per switch): `sysDescr`, `sysUpTime`, `ifName`, `ifAlias`, `ifHighSpeed`
+  → `interfaces` table (ifIndex ↔ name). CDP neighbours (`cdpCacheDeviceId`, `cdpCacheDevicePort`) are stored to
+  suggest and check links, and to fill in the "?" ports on n_313.
+- **Fast poll, 30 s**: only ports that appear on the map (uplinks/downlinks, ~90 ports across both buildings). GET `ifHCInOctets`,
+  `ifHCOutOctets`, `ifOperStatus`, `sysUpTime`.
+- **Slow poll, 5 min**: all ports. Octets, `ifOperStatus`, `ifInErrors`/`ifOutErrors`, for the device detail page.
+- Rate = Δoctets × 8 / Δt, using the switch's `sysUpTime` delta when available (not wall-clock), to avoid jitter.
+  Discard the sample when the counter goes backwards (64-bit wrap is effectively impossible, so this means a reboot or
+  counter clear, detected by `sysUpTime` decreasing) or when Δt is more than 3× the interval.
+- Only GETs on specific OIDs, never full table walks on the fast loop (walks raise 2960 CPU). Max 4 switches polled in
+  parallel; timeout 2 s, 1 retry.
+- A link's traffic is read from **one side** (`links.measure_side`), normally the switch end that is polled.
+- **Port-channels (LACP)**: a bundled link (e.g. s_013 Po1 = Gi0/23 + Gi0/24) is one link on the map, measured on the
+  Port-channel's own ifIndex. Its capacity is the Po's `ifHighSpeed` (2000 for 2×1G). Member ports are still polled
+  for status, so a link that loses one member shows as degraded instead of down.
+
+### 3.5 Config archive
+
+- On CONFIG_I: enqueue `config.fetch { deviceId }` with `startAfter: 90 s` and `singletonKey: device id`. A second
+  CONFIG_I while a fetch is still waiting is dropped, so a burst of changes gives one fetch, 90 s after the first
+  change. A change made after that fetch has started queues a new one. The template's `enqueue` only takes `data` and
+  `db` today, so Phase 1 extends it to pass pg-boss send options through (`singletonKey`, `startAfter`).
+- Job: SSH (`ssh2`) as a dedicated low-privilege user, `terminal length 0`, `show running-config` (or
+  `show running-config view full` if the user is not level 15, decided in Phase 0), normalize (drop
+  `Building configuration…`, `Current configuration : N bytes`, `! Last configuration change at …`,
+  `! NVRAM config last updated …`, `ntp clock-period`), hash (sha256), store only if the hash changed.
+- Store full text per version (`config_versions`). Diffs are computed when viewed (`diff` package). Configs are small
+  (~10–20 KB).
+- The notification for a config change links to the diff page and includes a short summary (`+5 −2 lines`) and the
+  commands from CFGLOG.
+- **Nightly `config.fetch-all`** (cron) catches changes whose syslog was lost, and any config drift.
+- Also flags **unsaved changes** (running ≠ startup): optional, via `show archive config differences` or
+  comparing `show startup-config`, in Phase 8.
+- Credentials: env vars (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD` or a key). Never in the DB, never logged.
+- The switches run IOS 15.0, which only offers old SSH algorithms. The `ssh2` client is configured with the legacy
+  list that works in Step 0 (likely `diffie-hellman-group14-sha1`/`group1-sha1`, `ssh-rsa` host key, `aes*-cbc`).
+- **Secrets in archived configs**: the switches use reversible type-7 passwords and a plain-text SNMP community, so
+  every archived config contains them. `/configs` is admin-only, and the viewer, diff and download mask
+  `password 7 …`, `secret …`, `community …` and `key …` values by default (hash is computed on the unmasked text).
+
+### 3.6 Notifications
+
+- `notify.event { eventId }` job → loads the event → renders a Persian message (Paraglide, server-side) → sends to every
+  enabled channel whose rule matches the event type. Retries with backoff (pg-boss). Each attempt is logged in
+  `notifications`.
+- Default rules: config change ✅, login success ✅, login failed ✅ (grouped: max 1 message per device+source per 5 min,
+  with a count), device down/up ✅, port up/down on map links ✅, everything else off.
+- Channels: Bale bot, Telegram bot, SMTP email, generic webhook. Config is stored in the DB; secrets (bot tokens, SMTP
+  password) are encrypted with an env key.
+- `report.daily` (cron, 08:00 Tehran = 04:30 UTC): yesterday's logins, changes, outages and availability %. It also
+  acts as an "I'm alive" signal: if it doesn't arrive, the monitor itself is down.
+
+### 3.7 Web app
+
+Pages (all behind login. No public sign-up: users are created by an admin or a seed. Roles: `admin`, `viewer`):
+
+| Route                     | Content                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/` Map                   | Campus view: the two buildings as boxes with a health summary (switches up/down, worst link) and the inter-building link with its traffic. Click a building to open its map.            |
+| `/map/$buildingId`        | React Flow map of one building, legend, "last updated" time, stale-data banner, filter (show APs / only problems)                                                                       |
+| `/devices/$deviceId`      | Header (state, uptime, model, IOS, IP), ports table (status, speed, current in/out, errors), traffic charts (1 h / 24 h / 7 d / 30 d), recent events, config versions                   |
+| `/events`                 | Filterable audit log: type, device, user, source IP, date range. Export CSV.                                                                                                            |
+| `/configs/$deviceId`      | Version list; side-by-side or unified diff between any two versions; download                                                                                                           |
+| `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
+| `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
+| `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
+| `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
+| `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
+
+**Map (React Flow) details**
+
+- `FloorGroupNode`: one per floor (and "Outside"), with south and north columns, like the diagram. Child nodes use
+  `parentId`.
+- `SwitchNode`: name, IP, state colour (green up · red down · grey unreachable · amber degraded · dashed when no data),
+  uptime, a small badge when there were logins or changes in the last hour. Ports used by links are **handles**,
+  placed on the left or right as in the diagram, labelled with the port number.
+- `ApNode`: compact, ping state only.
+- `CoreNode`: a single box collecting all "core NN" ports (or a real switch, if the core is added).
+- `TrafficEdge`: stroke width on a log scale of bps, colour by utilisation of link speed (<30% green, <70% amber,
+  ≥70% red), red dashed when the link is down, label `↓120M ↑30M`, tooltip with a sparkline of the last hour.
+- Click a node → side `Sheet` (template primitive) with a summary and a link to the device page. Click an edge → traffic
+  chart for that link.
+- **Edit mode** (admin): drag nodes and groups, save positions. v1 edits links in the settings table. Drawing links
+  on the canvas comes later.
+- Canvas forced to `dir="ltr"` (page stays RTL). Client-only render (no SSR for the canvas). `fitView` on load.
+- One oRPC call `map.snapshot { buildingId }` returns devices, states, links and the latest rates in one query (~30
+  nodes per building, trivial). `map.campus` returns the per-building summaries.
+- Links that leave the building (to the other building, or to the core if it sits in the other building) end at an
+  `ExternalNode` ("→ Building 2"), which links to that building's map.
+- Initial positions: the main building from the draw.io geometry, so its first map looks like the existing diagram.
+  The second building (no diagram yet) gets an automatic layout: one row per floor, south on the left, north on the
+  right, chains in CDP order. Arrange it in edit mode, or draw it in draw.io and import it the same way.
+
+**Charts**: a light time-series library (uPlot or Recharts, decided in Phase 5). Read the raw table for ≤ 24 h and the
+5-minute rollup beyond that.
+
+### 3.8 Data model (Drizzle, Postgres)
+
+| Table                  | Key columns                                                                                                                                                                                                                                                | Retention      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `building`             | id, name, sort, map_position (where its box sits on the campus view)                                                                                                                                                                                       | —              |
+| `area`                 | id, building_id, name, kind (`floor`/`outside`), sort, position, size                                                                                                                                                                                      | —              |
+| `device`               | id, name, kind (`switch`/`ap`/`core`/`other`), mgmt_ip (unique), building_id, area_id, side (`south`/`north`/null), parent_device_id, model, os_version, snmp_enabled, ssh_enabled, position_x/y, notes                                                    | —              |
+| `interface`            | id, device_id, if_index, if_name, if_alias, speed_mbps, oper_status, last_seen_at · unique(device_id, if_index)                                                                                                                                            | —              |
+| `cdp_neighbor`         | device_id, local_port, remote_device_id (text), remote_ip, remote_port, remote_platform, first_seen_at, last_seen_at                                                                                                                                       | current + 30 d |
+| `link`                 | id, a_device_id, a_port, b_device_id (null = external), b_label, b_port, kind (`uplink`/`chain`/`ap`), measure_side, speed_override_mbps, members jsonb (LAG member ports per side, null for a single port). Ports are interface names and may be `Po<N>`. | —              |
+| `device_status`        | device_id (pk), state, since, last_ping_at, rtt_ms, consecutive_fail, last_snmp_at, sys_uptime                                                                                                                                                             | current only   |
+| `traffic_sample`       | interface_id, ts, in_bps, out_bps, in_err, out_err · pk(interface_id, ts)                                                                                                                                                                                  | 7 days         |
+| `traffic_5m`           | interface_id, bucket, in_avg, in_max, out_avg, out_max                                                                                                                                                                                                     | 400 days       |
+| `syslog_message`       | id, received_at, device_id, source_ip, severity, facility, mnemonic, seq, device_time_text, message                                                                                                                                                        | 90 days        |
+| `event`                | id, at, device_id, type, actor_user, actor_ip, data jsonb, syslog_message_id, is_system                                                                                                                                                                    | 2 years        |
+| `config_version`       | id, device_id, fetched_at, sha256, content, trigger (`syslog`/`scheduled`/`manual`), event_id                                                                                                                                                              | keep all       |
+| `notification_channel` | id, kind, name, config_encrypted, enabled                                                                                                                                                                                                                  | —              |
+| `notification_rule`    | id, event_type, channel_id, enabled, throttle_seconds                                                                                                                                                                                                      | —              |
+| `notification`         | id, event_id, channel_id, status, attempts, sent_at, error                                                                                                                                                                                                 | 90 days        |
+| `collector_heartbeat`  | id (single row), at, version, stats jsonb                                                                                                                                                                                                                  | —              |
+
+Event `type` values: `login_success`, `login_failed`, `logout`, `config_changed`, `config_saved`, `device_down`,
+`device_up`, `device_unreachable`, `port_down`, `port_up`, `port_errdisabled`, `syslog_gap`, `collector_stale`.
+(`port_errdisabled` comes from `%PM-4-ERR_DISABLE`. Access ports use `storm-control action shutdown` with a 30 s
+errdisable recovery, so these can repeat. They're logged, but their notification rule is off by default.)
+
+Volume check (both buildings): fast poll ≈ 90 ports × 2,880/day ≈ 260k rows/day. Slow poll ≈ 1,200 ports × 288/day
+≈ 350k rows/day. That's about 4.3M rows in the 7-day raw table, which plain Postgres handles easily (consider monthly
+partitions on `traffic_5m` only if it grows past ~100M rows).
+
+### 3.9 Topology: discovery and reconciliation
+
+The diagram can be wrong and the second building has none, so links are not typed in by hand. They come from the
+switches.
+
+- **Phase 0: one-off discovery script** (`scripts/discover/`, read-only, runs before anything is configured on the
+  switches). It SSHes in with the existing admin account and runs only `show` commands: `show version`,
+  `show cdp neighbors detail`, `show interfaces status`, `show interfaces description`, `show ip interface brief`. It
+  starts from a seed list (a ping sweep of the management range plus known IPs) and follows each CDP neighbour's
+  management IP, so it also finds switches nobody remembered. Output: `field-data/<ip>/*.txt` and a merged
+  `field-data/discovery.json`.
+- **Merge** (`scripts/topology-build.ts`):
+  - **Devices** from discovery (IP, hostname, model, IOS version, serial).
+  - **Links** from CDP, where both ends agree (A says "B on Gi0/24", B says "A on Gi0/22"). One-sided entries (e.g. to
+    an AP or an unmanaged box) are kept but flagged. CDP entries from members of the same port-channel (same
+    neighbour, ports in one `channel-group`) are collapsed into one `Po<N>` link with `members`.
+  - **Interface descriptions** (`Uplink_<host>_port<N>`, `Accesspoint…`) as a cross-check: a description that
+    disagrees with CDP goes into the report, and for devices without CDP it suggests the link.
+  - **Names, building, floor, side and positions** from the diagram where the IP matches. The second building comes
+    out of CDP plus a hostname convention (`s_`/`n_` + floor digit), or is filled in by hand.
+  - Output: a draft `topology/topology.json` and **`topology/diagram-report.md`**, which lists every disagreement:
+    wrong port numbers, missing or extra links, IP/name mismatches, devices in the network but not in the diagram, and
+    the reverse. That report doubles as the list of corrections for the draw.io file.
+  - A person reviews the draft once, and `db:seed:topology` loads it.
+- **Ongoing**: the collector reads CDP over SNMP hourly (3.4), and `/settings/topology` shows any drift from the DB
+  (re-cabling, a new switch, a moved AP). Nothing changes on the map without an admin accepting it.
+- Devices without CDP (some APs, unmanaged switches): entered by hand, marked `source: manual`. `retention.prune` deletes in batches
+  nightly.
+
+---
+
+## 4. Switch-side configuration
+
+### 4.0 What the switches have today
+
+From the running-configs of s_013 and s_021 (2960G, IOS 15.0, last changed Nov 2022). Assume the other switches are
+similar until discovery says otherwise.
+
+- **Management ACL**: `interface Vlan1` has `ip access-group ip_policy_access01 in`. It lets in only:
+  - SSH and HTTPS from `192.168.0.101` and `192.168.94.254`, and only inside the time-range `Administrators_Access`
+    (Sat–Thu 08:00–16:00, no Fridays).
+  - Ping from those two hosts and from `2.185.128.99`.
+  - SNMP from `2.185.128.99`.
+  - NTP from anyone.
+  - Everything else is dropped by the implicit deny, **including the monitor's ping, SNMP and SSH**. So every switch
+    needs the monitor's IP added, and all hands-on work (discovery, rollout) must happen from one of the two admin
+    hosts inside the window. An SSH session still open at 16:00 is cut off.
+- **The ACL differs between switches**: on s_021 the UDP lines also carry the time-range, on s_013 they don't. Scripts
+  read the ACL first and never assume a fixed text.
+- **Clock**: `clock timezone Tehran 3 30` plus `clock summer-time Tehran recurring …`, but Iran dropped DST in 2022,
+  so the switch clocks are an hour off for half the year. The access time-range runs on that clock. NTP points at 4
+  public internet servers, which are probably unreachable from the LAN.
+- **Timestamps**: `service timestamps log uptime`, so syslog lines carry uptime instead of a date.
+- **Existing syslog**: `logging host 192.168.185.46` is already set. It is kept; the monitor is added as a second
+  host.
+- **SNMP**: `snmp-server community <rw-community> RW` (v2c, read-write), reachable only from `2.185.128.99` because of
+  the ACL. Many `snmp-server enable traps` lines, but no trap receiver. Left untouched by our rollout (Open Question).
+- **Accounts**: `no aaa new-model`, local users `administrator`, `lanbuilding`, `aasp`, `golzarh` (privilege 15) and
+  `assistant` (privilege 14, with `privilege exec level 14 show` / `clear`). Passwords are type 7, which anyone can
+  reverse.
+- **Management**: Vlan1, default gateway `192.168.0.1`, `ip ssh version 2` on s_021 only, `ip http secure-server` on.
+- **s_111_2960g (192.168.0.24), read live on 2026-11-16**, differs again. Treat every switch as different:
+  - `Administrators_Access` has a second line `periodic daily 0:01 to 23:59`, so the admin-host lines are open
+    almost all day, every day.
+  - Extra ACL lines: `192.168.3.200` may SSH, SNMP and ping **any** address (an existing NMS?), and `192.168.3.204`
+    and `192.168.185.46` may SSH to the switch.
+  - Two syslog hosts already: `192.168.185.46` and `192.168.3.204`.
+  - `login on-success log` and `login on-failure log` are already configured and work without `login block-for`.
+  - The clock is far worse than the DST hour: it reads March **1994** (`*`, NTP not synced), so time-ranges and
+    device timestamps can't be trusted.
+
+### 4.1 Template
+
+Template applied to every switch (values in `<>` filled per site). The monitor's IP is `MON`, the switch's own
+management IP is `SELF`.
+
+```
+! --- management access for the monitor (first, and verified before the rest) ---
+ip access-list extended ip_policy_access01      ! append only, no time-range. Never remove or re-apply access-group
+ permit icmp host <MON> host <SELF> echo
+ permit udp  host <MON> host <SELF> eq snmp
+ permit tcp  host <MON> host <SELF> eq 22
+
+! --- time ---
+no clock summer-time                ! Iran has no DST since 2022
+clock timezone Tehran 3 30          ! keep the existing zone name; the parser does not depend on it
+ntp server <NTP or core switch>     ! and remove the unreachable public ones once a LAN source is confirmed
+service timestamps log datetime msec localtime show-timezone   ! replaces "log uptime"
+service sequence-numbers
+
+! --- syslog to the monitor (the existing logging host 192.168.185.46 stays) ---
+logging host <MON>
+logging trap informational          ! level 6 (s_111 already has it); the collector filters
+logging source-interface Vlan1
+logging buffered 64000
+
+! --- login events ---
+login on-success log
+login on-failure log
+! (on some IOS versions these only take effect after `login block-for …`; check in Phase 0)
+
+! --- config change events with the commands ---
+archive
+ log config
+  logging enable
+  logging size 200
+  notify syslog contenttype plaintext
+  hidekeys
+
+! --- SNMPv3, read-only, only from the monitor ---
+ip access-list standard ACL-MON
+ permit <MON>
+snmp-server view RO iso included
+snmp-server group MON v3 priv read RO access ACL-MON
+snmp-server user nmon MON v3 auth sha <auth-pass> priv aes 128 <priv-pass>
+snmp-server location <Area>-<Side>
+
+! --- SSH user for config fetch (exact privilege setup decided in Phase 0) ---
+username nmon-ssh privilege <N> secret <pass>
+! vty access-class must allow <MON>
+```
+
+Rollback per switch: `no logging host <MON>`, `no snmp-server user nmon MON v3`, `no snmp-server group MON v3 priv`,
+`no username nmon-ssh`, `no archive`, and the three monitor lines in `ip_policy_access01` (`no <seq>` inside
+`ip access-list extended ip_policy_access01`). Summer time is not put back.
+
+Rollout: a script (`scripts/switch-config/`) that connects over SSH, reads `show ip access-lists ip_policy_access01`
+and the current logging/SNMP/clock lines first, shows the lines it will add (dry run), applies them, verifies them
+(`show logging`, `show snmp user`, `show archive log config all`, ping/SNMP/SSH from the monitor), and only saves
+(`write memory`) after verification. The ACL lines go first and are verified from the monitor before anything else.
+Because of the access time-range, it runs from an allowed admin host **inside 08:00–16:00, Sat–Thu**. That's
+acceptable because every change is additive and doesn't touch user traffic. One switch at a time, starting with the
+edge of a daisy chain (never the switch that carries others first).
+
+---
+
+## 5. Phases
+
+Each phase ends with something working and visible. Estimates are focused working days, rough.
+
+### Step 0 — Access to one test switch (½ d, needs the network admin)
+
+Everything after this needs a switch to test against. The switches only accept connections from two admin hosts
+during office hours (4.0), so first we open one switch to the development machine.
+
+- **Test switch: s_021_2960g (192.168.0.23).** It's the end of the s_021 → s_013 → core chain, so nothing depends on
+  it, and its config is already known. If something goes wrong, only the library ports are affected.
+- **`<DEV_IP>`**: the machine development runs on. Development runs in WSL2 (NAT mode), so the switch sees the
+  **Windows host's LAN IP**, and that PC must be able to route to `192.168.0.0/24`. The real monitor server gets the
+  same lines later, with `<MON>` (4.1).
+- **The admin applies this by hand** from .0.101 / .94.254 (or the console), between 08:00 and 16:00, Sat–Thu:
+  ```
+  conf t
+  username nmon-dev privilege 15 secret <strong-pass>     ! temporary build/test user (secret, not type 7)
+  ip access-list extended ip_policy_access01             ! append only, no time-range on these lines
+   permit tcp  host <DEV_IP> host 192.168.0.23 eq 22
+   permit icmp host <DEV_IP> host 192.168.0.23 echo
+   permit udp  host <DEV_IP> host 192.168.0.23 eq snmp
+  end
+  show ip access-lists ip_policy_access01                 ! note the sequence numbers of the 3 new lines
+  ```
+  Don't save yet.
+- **Verify from `<DEV_IP>`.**
+  - `ping 192.168.0.23`.
+  - `ssh nmon-dev@192.168.0.23 "show version"`, then `show running-config`.
+  - IOS 15.0 needs legacy SSH algorithms (the switch offers only `diffie-hellman-group-exchange-sha1`,
+    `diffie-hellman-group14-sha1` and `diffie-hellman-group1-sha1`). **Verified working set** (OpenSSH 10.2, s_111):
+    `-oKexAlgorithms=+diffie-hellman-group14-sha1 -oHostKeyAlgorithms=+ssh-rsa -oCiphers=+aes128-cbc`.
+    The `ssh2` client uses the same list (3.5). The SSH exec channel runs one command per connection; multi-line
+    config needs an interactive shell (`-tt`).
+  - Once that works, the admin runs `write memory`.
+- **Rollback:** `no username nmon-dev`, then `no <seq>` for each of the 3 lines inside
+  `ip access-list extended ip_policy_access01`.
+- **What this allows next**, with an explicit OK before each config change:
+  - Read-only collection (the `show` commands of Phase 0).
+  - Applying and testing the 4.1 template on this switch.
+  - Capturing the parser fixtures.
+- **Syslog to the dev machine:** receiving syslog in WSL needs inbound UDP 514. Instead of `networkingMode=mirrored`,
+  use `scripts/windows/syslog-relay.ps1` (UDP relay Windows:514 → WSL eth0, creates the firewall rule on its first
+  elevated run). A gum menu, `scripts/windows/syslog-relay-menu.ps1` (also copied to the dev PC desktop as `Syslog Relay.ps1`), starts/stops it and edits its settings.
+  Switches log to the Windows LAN IP (`192.168.94.253`). The relay rewrites the source IP to the WSL gateway, so it
+  also logs the real sender (`-LogFile`) for fixtures.
+- **Later:** `nmon-dev` is removed at the end of Phase 7, replaced by the low-privilege `nmon-ssh` user (4.1).
+- **Exit:** the development machine can ping and SSH to s_021 at any hour, and the change is saved on the switch.
+
+**Status (2026-11-16): working, on a different switch than planned, not saved.**
+
+- The test switch is **s_111_2960g (192.168.0.24)**, not s_021. WS-C2960G-24TC-L, IOS 15.0(2)SE2, uptime 1 y.
+  s_111 carries user ports (Gi0/3, Gi0/5, Gi0/14 connected) and uplinks on Gi0/24, so be more careful than with s_021.
+- `nmon-dev` exists but is **not in startup-config**; a reload removes it.
+- **No dedicated ACL lines.** The switch sees the dev PC as **`192.168.94.254`** (an existing admin host: something
+  between the PC at `.94.253` and the switch translates the address) and lets it in through that host's lines. On
+  s_111 the time-range is effectively always open (4.0), so access works at any hour here, but not necessarily on
+  other switches. UDP from `.94.254` is allowed, so SNMP will work too.
+- Syslog relay: running, with the firewall rule allowing `192.168.0.24`. Path verified switch → Windows → WSL.
+- **Unsaved running-config on s_111** (added for fixtures; a reload reverts them):
+  `logging host 192.168.94.253`, `service timestamps log datetime msec localtime show-timezone`,
+  `service sequence-numbers`, `archive / log config / logging enable / logging size 200 / notify syslog contenttype
+plaintext / hidekeys`. Rollback: `no logging host 192.168.94.253`, `service timestamps log uptime`,
+  `no service sequence-numbers`, `no archive`.
+- To finish Step 0: the admin decides whether to `write memory` (that would also save the lines above), and whether
+  `<DEV_IP>` gets its own ACL lines or keeps riding on `.94.254`.
+
+### Phase 0 — Prerequisites and field data (1–2 d, needs network access)
+
+- Pick the monitor server: a Linux VM on the management network (2 vCPU, 4 GB RAM, 60 GB disk, Docker), with a fixed
+  IP. It must reach both buildings' management addresses.
+- **Run the read-only discovery script on both buildings** (3.9). The test switch is reached through Step 0. For
+  the others, the script runs from an allowed admin host inside the access window, or each switch first gets the
+  Step 0 ACL lines. Besides the CDP/version data it also saves, per switch (secrets redacted):
+  - `show run | i username|aaa|logging|snmp|archive|ntp|line vty|access-class|ip access-group|time-range|clock|privilege exec`
+  - `show ip access-lists`, `show clock detail`, `show ntp status`.
+- Raw configs live in `field-data/` with type-7 passwords, secrets and communities redacted. Move the two configs
+  already received (`s_013_2960g-confg.txt`, `s_021_2960g-confg.txt`) there, redacted, and delete their
+  `:Zone.Identifier` files.
+- Build the draft topology and `topology/diagram-report.md`. Walk through the report and fix the draw.io file where
+  the diagram was wrong.
+- On the **Step 0 test switch (s_021)**: apply the 4.1 template over SSH. Then:
+  - capture real syslog lines for login success/failure, logout, config change with several commands, port up/down
+    (`tcpdump -n udp port 514` or a tiny Node listener). These become the parser fixtures.
+  - `snmpwalk` the system, ifX and CDP trees with v3 → save as fixtures (and `.snmprec` for snmpsim).
+  - test the SSH user: can it run `show running-config` (or `view full`) without level 15?
+  - confirm `login on-success log` works on this IOS version.
+  - confirm the source IP survives Docker's published UDP port (run a container listener).
+- Answer the Open Questions below.
+- **Exit:** a reviewed inventory of both buildings (every switch, its IOS version and its CDP neighbours), the diagram
+  report, and one switch that sends syslog and answers SNMPv3 to the monitor server. Fixtures are saved. Open
+  questions answered.
+- Estimate grows to **2–3 d** with the second building.
+
+**Status (2026-11-16)**
+
+| Item                                                  | State                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Syslog fixtures                                       | **Partly done** (on s_111): login success, login failure, config change with several commands, logging-host start → `field-data/syslog/s_111_2960g-2026-11-16.jsonl` (20 lines). Logout: not emitted by this IOS. Port up/down: only buffer lines in the old format; the next real link flap is needed |
+| `login on-success log` works                          | **Done**: yes, without `login block-for`                                                                                                                                                                                                                                                               |
+| Docker keeps the source IP                            | **Open**: can't be tested on the dev PC (Docker Desktop); test on the monitor server                                                                                                                                                                                                                   |
+| SNMPv3 walk + `.snmprec`                              | Open (4.1 SNMP lines not applied yet)                                                                                                                                                                                                                                                                  |
+| SSH user without level 15                             | Open                                                                                                                                                                                                                                                                                                   |
+| Discovery on both buildings, topology, diagram report | Open                                                                                                                                                                                                                                                                                                   |
+| Redact the two configs into `field-data/`             | **Done**: `field-data/configs/*.redacted.txt`; originals in gitignored `field-data/raw/`; the community name is also removed from this plan                                                                                                                                                            |
+| Monitor server                                        | Open (Q6)                                                                                                                                                                                                                                                                                              |
+| Open questions                                        | Q7 answered earlier; Q16 partly (a second receiver `192.168.3.204` exists); new Q20–Q21                                                                                                                                                                                                                |
+
+### Phase 1 — Project bootstrap (1–2 d)
+
+- New repo `net-monitor` from `template-start` on GitHub (`main` = `0770be0`, the pg-boss commit). Rename the
+  Compose project, image names and app identity. Phase 1 can start before Phase 0 ends: only the topology seed
+  (last two bullets) needs the discovery output, so the Phase 1 exit waits for that part.
+- Remove what this app doesn't need: the `note` feature, media/S3/SeaweedFS (`storage-init`, Caddy `/media`), Altcha
+  and public sign-up. Keep: auth (sign-in only), pg-boss, error viewer, deploy tool, i18n.
+- Caddy: LAN deployment. `TLS_MODE=files` with an internal certificate, or HTTP only on the LAN (decide in Phase 0).
+- Add `@xyflow/react`, `net-snmp`, `ssh2`, `diff`. Add `fping` to the runtime image.
+- Extend `defineJob(...).enqueue` in `src/lib/jobs.server.ts` to accept pg-boss send options (`singletonKey`,
+  `startAfter`), needed by `config.fetch` and notification throttling.
+- Drizzle schema for the tables in 3.8 (the first migration). Seed: admin user + roles.
+- Move the Phase 0 discovery and merge scripts into the repo (`scripts/discover/`, `scripts/topology-build.ts`,
+  `scripts/drawio-import.ts`). `db:seed:topology` loads the reviewed `topology/topology.json`: buildings, areas,
+  devices, links and positions (diagram positions for the main building, automatic layout for the second).
+- **Exit:** `pnpm dev` runs, sign-in works, the DB holds both buildings with every switch, AP and link from the
+  reviewed topology.
+
+### Phase 2 — Collector skeleton and reachability (1–2 d)
+
+- `src/collector/` with lifecycle, heartbeat, config from env, structured logs.
+- Pinger with fping, state machine, parent dependency, `device_status` + down/up events. Unit tests for the state
+  machine (flap suppression, parent down → child unreachable).
+- Compose: `collector` service in `compose.dev.yaml` and `compose.prod.yaml`. Dockerfile bundles the collector.
+- `collector.watchdog` job (app side).
+- **Exit:** stopping a test host (or blocking it) turns it `down` within ~30 s and back `up` after recovery. Children
+  of a down parent show `unreachable`.
+
+### Phase 3 — Map v1: status (2–3 d)
+
+- `map.snapshot` procedure (contract-first, viewer role).
+- Campus page (two buildings with health summaries and the inter-building link) and the per-building React Flow
+  page: floor groups, switch/AP/core/external nodes, plain edges, state colours, legend, last-updated, stale banner,
+  10 s refetch. Positions from the DB. Automatic layout for buildings without saved positions.
+- Node click → side sheet. Admin edit mode: drag and save positions.
+- `/tv` kiosk route with a read-only token.
+- Persian and English messages.
+- **Exit:** the main building's map looks like the (corrected) draw.io diagram, the second building's map is
+  arranged, and both show live up/down for every device.
+- Estimate grows to **3–4 d** with the campus view and auto-layout.
+
+### Phase 4 — Bandwidth (3–4 d)
+
+- SNMP discovery (interfaces, CDP) and the fast/slow pollers. Rate calculation with reboot/gap handling, unit-tested
+  against fixtures.
+- `traffic.rollup` (every 5 min) and `retention.prune` (nightly) jobs.
+- `TrafficEdge`: width and colour by rate and utilisation, labels, hover sparkline. Edge click → chart.
+- Device page: ports table and traffic charts (pick the chart library here).
+- Hourly CDP over SNMP into `cdp_neighbor`, and the `/settings/topology` drift view (3.9).
+- **Exit:** a large file copy across a link shows up on the map within ~30 s, and the numbers match
+  `show interface` load counters (within about 10%).
+
+### Phase 5 — Syslog events and notifications (2–3 d)
+
+- Syslog listener, parser (fixtures from Phase 0), raw + event storage, command grouping, system-user tagging,
+  sequence-gap detection.
+- `/events` page with filters and CSV export. Event badges on map nodes.
+- Notification channels (Bale first), rules, throttling, `notify.event` job, "send test" button, `report.daily`.
+- **Exit:** logging in to the test switch and changing an interface description produces exactly one login message
+  and one change message (with the commands) in Bale, and both show on `/events`.
+
+### Phase 6 — Config archive (2–3 d)
+
+- `config.fetch` job (one per device per burst, see 3.5), normalization, hash, versions; `config.fetch-all` nightly; manual "fetch now"
+  button.
+- `/configs/$deviceId` page: versions, diff between any two, download.
+- The config-change notification links to the diff.
+- **Exit:** a change on the test switch produces a new version about 90 s later, with a correct diff, linked from the
+  notification. A no-op fetch stores nothing.
+
+### Phase 7 — Rollout and production (1–2 d + switch windows)
+
+- Switch config rollout script (dry run → apply → verify → save). Roll out to all switches of both buildings (~45–50)
+  in batches of about 5, one building at a time, chain edges first. Plan **2–3 windows**, all inside the switches'
+  access hours (08:00–16:00, Sat–Thu, see 4.0).
+- Clean up Step 0: remove `nmon-dev` and the `<DEV_IP>` lines from s_021's ACL (and from any other switch that got
+  them).
+- Production deploy on the monitor server with `deploy/deploy.sh`. Backups (template's tool) include the DB, so the
+  audit log and config history are backed up.
+- Confirm every switch: syslog arriving, SNMP OK, config v1 archived, correct position and links on the map.
+- Short operator guide (`docs/operations.md`): add a switch, rotate SNMP/SSH credentials, add a notification
+  channel, what each alert means.
+- **Exit:** all devices green on the map, one week of clean running, and the alerts during that week are real (no noise).
+
+### Phase 8 — Hardening and polish (ongoing, pick by need)
+
+- Live push (LISTEN/NOTIFY → SSE) instead of polling.
+- Unsaved-config detection (running ≠ startup) as an alert.
+- Availability report per device per month.
+- Drawing links on the map in edit mode.
+- Per-user TACACS+/RADIUS on the switches, so the audit log shows real people instead of a shared `admin`.
+- Monitor the core switch with SNMP (all uplinks measured at the core end).
+
+---
+
+## 6. Development without the real network
+
+- **SNMP**: [snmpsim](https://github.com/lextudio/snmpsim) in `compose.dev.yaml`, serving the `.snmprec` files recorded in
+  Phase 0. A small script bumps the counters so rates move.
+- **Syslog**: `scripts/syslog-replay.ts` sends the fixture lines over UDP with chosen source IPs (from inside the dev
+  network) or a `--as <device-ip>` override honoured only in development.
+- **Live syslog from the test switch in dev** arrives through the Windows relay, so its source is the relay
+  (`172.31.192.1`) or, behind Docker Desktop's port proxy, `172.17.0.1`. A dev-only env map
+  (`SYSLOG_DEV_SOURCE_MAP=172.17.0.1=192.168.0.24`) assigns those to the test switch. It is ignored in production.
+- **Ping**: dev config maps device IPs to containers or `127.0.0.x`. Toggling a dev flag makes a host "down".
+- **SSH config fetch**: a fake SSH server (ssh2 server mode) returning fixture configs, or the real test switch.
+
+## 7. Testing
+
+Following the template's rule (small, consequential tests):
+
+- Unit: syslog parser (real fixtures), CFGLOG grouping, rate calculation (reboot, gaps), device state machine and
+  dependencies, config normalization and hashing, notification throttling.
+- Integration (existing template setup): event → notification job row, config fetch storing only on change, role
+  checks on settings procedures.
+- Manual checklist per phase (the "Exit" lines).
+
+## 8. Security
+
+- The app is LAN-only. Caddy is not exposed to the internet. The `/tv` token is read-only and revocable.
+- SNMPv3 authPriv with an ACL. SSH fetch user with the least privilege that can read the config. Both credentials only
+  in env.
+- Notification channel secrets encrypted at rest. `hidekeys` on switches so secrets don't appear in logs.
+- Archived configs contain the switches' type-7 passwords and SNMP community: `/configs` is admin-only and masks them
+  (3.5). Raw config files are never committed unredacted.
+- Recommendation for the network team (outside this project's rollout): move local users from `password` (type 7) to
+  `secret`, and restrict or remove the v2c RW community `<rw-community>`.
+- The audit log is append-only from the app (no delete procedure). Retention is the only deletion.
+
+## 9. Open questions (answer in Phase 0)
+
+1. **Core switch**: partly answered. s_013's uplink description says it's a **3750 stack named "512-3"** (s_013 lands
+   on its Po6). Still open: its IP, and what the orange numbers mean (core ports, port-channel numbers or patch-panel
+   ports? s_013 is "core 3" in the diagram but Po6 on the core). Should it be monitored? (Recommended: yes,
+   read-only SNMP.)
+2. **Core port 15 appears twice** (s_311 p24 and s_111 p24). Which is correct? Same for any other conflicts the
+   importer finds.
+3. **n_313 "?" ports** to AP N-Floor3 and AP Session Room Floor3. CDP/LLDP or a site check will answer.
+4. **s_413 p21** carries both AP Amphi Floor3 and AP s-Floor4-temp: is there an unmanaged switch in between?
+5. **AP model**: at least one is a Cisco WAP4410N (s_013 p19). Ping only, or do they support SNMP? Who manages them
+   (controller)?
+6. **Monitor server**: which machine or VM, and which IP?
+7. **Accounts on switches**: answered. A mix: shared (`administrator`, `lanbuilding`, `assistant`, `aasp`) and at least
+   one personal (`golzarh`). The audit log names the account, so the shared ones won't show who it was.
+8. **Notification channel**: Bale bot (needs a bot token and a group or channel), Telegram, or email?
+9. **Firestation links** (outside): fiber or copper, and speed? Utilisation colours need the right capacity.
+10. **NTP source** on the LAN.
+11. **TLS**: internal CA or certificate, or plain HTTP on the LAN?
+12. **Second building** (confirmed: one more, same size): its name, management IP range, whether its uplinks go to
+    the same core or its own, and how the two buildings are connected (which ports, fiber speed). Is there an existing
+    diagram, even a rough one? (Optional: discovery and auto-layout work without it.)
+13. **Existing admin account for discovery**: discovery needs SSH with the current credentials, running only `show`
+    commands. Who runs it, and when?
+14. **Retention** numbers above (7 d raw, 400 d rollup, 90 d raw syslog, 2 y events, configs forever): OK?
+15. **Management ACL**: can the monitor's IP (and, for Step 0, the development PC's IP) be appended to
+    `ip_policy_access01` on every switch, without a time-range? Which IPs?
+16. **192.168.185.46** and **192.168.3.204** (s_111 logs to both): what are these syslog receivers, and who looks at
+    them? Our 4.1 timestamp/sequence-number change also changes the format they receive; is that OK for them?
+17. **`<rw-community>` RW community / 2.185.128.99**: who uses them (an external NMS?), and are they still needed?
+18. **s_021 p22**: an active trunk described as the uplink to s_013, like p24. A second link to s_013 (loop held by
+    STP?) or a stale description?
+19. **NTP**: the switches point at 4 public internet servers. Is there a reachable LAN source? The access time-range
+    depends on the switch clock (see also 10). s_111's clock reads 1994, so this is more urgent than the DST hour.
+20. **192.168.3.200** may SSH, SNMP and ping _any_ address on s_111. Is it an existing NMS (which one), and should
+    the new monitor replace it, sit next to it, or reuse its access?
+21. **192.168.94.254**: the dev PC (`192.168.94.253`) reaches the switches as `.94.254`. What is that box (NAT
+    router / firewall)? The monitor server must not end up hidden behind the same address, or its traffic can't be
+    told apart from the admin host's.
+
+## 10. Later (not v1)
+
+CPU/memory/temperature, PoE budget, MAC/ARP tables ("where is this host plugged in"), NetFlow/sFlow top talkers,
+config compliance checks (e.g. "every switch has `service password-encryption`"), pushing config from the UI,
+multi-site support.

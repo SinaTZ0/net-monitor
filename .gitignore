@@ -40,3 +40,6 @@
 
 # A design export as it arrived, unpacked locally while customizing the template (docs/customize-template.md)
 /target/
+
+# net-monitor: unredacted switch configs (passwords, SNMP community). Never commit.
+field-data/raw/
