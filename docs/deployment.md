@@ -18,7 +18,7 @@ one-time job, before the app starts:  migrate ──▶ db
 | `app`          | The TanStack Start server (Nitro, `.output/server/index.mjs`) from `Dockerfile`, health-checked on `/healthz` |
 | `collector`    | Pings every device and keeps their state, from the app's image (`deploy/collector.mjs`, PLAN.md 3.1)          |
 | `migrate`      | Applies pending migrations from `drizzle/` (`deploy/migrate.mjs`), then exits                                 |
-| `db`           | Postgres 17                                                                                                   |
+| `db`           | Postgres 18                                                                                                   |
 | `error-viewer` | Receives and shows the app's server and browser errors and slow requests (Error Tracking below)               |
 
 Only Caddy publishes ports. Postgres is reachable from inside the stack only. Each container gets just the variables it
@@ -142,6 +142,13 @@ its addresses, and `SENTRY_DSN` its scheme. Sign-in passwords and session cookie
 go back to `https` (with `TLS_MODE=files` and the internal CA's certificate) before real use. Changing it is a setting
 like any other (Settings, then Apply), and since the browser bundle bakes `SENTRY_DSN` in, Apply rebuilds the app.
 Both domains still need DNS names on the LAN: Caddy picks the site by the `Host` the browser sends.
+
+**Without DNS.** The site can be served on the server's IP address instead: give Set up the address as the site
+domain (`DOMAIN=192.168.3.191`), which only plain HTTP allows, since no certificate covers an address. The error viewer
+keeps a name, `errors.internal` by default (`.internal` is reserved for private networks): inside the stack it's an
+alias of Caddy, so the app's error reports reach it, and on the server a line in `/etc/hosts` (`127.0.0.1
+errors.internal`) lets the tool's Errors status line reach it too. To open the viewer, or to have browsers' errors
+reported, add `<server address> errors.internal` to the hosts file of the computer you browse from.
 
 ## Error Tracking
 

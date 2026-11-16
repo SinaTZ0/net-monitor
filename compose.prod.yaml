@@ -46,6 +46,12 @@ services:
       # Certificates and their keys: keep this volume, or every restart requests new ones (and hits rate limits).
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      default:
+        # The app sends its server errors to SENTRY_DSN's host, the error viewer's domain. Inside the stack that name is
+        # Caddy, so the reports don't depend on DNS: on a LAN install the viewer's name (`errors.internal`) has none.
+        aliases:
+          - ${ERRORS_DOMAIN}
     # No `depends_on`: Caddy resolves `app` and `error-viewer` per request, not at startup. And `deploy/deploy.sh`
     # updates everything but the app with `up --no-deps`, which drops unselected services from a `depends_on` label,
     # so Caddy's config would look changed and Compose would recreate it mid-update, dropping requests.
@@ -182,7 +188,7 @@ services:
 
   # ------ Data ------
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: app
@@ -192,7 +198,9 @@ services:
     # query fails with "could not resize shared memory segment". A ceiling, not a reservation.
     shm_size: 256mb
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 18 keeps its data in a per-version folder under /var/lib/postgresql (so `pg_upgrade --link` can work
+      # in place) and refuses to start with a volume mounted at the old /var/lib/postgresql/data.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
       interval: 5s

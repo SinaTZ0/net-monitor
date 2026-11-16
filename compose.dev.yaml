@@ -7,7 +7,7 @@ name: net-monitor-dev
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -16,7 +16,9 @@ services:
       # The host only: these have development passwords (or none), so the local network must not reach them.
       - "127.0.0.1:5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 18 keeps its data in a per-version folder under /var/lib/postgresql (so `pg_upgrade --link` can work
+      # in place) and refuses to start with a volume mounted at the old /var/lib/postgresql/data.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
       interval: 2s

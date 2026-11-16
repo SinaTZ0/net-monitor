@@ -35,12 +35,18 @@ func (t *Tool) Setup(args []string) error {
 
 	/*------ Questions ------*/
 	ui.Step("Domains")
-	ui.Info("Both need a DNS record pointing at this server.")
-	domain, err := envfile.AskDomain("Site domain (e.g. app.example.com)", "")
+	ui.Info("Both need a DNS record pointing at this server. Without DNS, give the site this server's IP address.")
+	domain, err := envfile.AskDomain("Site domain (e.g. app.example.com) or IP address", "", true)
 	if err != nil {
 		return err
 	}
-	errorsDomain, err := envfile.AskDomain("Error viewer domain", "errors."+domain)
+	onAddress := settings.IPv4RE.MatchString(domain)
+	errorsDefault := "errors." + domain
+	if onAddress {
+		// Caddy tells the sites apart by name, so the viewer keeps one; the server maps it to itself (Info below).
+		errorsDefault = settings.LANErrorsDomain
+	}
+	errorsDomain, err := envfile.AskDomain("Error viewer domain", errorsDefault, false)
 	if err != nil {
 		return err
 	}
@@ -48,14 +54,20 @@ func (t *Tool) Setup(args []string) error {
 		return ui.Fail("The error viewer needs its own domain.")
 	}
 
-	ui.Step("HTTPS certificate")
-	choice, err := ui.Choose("Which certificate?", []string{
-		"Automatic   Let's Encrypt via Caddy (needs ports 80 and 443 open to the internet)",
-		"My own      certificate files you already have",
-		"None        plain HTTP on port 80, for testing on the LAN (passwords cross the network unencrypted)",
-	})
-	if err != nil {
-		return err
+	choice := 2
+	if onAddress {
+		ui.Info("An IP address gets no certificate: both sites are plain HTTP on port 80, and passwords cross the")
+		ui.Info("network unencrypted. To open the error viewer, map %s to this server in your hosts file.", errorsDomain)
+	} else {
+		ui.Step("HTTPS certificate")
+		choice, err = ui.Choose("Which certificate?", []string{
+			"Automatic   Let's Encrypt via Caddy (needs ports 80 and 443 open to the internet)",
+			"My own      certificate files you already have",
+			"None        plain HTTP on port 80, for testing on the LAN (passwords cross the network unencrypted)",
+		})
+		if err != nil {
+			return err
+		}
 	}
 	tlsMode, scheme := "auto", "https"
 	if choice == 2 {

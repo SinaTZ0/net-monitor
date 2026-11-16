@@ -36,7 +36,9 @@ type Problem struct {
 
 var (
 	// DomainRE is a lowercase domain name with at least two labels.
-	DomainRE    = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
+	DomainRE = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$`)
+	// IPv4RE is an IPv4 address: the site's address on a LAN install without DNS (SITE_SCHEME=http).
+	IPv4RE      = regexp.MustCompile(`^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$`)
 	secretChars = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 	keyChars    = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 	wholeNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
@@ -46,6 +48,11 @@ var (
 	// like.
 	unsafeChars = regexp.MustCompile("[[:space:]$\"'`#\\\\]")
 )
+
+// LANErrorsDomain is the error viewer's name when the site is served on an address: Caddy tells the two sites apart by
+// name, so the viewer still needs one. `.internal` is reserved for private networks, so it never clashes with a real
+// domain; browsers reach it once their hosts file maps it to the server.
+const LANErrorsDomain = "errors.internal"
 
 // IsPlaceholderDomain reports whether a domain is `example.com` or under it: reserved for examples (RFC 2606), so the
 // example file's values mean unset.
@@ -96,6 +103,11 @@ func (c Checker) Validate(key, value string, inExample bool) []Problem {
 		switch {
 		case value == "" || IsPlaceholderDomain(value):
 			return p(Ask, Missing, "not set")
+		// A LAN install without DNS: the site on the server's address. Plain HTTP only, since no certificate covers a
+		// bare address, and the site only: Caddy tells the error viewer apart by its name.
+		case key == "DOMAIN" && IPv4RE.MatchString(value) && Scheme(c.Values) == "http":
+		case key == "DOMAIN" && IPv4RE.MatchString(value):
+			return p(Ask, Invalid, "is an IP address, which needs SITE_SCHEME=http (no certificate covers an address)")
 		case !DomainRE.MatchString(value):
 			return p(Ask, Invalid, "isn't a lowercase domain name like app.example.com")
 		case key == "ERRORS_DOMAIN" && value == c.Values["DOMAIN"]:

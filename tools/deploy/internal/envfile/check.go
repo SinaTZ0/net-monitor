@@ -233,8 +233,9 @@ func (s *Settings) syncDSN(keyGenerated bool) error {
 	return nil
 }
 
-// AskDomain asks until the answer is a domain name, and not the example's placeholder.
-func AskDomain(question, def string) (string, error) {
+// AskDomain asks until the answer is a domain name, and not the example's placeholder. With allowAddress, an IPv4
+// address passes too (the site on a LAN without DNS, served over plain HTTP).
+func AskDomain(question, def string, allowAddress bool) (string, error) {
 	for {
 		domain, err := ui.Ask(question, def, "")
 		if err != nil {
@@ -242,6 +243,8 @@ func AskDomain(question, def string) (string, error) {
 		}
 		domain = strings.ToLower(domain)
 		switch {
+		case allowAddress && settings.IPv4RE.MatchString(domain):
+			return domain, nil
 		case !settings.DomainRE.MatchString(domain):
 			ui.Warn("%q isn't a domain name like app.example.com.", domain)
 		case settings.IsPlaceholderDomain(domain):
@@ -264,12 +267,15 @@ func (s *Settings) answer(key string) error {
 		switch {
 		case kind == "domain" && key == "ERRORS_DOMAIN":
 			def := ""
-			if settings.DomainRE.MatchString(values["DOMAIN"]) {
+			switch {
+			case settings.IPv4RE.MatchString(values["DOMAIN"]):
+				def = settings.LANErrorsDomain
+			case settings.DomainRE.MatchString(values["DOMAIN"]):
 				def = "errors." + values["DOMAIN"]
 			}
-			value, err = AskDomain("Error viewer domain (ERRORS_DOMAIN)", def)
+			value, err = AskDomain("Error viewer domain (ERRORS_DOMAIN)", def, false)
 		case kind == "domain":
-			value, err = AskDomain(fmt.Sprintf("Site domain (%s, e.g. app.example.com)", key), "")
+			value, err = AskDomain(fmt.Sprintf("Site domain (%s, e.g. app.example.com)", key), "", key == "DOMAIN")
 		case strings.HasPrefix(kind, "enum:"):
 			options := strings.Split(kind[5:], ",")
 			var n int

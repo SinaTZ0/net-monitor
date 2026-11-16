@@ -12,6 +12,8 @@ func TestValidate(t *testing.T) {
 		{"DOMAIN", "app.example.com", Ask},
 		{"ERRORS_DOMAIN", "app.test", Ask},
 		{"ERRORS_DOMAIN", "errors.app.test", ""},
+		// An address needs plain HTTP: no certificate covers one.
+		{"DOMAIN", "192.168.3.191", Ask},
 		// Secrets go inside the database URL.
 		{"POSTGRES_PASSWORD", "a/b+c@d", Ask},
 		{"POSTGRES_PASSWORD", "", Gen},
@@ -33,6 +35,16 @@ func TestValidate(t *testing.T) {
 		if got != tc.fix {
 			t.Errorf("Validate(%s=%q) = %+v, want fix %q", tc.key, tc.value, problems, tc.fix)
 		}
+	}
+}
+
+func TestValidateTakesAnAddressOverPlainHTTP(t *testing.T) {
+	c := Checker{Values: map[string]string{"SITE_SCHEME": "http"}}
+	if problems := c.Validate("DOMAIN", "192.168.3.191", true); len(problems) > 0 {
+		t.Errorf("DOMAIN=192.168.3.191 with SITE_SCHEME=http: %+v, want none", problems)
+	}
+	if problems := c.Validate("ERRORS_DOMAIN", "192.168.3.191", true); len(problems) == 0 {
+		t.Error("ERRORS_DOMAIN=192.168.3.191 passed: Caddy needs a name to tell the viewer apart")
 	}
 }
 
