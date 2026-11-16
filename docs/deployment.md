@@ -8,6 +8,7 @@ How the app runs in production: one server, Docker Compose, Caddy in front. Ever
 ```text
 internet ──80/443──▶ caddy ──┬── $DOMAIN ─────────▶ app:3000 ──▶ db (Postgres)
                              └── $ERRORS_DOMAIN ──▶ error-viewer:8000 ──▶ SQLite (its own volume)
+switches ◀──ICMP (fping)──── collector ──▶ db
 one-time job, before the app starts:  migrate ──▶ db
 ```
 
@@ -15,6 +16,7 @@ one-time job, before the app starts:  migrate ──▶ db
 | -------------- | ------------------------------------------------------------------------------------------------------------- |
 | `caddy`        | HTTPS (automatic or your own certificate), compression, security headers                                      |
 | `app`          | The TanStack Start server (Nitro, `.output/server/index.mjs`) from `Dockerfile`, health-checked on `/healthz` |
+| `collector`    | Pings every device and keeps their state, from the app's image (`deploy/collector.mjs`, PLAN.md 3.1)          |
 | `migrate`      | Applies pending migrations from `drizzle/` (`deploy/migrate.mjs`), then exits                                 |
 | `db`           | Postgres 17                                                                                                   |
 | `error-viewer` | Receives and shows the app's server and browser errors and slow requests (Error Tracking below)               |
@@ -248,6 +250,8 @@ By hand, Compose builds the new image, runs `migrate`, and starts the new app co
    (`lb_try_duration` in `deploy/Caddyfile`).
 4. Stop and remove the old container. On SIGTERM it stops taking requests and gets 25 seconds to finish the ones it's
    serving (`SERVER_SHUTDOWN_TIMEOUT` in `compose.prod.yaml`; Docker kills it after `stop_grace_period`, 30 seconds).
+5. Recreate the `collector` on the new image. It serves no one, so it is simply replaced, after the migrations its new
+   code may need; it misses a ping round or two.
 
 A new container that doesn't turn healthy within 3 minutes is removed, its last log lines are printed, and the old one
 keeps serving. The migrations it ran stay applied; the pre-update dump has the database from before them. When the app
@@ -278,7 +282,7 @@ the disk. Only `app` builds the image; `migrate` runs the one it built. Choose R
 replaces the app the way Update does, without downtime (an app that's down is simply recreated). It takes seconds:
 nothing is built.
 
-Only the app goes back. The checkout, `.env`, the other services and the database stay as they are, and the App status
+Only the app (and the collector, on the same image) goes back. The checkout, `.env`, the other services and the database stay as they are, and the App status
 line turns yellow (`381286c  healthy  (the checkout is 9e5efa5)`) until the checkout runs again. The next Update or
 Apply builds and deploys the checkout, so push the fix (or revert the commit) first. Rolling back to the checkout's own
 version undoes a roll back.

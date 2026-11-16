@@ -193,8 +193,10 @@ func RestoreDB(s *stack.Stack, file, dir string) error {
 	if _, err := DB(s, dir, Stamp(), "-pre-restore"); err != nil {
 		return err
 	}
-	ui.Step("Stopping the app")
-	if err := s.Run("stop", "app"); err != nil {
+	// The collector too: it writes every few seconds, and its connection would stop the swap (a database with
+	// sessions can't be renamed).
+	ui.Step("Stopping the app and the collector")
+	if err := s.Run("stop", "app", "collector"); err != nil {
 		return err
 	}
 	in, err := os.Open(file)
@@ -208,8 +210,8 @@ func RestoreDB(s *stack.Stack, file, dir string) error {
 	// Cleaned up and started again even after Ctrl-C: a stopped app is worse than a restore given up on.
 	interrupt.Reset()
 	_ = psql(s, io.Discard, dropDB(restoreDB), dropDB(replacedDB))
-	ui.Step("Starting the app")
-	if err := s.Run("start", "app"); err != nil {
+	ui.Step("Starting the app and the collector")
+	if err := s.Run("start", "app", "collector"); err != nil {
 		return err
 	}
 	if restoreErr != nil {

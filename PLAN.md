@@ -129,9 +129,10 @@ out automatically.
 
 ### 3.1 Collector process
 
-- Code in `src/collector/`, entry `src/collector.server.ts`. Bundled with esbuild into `deploy-dist/collector.mjs`,
-  the same way the template bundles seeds, and run from the app image as its own Compose service
-  (`command: ["node", "deploy-dist/collector.mjs"]`, `restart: unless-stopped`).
+- Code in `src/collector/`, entry `src/collector.server.ts`. Bundled with esbuild into `deploy/collector.mjs` in the
+  image, the same way the template bundles seeds, and run from the app image as its own Compose service
+  (`command: ["node", "deploy/collector.mjs"]`, `restart: unless-stopped`). `APP_PROCESS=collector` lets it start
+  without the auth secrets; `pnpm collector` runs it in development (needs `fping` on the host).
 - Reuses `src/db/`, the env loader, pino logging and the job definitions (enqueue only).
 - **Networking**: bridge network with `514:514/udp` published, so `db` resolves as in the template. Docker's
   iptables DNAT normally preserves the switch's source IP. **Verify on the monitor server** (native Linux Docker).
@@ -597,6 +598,13 @@ Dev database: a `net_monitor` role and database on the developer's own Postgres 
   reviewed topology.
 
 ### Phase 2 — Collector skeleton and reachability (1–2 d)
+
+**Status (2026-11-16):** done in code and checked in the production image against s_111 (up, 2–3 ms) and two
+TEST-NET devices: the dead one `down` after 3 rounds, its child `unreachable`, one event each; stopping the collector
+gave one `collector_stale` event and `collector.status` → `stale: true`. Still to see on the real network: a real
+switch going down and back (needs the monitor server and a test host), and the Docker source-IP question (3.1) when
+syslog arrives in Phase 5. `compose.dev.yaml` has no collector: in development it runs on the host (`pnpm collector`,
+with `fping` installed), like the app. `collector.status` is ready for the stale-data banner in Phase 3.
 
 - `src/collector/` with lifecycle, heartbeat, config from env, structured logs.
 - Pinger with fping, state machine, parent dependency, `device_status` + down/up events. Unit tests for the state

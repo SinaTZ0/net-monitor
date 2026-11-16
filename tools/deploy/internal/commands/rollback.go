@@ -103,6 +103,10 @@ func (t *Tool) Rollback(args []string) error {
 			return ui.Fail("The app didn't turn healthy on %s either. Its logs: deploy/deploy.sh logs app", version)
 		}
 	}
+	if err := t.S.UpdateAppImageServices(true); err != nil {
+		return ui.Fail("The app runs %s, but the collector didn't restart on it (see above). Its logs: "+
+			"deploy/deploy.sh logs collector", version)
+	}
 	ui.OK("The app runs %s.", version)
 
 	// Back on the checkout's version, the database already fits it.

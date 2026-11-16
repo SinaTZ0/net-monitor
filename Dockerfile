@@ -41,10 +41,11 @@ ARG SENTRY_DSN=""
 ARG APP_RELEASE=""
 COPY . .
 RUN pnpm build
-# The seeds the deploy tool runs in a one-off container (`deploy/deploy.sh admin`, `seed`), each as one plain-JavaScript
-# file, since the runtime image has no TypeScript loader or `#/` alias. Packages stay imports, read from the runtime's
-# node_modules. A new seed is added to this list (docs/deployment.md → First Deploy, Seed).
-RUN pnpm exec esbuild src/db/seed-admin.ts --bundle \
+# The collector (`compose.prod.yaml` → collector, PLAN.md 3.1) and the seeds the deploy tool runs in a one-off container
+# (`deploy/deploy.sh admin`, `seed`), each as one plain-JavaScript file, since the runtime image has no TypeScript
+# loader or `#/` alias. Packages stay imports, read from the runtime's node_modules. A new seed is added to this list
+# (docs/deployment.md → First Deploy, Seed).
+RUN pnpm exec esbuild collector=src/collector.server.ts seed-admin=src/db/seed-admin.ts --bundle \
     --platform=node --format=esm --target=node26 --packages=external --sourcemap --outdir=/app/deploy-dist \
     --out-extension:.js=.mjs
 
@@ -71,6 +72,10 @@ COPY package.json ./
 COPY drizzle ./drizzle
 COPY deploy/migrate.mjs ./deploy/
 COPY --from=build /app/deploy-dist ./deploy/
+# The collector's heartbeat names the release it runs (the app's error reports take theirs from the build). Last, since
+# it changes with every commit.
+ARG APP_RELEASE=""
+ENV APP_RELEASE=$APP_RELEASE
 
 USER node
 EXPOSE 3000

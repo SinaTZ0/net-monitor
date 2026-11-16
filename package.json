@@ -31,6 +31,7 @@
     "db:studio": "drizzle-kit studio",
     "db:reset": "docker compose -f compose.dev.yaml exec -T db psql -U postgres -d postgres -c 'drop database if exists app with (force)' -c 'create database app' && pnpm db:migrate",
     "db:seed": "tsx src/db/seed-admin.ts",
+    "collector": "APP_PROCESS=collector tsx src/collector.server.ts",
     "services": "docker compose -f compose.dev.yaml up -d --wait",
     "services:down": "docker compose -f compose.dev.yaml down",
     "errors": "cd tools/error-viewer && PUBLIC_KEY=developmentkey ADMIN_PASSWORD=admin SESSION_SECRET=development-only-session-secret-at-least-32-characters ALLOWED_ORIGIN=http://localhost:5173,http://localhost:3000 BASE_URL=http://localhost:8000 SOURCEMAP_ORIGIN=http://localhost:3000 DATA_DIR=./data go run .",

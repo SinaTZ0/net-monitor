@@ -28,6 +28,7 @@ pnpm services                 # Postgres on 127.0.0.1:5432
 pnpm db:migrate               # create the tables
 pnpm db:seed                  # the admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
 pnpm dev                      # http://localhost:5173
+pnpm collector                # optional, in a second terminal: pings the devices (needs fping: sudo apt install fping)
 pnpm errors                   # optional, in a second terminal: error viewer on http://localhost:8000
 ```
 
@@ -58,6 +59,7 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 | `pnpm db:reset`                        | Empties the dev database and applies the migrations                   |
 | `pnpm db:seed`                         | Creates (or promotes) the admin from `SEED_ADMIN_*`                   |
 | `pnpm db:push`                         | Schema straight into a throwaway database, never one `db:migrate` ran |
+| `pnpm collector`                       | The collector (pings, heartbeat; PLAN.md 3.1), with `tsx`             |
 | `pnpm errors`                          | The error viewer on port 8000, with `go run`                          |
 | `pnpm deploy:build`                    | Rebuilds the deploy tool's binary after a change in `tools/deploy/`   |
 
@@ -73,6 +75,7 @@ src/
   components/primitive/            this app's shadcn components (docs/frontend/components.md)
   components/shared/               app-made components used by several routes
   components/ui/                   untouched shadcn source, reference only
+  collector.server.ts, collector/  the collector process: pinger and device states, heartbeat (PLAN.md 3.1)
   orpc/                            the API, one folder per feature (docs/backend/architecture.md)
   lib/                             auth, viewer query, jobs, logger, helpers
   db/                              Drizzle schema, client, seeds

@@ -6,6 +6,11 @@ import { z } from "zod";
 // so deploy-time config (Docker, CI) is never overridden by a stray local file.
 dotenv.config({ quiet: true });
 
+/*===== Process =====*/
+// The collector (`src/collector.server.ts`) shares this loader but never signs anyone in, so it runs without the auth
+// secrets: Compose gives each container only its own. Set by the collector's script and Compose service.
+const isCollector = process.env.APP_PROCESS === "collector";
+
 /*===== Schema =====*/
 // Single source of truth for server env vars. Add new variables here, to `.env.example`, and to the `app` service in
 // `compose.prod.yaml`. A value that differs per deployment also goes in `.env.production.example` and in the settings
@@ -27,9 +32,9 @@ const envSchema = z.object({
   // Accept both URI schemes node-postgres understands; reject anything else early.
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   // Signs session cookies and tokens. Rotating it signs every user out.
-  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_SECRET: isCollector ? z.string().default("") : z.string().min(32),
   // Public origin of the app. Better-Auth uses it for callbacks and trusted-origin checks.
-  BETTER_AUTH_URL: z.url(),
+  BETTER_AUTH_URL: isCollector ? z.string().default("") : z.url(),
 });
 
 /*===== Validation =====*/

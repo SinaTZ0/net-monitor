@@ -69,3 +69,10 @@ export type NotificationChannelKind = (typeof NOTIFICATION_CHANNEL_KINDS)[number
 /** One delivery of one event to one channel. `throttled`: a rule's `throttle_seconds` held it back. */
 export const NOTIFICATION_STATUSES = ["pending", "sent", "failed", "throttled"] as const;
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+/*------ Collector ------*/
+/**
+ * A collector heartbeat older than this means the collector is gone (stopped, crashed, or cut off from the database):
+ * the map's data is stale, and `collector.watchdog` records a `collector_stale` event. It writes one every 10 s.
+ */
+export const COLLECTOR_STALE_MS = 60_000;

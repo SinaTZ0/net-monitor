@@ -78,9 +78,12 @@ func (s *Stack) Deploy(env *envfile.Settings) error {
 
 	if rolling {
 		/*------ Everything But the App ------*/
-		// `--no-deps`, so Compose leaves the app alone: only RolloutApp replaces it.
+		// `--no-deps`, so Compose leaves the app alone: only RolloutApp replaces it. The other services on the app's
+		// image wait for the migrations too, below.
 		ui.Step("Updating the other services")
-		others := slices.DeleteFunc(slices.Clone(Services), func(s string) bool { return s == "app" })
+		others := slices.DeleteFunc(slices.Clone(Services), func(s string) bool {
+			return s == "app" || slices.Contains(AppImageServices, s)
+		})
 		if err := s.Run(append([]string{"up", "-d", "--no-deps", "--remove-orphans"}, others...)...); err != nil {
 			return failUnlessStopped(err, "Starting the other services failed (see above). The app that was running still runs.")
 		}
@@ -95,6 +98,10 @@ func (s *Stack) Deploy(env *envfile.Settings) error {
 		if err := s.RolloutApp(); err != nil {
 			return failUnlessStopped(err, "Migrations the new version ran stay applied (Update's pre-update dump has the "+
 				"database from before them).\nOnce it's fixed, choose Settings → Apply (deploy/deploy.sh apply).")
+		}
+		if err := s.UpdateAppImageServices(false); err != nil {
+			return failUnlessStopped(err, "The collector didn't start on the new version (see above). The app runs it. "+
+				"Its logs: deploy/deploy.sh logs collector")
 		}
 		if err := env.RecordApplied(fingerprint); err != nil {
 			return err
@@ -153,6 +160,18 @@ func failUnlessStopped(err error, msg string) error {
 		return err
 	}
 	return ui.Fail("%s", msg)
+}
+
+// UpdateAppImageServices recreates the services that run the app's image (AppImageServices) on the image Compose
+// runs now. They have no traffic to hand over, so a plain recreate does: the collector misses a ping round or two.
+// `force` recreates them even when Compose sees no change, as a rollback needs: only the image behind the tag moved.
+func (s *Stack) UpdateAppImageServices(force bool) error {
+	ui.Step("Updating %s", strings.Join(AppImageServices, ", "))
+	args := []string{"up", "-d", "--no-deps"}
+	if force {
+		args = append(args, "--force-recreate")
+	}
+	return s.Run(append(args, AppImageServices...)...)
 }
 
 // RolloutApp replaces the running app without downtime: a new app container starts beside the old one, and the old one
