@@ -16,22 +16,18 @@ import (
 	"deploy/internal/ui"
 )
 
-// Backup backs up the database, the media, or both. Without a terminal the database is the default; `--dir` is
-// remembered in .env, so the next run (and cron) writes to the same place. With off-site backups on, what it made is
-// copied to the bucket (offsiteCopy).
+// Backup backs up the database. `--db` says so explicitly (the cron line uses it); `--dir` is remembered in .env, so
+// the next run (and cron) writes to the same place. With off-site backups on, the dump is copied to the bucket
+// (offsiteCopy).
 func (t *Tool) Backup(args []string) error {
 	if err := t.requireSetUp(); err != nil {
 		return err
 	}
-	what, dir := "", ""
+	dir := ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
-		case "--all":
-			what = "all"
 		case "--db":
-			what = "db"
-		case "--media":
-			what = "media"
+			// The database is the only kind there is; the flag stays because the cron line names it.
 		case "--dir":
 			if i+1 >= len(args) {
 				return ui.Usage("--dir needs a folder.")
@@ -43,16 +39,6 @@ func (t *Tool) Backup(args []string) error {
 		}
 	}
 
-	if what == "" {
-		what = "db"
-		if ui.Interactive {
-			n, err := ui.Choose("What to back up?", []string{"Database + media", "Database only", "Media only"})
-			if err != nil {
-				return err
-			}
-			what = []string{"all", "db", "media"}[n]
-		}
-	}
 	env := t.P.EnvFile()
 	if dir == "" && ui.Interactive {
 		var err error
@@ -70,31 +56,17 @@ func (t *Tool) Backup(args []string) error {
 	}
 
 	dir = backup.Dir(t.P)
-	stamp := backup.Stamp()
-	var made []string
-	if what == "all" || what == "db" {
-		path, err := backup.DB(t.S, dir, stamp, "")
-		if err != nil {
-			return err
-		}
-		made = append(made, path)
-	}
-	if what == "all" || what == "media" {
-		path, err := backup.Media(t.S, dir, stamp)
-		if err != nil {
-			// The dump that was made still goes off-site; the media's failure is the one reported.
-			_ = t.offsiteCopy(made)
-			return err
-		}
-		made = append(made, path)
+	path, err := backup.DB(t.S, dir, backup.Stamp(), "")
+	if err != nil {
+		return err
 	}
 	backup.Prune(t.P, dir)
-	return t.offsiteCopy(made)
+	return t.offsiteCopy(path)
 }
 
-// Restore restores a db-… or media-… backup: a file, or the name of one in the backups' folder or, with off-site
-// backups on, in the bucket (downloaded first). It asks for the domain to be typed, not just y: this replaces live
-// data, and the domain proves it's the server you meant.
+// Restore restores a db-… backup: a file, or the name of one in the backups' folder or, with off-site backups on, in
+// the bucket (downloaded first). It asks for the domain to be typed, not just y: this replaces live data, and the
+// domain proves it's the server you meant.
 func (t *Tool) Restore(args []string) error {
 	if err := t.requireSetUp(); err != nil {
 		return err
@@ -141,18 +113,12 @@ func (t *Tool) Restore(args []string) error {
 		return err
 	}
 	f := backup.File{Path: file}
-	kind := ""
-	switch {
-	case f.IsDB():
-		kind = "database"
-	case f.IsMedia():
-		kind = "media"
-	default:
-		return ui.Fail("Can't tell what %s holds: backup names start with db- or media-.", file)
+	if !f.IsDB() {
+		return ui.Fail("%s isn't a database backup: their names start with db- and end in .dump.", file)
 	}
 
 	/*------ Confirm ------*/
-	ui.Warn("This replaces the current %s with %s.", kind, f.Name())
+	ui.Warn("This replaces the current database with %s.", f.Name())
 	typed := confirmed
 	if ui.Interactive && confirmed == "" {
 		var err error
@@ -164,10 +130,7 @@ func (t *Tool) Restore(args []string) error {
 		return ui.Fail("Not confirmed. Nothing was changed.")
 	}
 
-	if kind == "database" {
-		return backup.RestoreDB(t.S, file, dir)
-	}
-	return backup.RestoreMedia(t.S, file, dir)
+	return backup.RestoreDB(t.S, file, dir)
 }
 
 // restoreChoice is a backup Restore offers: on this server, or only in the bucket.

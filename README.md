@@ -1,42 +1,42 @@
-# Project Template
+# net-monitor
 
-A starting point for full-stack [TanStack Start](https://tanstack.com/start) apps, Persian first (right-to-left) with
-English as a second language.
+A network monitor for the university's Cisco switches: a live map of both buildings (device state and link traffic),
+an audit log of logins and configuration changes from syslog, and an archive of every switch's running-config with
+diffs. Persian first (right-to-left), English second. The plan, the decisions behind it and the phases are in
+[PLAN.md](./PLAN.md).
 
-- **Backend:** contract-first [oRPC](https://orpc.dev) v2, Drizzle + Postgres, Better-Auth (email + password, Altcha
-  captcha on sign-up), image uploads processed with sharp into S3-compatible storage, pino logging, and error tracking
-  with a small self-hosted error viewer (`tools/error-viewer`, Go + SQLite).
+Built on [template-start](https://github.com/SinaTZ0/template-start) (its history is kept in this repo; the template's
+`note` example, removed here, is read with `git show 0770be0:<path>`).
+
+- **Backend:** contract-first [oRPC](https://orpc.dev) v2, Drizzle + Postgres, Better-Auth (email + password, sign-in
+  only: an admin creates accounts), pg-boss jobs in the same Postgres, pino logging, and error tracking with a small
+  self-hosted error viewer (`tools/error-viewer`, Go + SQLite).
 - **Frontend:** flat route slices, shadcn components rebuilt as `primitive/`s on Base UI, Tailwind v4 tokens with
-  light/dark themes, TanStack Query as the one data cache (filled by route loaders, preloaded on hover), typed search
-  params, Jotai and Storybook, and Persian and English messages with [Paraglide JS](https://paraglidejs.com)
-  (`/notes`, `/en/notes`).
-- **Example feature:** notes (`src/orpc/note/`, `src/routes/notes/`, `src/routes/notes_noteId/`) shows the whole
-  path: a guarded page, a loader that fills the Query cache, a list paged through the URL, a form with server field
-  errors that creates and edits, an image upload, a delete, a 404 for a missing note and a number only admins see.
+  light/dark themes, TanStack Query as the one data cache (filled by route loaders), typed search params, and Persian
+  and English messages with [Paraglide JS](https://paraglidejs.com) (`/`, `/en`).
+- **Field data:** `topology/` (the diagram's topology), `field-data/` (redacted switch configs, real syslog fixtures),
+  `scripts/windows/` (a UDP relay that brings switch syslog into WSL for development).
 
 ## Getting Started
 
-Requirements: Node 26, pnpm, Docker (for the dev services), Go 1.26+ (for the error viewer).
+Requirements: Node 26, pnpm, Docker (for the dev database), Go 1.26+ (for the error viewer and the deploy tool).
 
 ```bash
-pnpm install                  # in a git repository (`git init` first), so the git hooks are installed
-cp .env.example .env          # then set BETTER_AUTH_SECRET and ALTCHA_HMAC_KEY
-pnpm services                 # Postgres on 5432, SeaweedFS (S3) on 8333, media bucket
+pnpm install                  # installs the git hooks too
+cp .env.example .env          # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+pnpm services                 # Postgres on 127.0.0.1:5432
 pnpm db:migrate               # create the tables
-pnpm db:seed                  # optional: the admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
-pnpm db:seed:notes            # optional: sample notes for that admin
+pnpm db:seed                  # the admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
 pnpm dev                      # http://localhost:5173
 pnpm errors                   # optional, in a second terminal: error viewer on http://localhost:8000
 ```
 
-- **Secrets.** Generate each of the two with `openssl rand -base64 32`.
-- **Signing in.** Sign up at `/auth`, or sign in as the seeded admin with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
-  from `.env`.
+- **Signing in.** Every page is behind sign-in, and there is no sign-up: sign in as the seeded admin with
+  `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env`.
 - **Error viewer.** The app reports to it only when `.env` has `SENTRY_DSN=http://developmentkey@localhost:8000/1`
   (restart `pnpm dev` after setting it). The viewer's password is `admin`.
-- **Git hooks.** `pnpm install` installs them: staged files are linted and formatted before each commit, and commit
-  messages must follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: add note search`,
-  `fix(auth): …`). Outside a git repository they are skipped; run `pnpm install` again after `git init`.
+- **Git hooks.** Staged files are linted and formatted before each commit, and commit messages must follow
+  [Conventional Commits](https://www.conventionalcommits.org) (`feat(map): …`, `fix(syslog): …`).
 - **Browser tests.** `pnpm test:e2e` needs Playwright's browser once: `pnpm exec playwright install chromium`.
 
 ## Scripts
@@ -52,11 +52,11 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 | `pnpm test:e2e`                        | Playwright against the production build (needs `pnpm services`)       |
 | `pnpm check`                           | typecheck, lint, format check and tests, as CI                        |
 | `pnpm storybook`                       | Component previews on port 6006                                       |
-| `pnpm services` / `services:down`      | Starts `compose.dev.yaml` and creates the bucket; stops it            |
+| `pnpm services` / `services:down`      | Starts `compose.dev.yaml`; stops it                                   |
 | `pnpm db:generate` / `db:migrate`      | Record a schema change as a migration; apply it                       |
 | `pnpm db:check` / `db:studio`          | Checks the migrations for conflicts; Drizzle Studio                   |
 | `pnpm db:reset`                        | Empties the dev database and applies the migrations                   |
-| `pnpm db:seed` / `db:seed:notes`       | The first admin; sample notes for that admin                          |
+| `pnpm db:seed`                         | Creates (or promotes) the admin from `SEED_ADMIN_*`                   |
 | `pnpm db:push`                         | Schema straight into a throwaway database, never one `db:migrate` ran |
 | `pnpm errors`                          | The error viewer on port 8000, with `go run`                          |
 | `pnpm deploy:build`                    | Rebuilds the deploy tool's binary after a change in `tools/deploy/`   |
@@ -64,6 +64,7 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 ## Layout
 
 ```text
+PLAN.md                            what is being built, and in which order
 src/
   routes.ts, styles.css            virtual route config (set in tsr.config.json), theme tokens
   router.tsx, server.ts, client.tsx  router + QueryClient, server entry (tracing, logs), browser entry
@@ -73,64 +74,14 @@ src/
   components/shared/               app-made components used by several routes
   components/ui/                   untouched shadcn source, reference only
   orpc/                            the API, one folder per feature (docs/backend/architecture.md)
-  lib/                             auth, viewer query, storage, logger, helpers
-  db/                              Drizzle schema, client, seed
+  lib/                             auth, viewer query, jobs, logger, helpers
+  db/                              Drizzle schema, client, seeds
   paraglide/                       generated message functions (gitignored, docs/frontend/i18n.md)
 messages/, project.inlang/         the text per locale; Paraglide settings and config
 drizzle/                           SQL migrations (generated, committed)
 deploy/                            deploy.sh (the deploy tool's binary in bin/), Caddyfile, production jobs, steps/
 tools/deploy/, tools/error-viewer/ the deploy tool's Go source (docs/deploy-tool.md), the error viewer
+topology/, field-data/             the network as drawn and as found on the switches (PLAN.md 3.9)
+scripts/windows/                   development helpers that run on the Windows host (syslog relay)
 docs/                              start at backend-flow.md or frontend-flow.md
 ```
-
-## Starting a New Project
-
-1. Copy the template without its git history:
-
-   ```bash
-   git clone --depth 1 https://github.com/SinaTZ0/template-start.git my-app
-   cd my-app
-   rm -rf .git && git init && git branch -M main
-   ```
-
-   `pnpm dlx degit SinaTZ0/template-start my-app` does the same without the git step (then run `git init` in it).
-
-2. Rename: `name` in `package.json`, `compose.dev.yaml` and `compose.prod.yaml` (and `image` there), the bucket name in
-   `.env.example` and `.env.production.example`, the `site_name` and `site_description` messages in `messages/*.json`,
-   and the image `siteImage()` returns for link previews in `src/lib/site.ts`. Put the project's git URL in
-   `tools/deploy/repository.txt` and rebuild the deploy tool (`pnpm deploy:build`), so Set up on a new server offers
-   this repository. Keep English, or change the languages (`docs/frontend/i18n.md` → Adding or Removing a Language).
-3. Design the look. Everything that ships (colours, type styles, radius and shadows in `src/styles.css`, the primitives'
-   styles) is a neutral placeholder. Design the homepage, then give it to an agent with
-   `docs/customize-template.md`, which turns it into app-identity, tokens, primitives, header, footer and the home
-   route.
-4. Rewrite this README and the first paragraph of `CLAUDE.md` for the project.
-5. Build the first real feature by copying the shape of `note`, then delete the example (Deleting the Note Example
-   below). Before the first deploy, replace `drizzle/` with one fresh migration: delete the folder and run
-   `pnpm db:generate --name init`.
-6. Deploy with `compose.prod.yaml` and go through "Before Going Live" in `docs/deployment.md`.
-
-## Deleting the Note Example
-
-Once the project has a feature of its own, remove `note` everywhere it reaches. `pnpm typecheck` and `pnpm lint` find
-most of what is left behind; the deploy tool and the docs they can't see.
-
-- **API:** `src/orpc/note/`, and its entries in `src/orpc/contract.ts` and `src/orpc/router.ts`.
-- **Pages:** `src/routes/notes/`, `src/routes/notes_noteId/` and `src/components/shared/note-form/`, and their two
-  routes in `src/routes.ts`. `src/routes/notes_layout/` is the signed-in guard: keep it, renamed, for the project's
-  own signed-in pages.
-- **Links to `/notes`:** `ROLE_HOME` in `src/lib/viewer.ts` (where sign-in lands), the navigation in
-  `src/components/shared/site-header/site-header.tsx`, and the button in `src/routes/home/home.tsx`.
-- **Database:** the `note` table in `src/db/schema.ts`, with a migration that drops it (or the fresh `init` migration
-  of step 5).
-- **Seed:** `src/db/seed-notes.ts`, the `db:seed:notes` script, its file in the Dockerfile's esbuild line, its path in
-  `deploy/steps/needs-step.txt`, and the `notes` part of the deploy tool (`Seed`, `checkSeed` and `seedNotes` in
-  `tools/deploy/internal/commands/misc.go`, and the help text), followed by `pnpm deploy:build`. A project with no
-  seed of its own removes the esbuild step and the `COPY` of its output from the Dockerfile.
-- **Messages:** every `notes_*` and `note_error_*` key, `nav_notes` and `home_go_to_notes`, in each file of
-  `messages/`.
-- **Tests:** `e2e/notes.spec.ts` walks the note pages after signing up: keep its sign-up and sign-out, and replace
-  the middle with the project's main flow. `e2e/locale.spec.ts` clicks the Notes link; point it at a guarded page of
-  the project.
-- **Docs:** the rule docs name `note` files as their examples. Point them at the project's feature as it replaces
-  them, along with the paragraph about `note` in `CLAUDE.md`.

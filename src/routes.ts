@@ -34,12 +34,8 @@ function designStudies(place: StudyPlace) {
 // File paths are relative to `src/routes/`. The TanStack Start plugin turns this into `src/routeTree.gen.ts`.
 export const routes = rootRoute("__root.tsx", [
   layout("site_layout/site-layout.tsx", [
-    index("home/home.tsx"),
     route("/auth", "auth/auth.tsx"),
-    layout("notes_layout/notes-layout.tsx", [
-      route("/notes", "notes/notes.tsx"),
-      route("/notes/$noteId", "notes_noteId/notes-note-id.tsx"),
-    ]),
+    layout("app_layout/app-layout.tsx", [index("home/home.tsx")]),
     ...designStudies("site"),
     // Last, and for every address nothing above answers: a 404 inside the site's header and footer.
     route("/$", "not_found/not-found.tsx"),

@@ -55,7 +55,7 @@ func (t *Tool) Offsite(args []string) error {
 		ui.Info("  Off-site backups are off: the backups are only on this server, in %s.", backup.Dir(t.P))
 	default:
 		ui.Info("  %s", status.Offsite(t.P))
-		ui.Info("    %s", ui.Dim(fmt.Sprintf("%s, bucket %s, under %s, the newest %d of each kind", config.Endpoint,
+		ui.Info("    %s", ui.Dim(fmt.Sprintf("%s, bucket %s, under %s, the newest %d kept", config.Endpoint,
 			config.Bucket, config.Prefix, config.Keep)))
 	}
 	if !ui.Interactive {
@@ -69,7 +69,7 @@ func (t *Tool) Offsite(args []string) error {
 	if config != nil {
 		actions = []action{
 			{"Test       write to, read from and delete from the bucket", func() error { return t.offsiteTest(config) }},
-			{"Copy now   the newest backup of each kind, and .env", func() error { return t.offsiteNewest() }},
+			{"Copy now   the newest backup, and .env", func() error { return t.offsiteNewest() }},
 			{"List       the backups in the bucket", func() error { return t.offsiteList(config) }},
 			{"Change     the bucket, the keys or .env's password", t.offsiteSetup},
 			{"Turn off   keep the backups on this server only", t.offsiteOff},
@@ -201,7 +201,7 @@ func (t *Tool) offsiteSetup() error {
 	} else {
 		ui.Warn(".env isn't copied. Keep a copy of it yourself: a restored database is no use without its secrets.")
 	}
-	ok, err := ui.Confirm("Copy the newest backups there now?", true)
+	ok, err := ui.Confirm("Copy the newest backup there now?", true)
 	if err != nil || !ok {
 		return err
 	}
@@ -240,27 +240,20 @@ func (t *Tool) offsitePassword(current string) (password string, generated bool,
 	}
 }
 
-// offsiteNewest copies the newest database dump and media archive on this server to the bucket.
+// offsiteNewest copies the newest database dump on this server to the bucket.
 func (t *Tool) offsiteNewest() error {
-	var files []string
-	db, media := false, false
-	for _, f := range backup.List(backup.Dir(t.P)) {
-		if (f.IsDB() && !db) || (f.IsMedia() && !media) {
-			files = append(files, f.Path)
-		}
-		db, media = db || f.IsDB(), media || f.IsMedia()
-	}
+	files := backup.List(backup.Dir(t.P))
 	if len(files) == 0 {
 		ui.Info("There's no backup on this server yet: deploy/deploy.sh backup makes one and copies it.")
 		return nil
 	}
-	return t.offsiteCopy(files)
+	return t.offsiteCopy(files[0].Path)
 }
 
-// offsiteCopy copies backups that were just made to the bucket, with .env, and removes the ones past
-// BACKUP_S3_KEEP there. It does nothing when off-site backups are off. A failure here is the command's failure, so
-// cron's run tells the chat, but the backup on this server stays and counts.
-func (t *Tool) offsiteCopy(files []string) error {
+// offsiteCopy copies a backup that was just made to the bucket, with .env, and removes the ones past BACKUP_S3_KEEP
+// there. It does nothing when off-site backups are off. A failure here is the command's failure, so cron's run tells
+// the chat, but the backup on this server stays and counts.
+func (t *Tool) offsiteCopy(file string) error {
 	config, err := offsite.Load(t.P.EnvFile())
 	if err != nil {
 		return ui.Fail("The backup is on this server, but off-site backups are half set up: %v.", err)
@@ -276,12 +269,10 @@ func (t *Tool) offsiteCopy(files []string) error {
 		}
 		return ui.Fail("The backup is on this server, but %s didn't reach the bucket %s: %v.", what, config.Bucket, err)
 	}
-	for _, file := range files {
-		name := filepath.Base(file)
-		title := fmt.Sprintf("Uploading %s (%s)", name, backup.Size(sizeOf(file)))
-		if err := ui.Spin(title, func(io.Writer) error { return config.Upload(ctx, file) }); err != nil {
-			return failed(name, err)
-		}
+	name := filepath.Base(file)
+	title := fmt.Sprintf("Uploading %s (%s)", name, backup.Size(sizeOf(file)))
+	if err := ui.Spin(title, func(io.Writer) error { return config.Upload(ctx, file) }); err != nil {
+		return failed(name, err)
 	}
 	if err := ui.Spin("Uploading .env, encrypted", func(io.Writer) error {
 		return config.UploadEnv(ctx, t.P.EnvFile())
@@ -297,7 +288,7 @@ func (t *Tool) offsiteCopy(files []string) error {
 	if config.Password == "" {
 		with = ", without .env (no BACKUP_ENV_PASSWORD)"
 	}
-	ui.OK("Off-site → %s/%s (%d %s%s)", config.Bucket, config.Prefix, len(files), plural(len(files), "file"), with)
+	ui.OK("Off-site → %s/%s (%s%s)", config.Bucket, config.Prefix, name, with)
 	return nil
 }
 

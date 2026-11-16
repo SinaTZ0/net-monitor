@@ -17,7 +17,7 @@
   [Reviewing a shadcn Update](#reviewing-a-shadcn-update)), and as the source to copy when creating a primitive. Docs
   for each component are at `https://ui.shadcn.com/docs/components/<name>`.
 - `src/components/shared/` holds app-made components used by more than one route: things with no shadcn original, such
-  as `form-alert`, `site-link`, `media-image` and `theme-toggle`. Same one-folder-per-component layout, with a
+  as `form-alert`, `site-link`, `page-message` and `theme-toggle`. Same one-folder-per-component layout, with a
   `<name>.styles.ts` only when the component has its own style map, and a story for anything visible.
 - Route-specific pieces stay in their route slice and move to `shared/` when a second route needs them; see
   [architecture.md](./architecture.md).
@@ -98,7 +98,7 @@ type-checking. A group with a distinct sub-concern can take a capitalized suffix
   placement). A different look belongs in the primitive, as a variant or a changed base style.
 - `no-raw-colors`: use theme colors from `src/styles.css`, not the Tailwind palette (`bg-pink-500`).
 - `no-arbitrary-values`: stay on the scale (`w-88`, not `w-[22rem]`), or add the value to `styles.css` as a token.
-- `no-inline-styles`: put dynamic values in a CSS custom property and read them from a class, as `media-image` does:
+- `no-inline-styles`: put dynamic values in a CSS custom property and read them from a class:
   `style={{ "--placeholder": url }}` with `bg-(image:--placeholder)`.
 
 The linter can't read `defineStyles` maps, so keep primitive styles on theme tokens by hand. Fix a lint error by

@@ -1,6 +1,6 @@
-// Package backup writes and restores the database and media backups: `db-<stamp>[-<why>].dump` (`pg_dump -Fc`,
-// compressed, restored with `pg_restore`) and `media-<stamp>.tar.gz` (the image store's volume). Files are written as
-// `.part`, readable only by their owner, and renamed once complete, so a half-written backup never looks like one.
+// Package backup writes and restores the database backups: `db-<stamp>[-<why>].dump` (`pg_dump -Fc`, compressed,
+// restored with `pg_restore`). Files are written as `.part`, readable only by their owner, and renamed once complete,
+// so a half-written backup never looks like one.
 package backup
 
 import (
@@ -28,7 +28,7 @@ func Stamp() string { return time.Now().Format(stampLayout) }
 // StampOf is the time part of a backup's name (`db-20261114-030000-pre-update.dump` → `20261114-030000`), which
 // sorts as text. Anything else comes back as it is.
 func StampOf(name string) string {
-	rest := strings.TrimPrefix(strings.TrimPrefix(name, "db-"), "media-")
+	rest := strings.TrimPrefix(name, "db-")
 	if len(rest) >= len(stampLayout) {
 		return rest[:len(stampLayout)]
 	}
@@ -68,11 +68,6 @@ func (f File) IsDB() bool {
 	return strings.HasPrefix(f.Name(), "db-") && strings.HasSuffix(f.Name(), ".dump")
 }
 
-// IsMedia reports whether it's a media archive.
-func (f File) IsMedia() bool {
-	return strings.HasPrefix(f.Name(), "media-") && strings.HasSuffix(f.Name(), ".tar.gz")
-}
-
 // List lists the backups in dir, newest first.
 func List(dir string) []File {
 	entries, _ := os.ReadDir(dir)
@@ -83,7 +78,7 @@ func List(dir string) []File {
 			continue
 		}
 		f := File{Path: filepath.Join(dir, e.Name()), Modified: info.ModTime(), Size: info.Size()}
-		if f.IsDB() || f.IsMedia() {
+		if f.IsDB() {
 			files = append(files, f)
 		}
 	}
@@ -395,111 +390,17 @@ func LastVerified(root string) time.Time {
 	return when
 }
 
-/*===== Media =====*/
-
-// Media copies the image store's volume into dir as media-<stamp>.tar.gz. The store is stopped while it's copied, so
-// the copy is consistent: images don't load for that time. The archive streams to this side, so it belongs to this
-// user, not root. It returns the archive's path.
-func Media(s *stack.Stack, dir, stamp string) (string, error) {
-	id := s.ContainerID("seaweedfs")
-	if id == "" {
-		return "", ui.Fail("There's no image store container to back up.")
-	}
-	path := filepath.Join(dir, "media-"+stamp+".tar.gz")
-	ui.Step("Stopping the image store (images don't load until it's back)")
-	if err := s.Run("stop", "seaweedfs"); err != nil {
-		return "", err
-	}
-	copyErr := writeTo(path, func(w io.Writer) error {
-		return ui.Spin("Copying the media", func(stderr io.Writer) error {
-			cmd := stack.Docker(nil, "run", "--rm", "--volumes-from", id, stack.HelperImage, "tar", "czf", "-", "-C", "/data", ".")
-			cmd.Stdout, cmd.Stderr = w, stderr
-			return cmd.Run()
-		})
-	})
-	interrupt.Reset()
-	if err := s.Run("start", "seaweedfs"); err != nil {
-		return "", err
-	}
-	if copyErr != nil {
-		return "", ui.Fail("Copying the media failed (see above). The image store is running again.")
-	}
-	ui.OK("Media → %s (%s)", path, sizeOf(path))
-	return path, nil
-}
-
-// RestoreMedia replaces the image store's volume with an archive, after offering a backup of the current one.
-func RestoreMedia(s *stack.Stack, file, dir string) error {
-	id := s.ContainerID("seaweedfs")
-	if id == "" {
-		return ui.Fail("There's no image store container to restore into.")
-	}
-	ok, err := ui.Confirm("Back up the current media first?", true)
-	if err != nil {
-		return err
-	}
-	if ok {
-		if _, err := Media(s, dir, Stamp()+"-pre-restore"); err != nil {
-			return err
-		}
-	}
-	return LoadMedia(s, file)
-}
-
-// LoadMedia replaces the image store's volume with an archive, without asking for a backup of what's there. The
-// store's container has to exist; it's stopped while the archive loads.
-func LoadMedia(s *stack.Stack, file string) error {
-	id := s.ContainerID("seaweedfs")
-	if id == "" {
-		return ui.Fail("There's no image store container to restore into.")
-	}
-	ui.Step("Stopping the image store")
-	if err := s.Run("stop", "seaweedfs"); err != nil {
-		return err
-	}
-	in, err := os.Open(file)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	restoreErr := ui.Spin("Restoring "+filepath.Base(file), func(stderr io.Writer) error {
-		cmd := stack.Docker(nil, "run", "--rm", "-i", "--volumes-from", id, stack.HelperImage, "sh", "-c",
-			"find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar xzf - -C /data")
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = in, stderr, stderr
-		return cmd.Run()
-	})
-	interrupt.Reset()
-	if err := s.Run("start", "seaweedfs"); err != nil {
-		return err
-	}
-	if restoreErr != nil {
-		return ui.Fail("The restore failed part-way, so the media may be incomplete. Restore a backup again.")
-	}
-	ui.OK("Media restored from %s", filepath.Base(file))
-	return nil
-}
-
 /*===== Pruning =====*/
 
-// Prune keeps the newest BACKUP_KEEP (14 by default) of each kind.
+// Prune keeps the newest BACKUP_KEEP (14 by default) database dumps.
 func Prune(p *project.Project, dir string) {
 	keep, err := strconv.Atoi(envfile.Get(p.EnvFile(), "BACKUP_KEEP"))
 	if err != nil || keep < 1 {
 		keep = 14
 	}
-	var dbs, media []File
-	for _, f := range List(dir) {
-		if f.IsDB() {
-			dbs = append(dbs, f)
-		} else {
-			media = append(media, f)
-		}
-	}
-	for _, kind := range [][]File{dbs, media} {
-		if len(kind) > keep {
-			for _, f := range kind[keep:] {
-				os.Remove(f.Path)
-			}
+	if dbs := List(dir); len(dbs) > keep {
+		for _, f := range dbs[keep:] {
+			os.Remove(f.Path)
 		}
 	}
 }

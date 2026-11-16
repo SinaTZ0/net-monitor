@@ -3,5 +3,6 @@
 # hook) and the how-update-server skill. One pattern per line; `*` matches across folders. A new seed adds its data
 # and script here.
 
-# The note feature's sample notes.
-src/db/seed-notes.ts
+# The topology seed (PLAN.md 3.9), once it exists.
+src/db/seed-topology.ts
+topology/topology.json

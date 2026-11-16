@@ -12,12 +12,10 @@ func TestValidate(t *testing.T) {
 		{"DOMAIN", "app.example.com", Ask},
 		{"ERRORS_DOMAIN", "app.test", Ask},
 		{"ERRORS_DOMAIN", "errors.app.test", ""},
-		// Secrets go inside the database URL and the store's JSON config.
+		// Secrets go inside the database URL.
 		{"POSTGRES_PASSWORD", "a/b+c@d", Ask},
 		{"POSTGRES_PASSWORD", "", Gen},
 		{"BETTER_AUTH_SECRET", "tooshort", Ask},
-		// Compose would expand the `$`.
-		{"S3_BUCKET_NAME", "media$x", Ask},
 		{"LOG_LEVEL", "loud", Ask},
 		{"LOG_LEVEL", "", Gen},
 		{"BACKUP_KEEP", "0", Ask},
@@ -45,7 +43,7 @@ func TestGenerateMakesHexOfTheKindsLength(t *testing.T) {
 	if got := Generate("BETTER_AUTH_SECRET", nil); !secretChars.MatchString(got) || len(got) != 64 {
 		t.Errorf("secret:32:32 gave %q", got)
 	}
-	if got := Generate("S3_BUCKET_NAME", map[string]string{"S3_BUCKET_NAME": "app-media"}); got != "app-media" {
+	if got := Generate("LOG_LEVEL", map[string]string{"LOG_LEVEL": "info"}); got != "info" {
 		t.Errorf("default kind gave %q", got)
 	}
 }

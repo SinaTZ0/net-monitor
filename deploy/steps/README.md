@@ -9,11 +9,11 @@ A step is a file named `<yyyymmdd>-<hhmm>-<what>.md`, added in the commit that n
 ```md
 ---
 run:
-  - seed notes --replace
+  - seed topology
 ---
 
-The sample notes were rewritten in src/db/seed-notes.ts. This replaces the first admin's sample notes; their own notes
-stay.
+Two switches were added to topology/topology.json. This loads the new devices and links; positions an admin already
+moved on the map stay.
 ```
 
 - `run:` lists the commands, in order. Only the deploy tool's `seed …` commands may be steps (`deploy/deploy.sh help`).

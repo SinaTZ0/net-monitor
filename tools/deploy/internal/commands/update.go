@@ -228,15 +228,11 @@ func (t *Tool) shortOfSpace() string {
 			backup.Size(free), status.DockerDir, backup.Size(buildNeeds))
 	}
 	dir := backup.Dir(t.P)
-	for _, f := range backup.List(dir) {
-		if !f.IsDB() {
-			continue
-		}
-		if free, ok := status.Free(dir); ok && free < 2*f.Size {
+	if files := backup.List(dir); len(files) > 0 {
+		if free, ok := status.Free(dir); ok && free < 2*files[0].Size {
 			return fmt.Sprintf("Little disk space for the database dump: %s free on %s, and the newest dump is %s.",
-				backup.Size(free), dir, backup.Size(f.Size))
+				backup.Size(free), dir, backup.Size(files[0].Size))
 		}
-		break
 	}
 	return ""
 }
@@ -250,7 +246,7 @@ func dockerReclaimable() []string {
 	var lines []string
 	for _, line := range strings.Split(out, "\n") {
 		kind, reclaimable, ok := strings.Cut(line, "\t")
-		// Volumes hold the database and the media: not something to clear for space.
+		// Volumes hold the database: not something to clear for space.
 		if !ok || kind == "Local Volumes" || kind == "Containers" {
 			continue
 		}

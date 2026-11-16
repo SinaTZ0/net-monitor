@@ -3,7 +3,8 @@
 The backend is a contract-first oRPC API organized by feature. Each feature owns everything needed to understand and
 change it, each layer has one job, and dependencies only point inward toward persistence.
 
-These are the rules. The steps for adding a feature are in [backend-flow.md](../backend-flow.md).
+These are the rules. The steps for adding a feature are in [backend-flow.md](../backend-flow.md). The examples cite the
+template's `note` feature, removed from this repo; read its files with `git show 0770be0:src/orpc/note/<file>`.
 
 ## Structure
 
@@ -33,10 +34,10 @@ src/orpc/
     integration.test.ts     # optional, for consequential behavior
 ```
 
-Shared infrastructure (database client and schema, storage, crypto, generic helpers) lives outside `src/orpc/`, e.g. in
+Shared infrastructure (database client and schema, crypto, generic helpers) lives outside `src/orpc/`, e.g. in
 `src/db/` and `src/lib/`. A single resource route (`src/routes/rpc/`) mounts the RPC handler at `/rpc/*`. Keep feature
 folders flat and add files only when they earn their place. Promote code out of a feature only when a second consumer
-needs it. A feature may call another feature's service (`note` calls `attachMedia` from `media`), never its procedure.
+needs it. A feature may call another feature's service, never its procedure.
 
 ## Layers
 
@@ -54,7 +55,7 @@ route → handler → global middleware → contract validation → procedure (+
 ```
 
 Dependency direction: `procedure → service → repository → infrastructure`. Never import upward. Services and mappers may
-import their contract's types (`Note`, `Media`), because the contract is the public shape they produce.
+import their contract's types (`Note`), because the contract is the public shape they produce.
 
 ## Rules
 
@@ -84,9 +85,9 @@ Arabic yeh and kaf to Persian, Arabic-Indic digits to Persian, removes direction
 into a space, drops stray ZWNJs, applies NFC and trims. Text that looks the same is then stored the same, so searches
 and comparisons match what the user sees. The checks chained after it (`.min()`, `.max()`) see the normalized value.
 
-- Never use it on emails, passwords, IDs, tokens, URLs or captcha payloads: those must stay byte-exact.
+- Never use it on emails, passwords, IDs, tokens or URLs: those must stay byte-exact.
 - A search normalizes its input with `normalizePersianText`, so it matches the stored text.
-- The sign-up name goes through Better-Auth, not a service schema; `databaseHooks` in `src/lib/auth.server.ts`
+- An account's name goes through Better-Auth, not a service schema; `databaseHooks` in `src/lib/auth.server.ts`
   normalize it on create and update.
 
 ### Services return outcomes, procedures throw errors
@@ -151,34 +152,18 @@ return { id: result.id };
 - The procedure is where context is unpacked and passed down. `db` arrives in `context` from `provideDbMiddleware`.
 - Writes that must land together run in one `db.transaction(async (tx) => …)` in the service, which passes `tx` down
   as `db`: the `Database` type covers the client and a transaction alike (`addNote` and `removeNote`). Work outside
-  the database, such as deleting files from the bucket, happens after the commit.
-- Stateless infrastructure modules (`storage.server.ts`, the logger, `span`) are imported directly. Pass one in only
+  the database, such as a call to a device or another service, happens after the commit (or as a job queued in the
+  transaction, [jobs.md](./jobs.md)).
+- Stateless infrastructure modules (the logger, `span`) are imported directly. Pass one in only
   when a test needs to replace it.
 
 ### Auth
 
-- Better-Auth (`src/lib/auth.server.ts`) owns sign-up, sign-in and sessions at `/api/auth/*`. The sign-up captcha
-  (Altcha) is a `before` hook there; the browser gets its challenge from `captcha.createChallenge`.
-- A public procedure that writes (a contact form, a comment, a signup for news) takes a solved challenge too, so
-  scripts can't fill its tables. Its input has `captcha: z.string()`, its contract declares `captchaErrors`, and the
-  procedure applies `captchaMiddleware` right after its own rate limit, so a flood is turned away before any
-  verification work:
-
-  ```ts
-  export const submitContactProcedure = base.contact.submit
-    .use(rateLimitMiddleware(SUBMIT_RATE_LIMIT))
-    .use(captchaMiddleware)
-    .use(provideDbMiddleware)
-    .handler(/* … */);
-  ```
-
-  The browser solves it with `useCaptcha` (`src/hooks/use-captcha.ts`), the same hook sign-up uses. For a visible
-  «I'm not a robot» check beside the submit button, `useCaptchaCheck` solves in the background from the form's first
-  focus, so the answer is usually ready when the visitor sends. A payload works once and expires after 10 minutes, so
-  a failed send needs a new solve (`start` again).
-
-  No procedure in the template is public and writes, so none uses it yet; `captcha.middleware.test.ts` shows a call
-  with and without a solution.
+- Better-Auth (`src/lib/auth.server.ts`) owns sign-in and sessions at `/api/auth/*`. Sign-up is off
+  (`disableSignUp`): an admin or the seed creates every account (Roles and blocked accounts below).
+- Every page is behind sign-in, so no procedure is public and writes. One that is (a form for people without an
+  account) needs protection against scripts filling its tables, such as a captcha; the template had one (Altcha) and
+  this app removed it with public sign-up.
 
 - `requireUserMiddleware` puts the signed-in user in `context.user`; `requireRoleMiddleware(...roles)` also checks the
   role (`note.stats` is for admins only). Declare `authErrors` (and `roleErrors`) on their contracts. A procedure with
@@ -196,32 +181,31 @@ return { id: result.id };
   request whose `Origin` names another host (`assertSameOrigin` in `src/orpc/handler.server.ts`). The app has no server
   functions (`createServerFn`), which would be a second way in to protect.
 - **Before the body is read.** oRPC decodes a request's body before any procedure middleware runs. The handler
-  therefore checks the origin and a rate limit first, and caps the body at 1 MB. A procedure that takes a file is
-  listed in `UPLOAD_PATHS` (`src/orpc/handler.server.ts`), which gives it the upload size and a stricter limit.
+  therefore checks the origin and a rate limit first, and caps the body at 1 MB. No procedure takes a file.
 
 #### Roles and blocked accounts
 
 A role is a value of `USER_ROLES` and a status a value of `USER_STATUSES` (`src/lib/user-constants.ts`), both stored
-as text on `user`, so neither needs a migration. Sign-up can't set them (`input: false` in `auth.server.ts`): everyone
-starts as an active `user`.
+as text on `user`, so neither needs a migration. Better-Auth's API can't set them (`input: false` in `auth.server.ts`):
+every account starts as an active `viewer`.
 
 A new role touches:
 
 1. `USER_ROLES`, which is its type.
 2. `ROLE_HOME` (`src/lib/viewer.ts`): where the role lands after sign-in. The type makes this one required.
-3. The layout guards: add it to the `ROLES` of every layout whose pages it may open (`notes_layout`), or give its
-   pages their own layout with their own `ROLES`.
+3. The layout guards: `app_layout` lets every signed-in role through, so pages only some roles may open get a guard
+   layout of their own below it, with the roles it lets through.
 4. The procedures: `requireRoleMiddleware("editor", "admin")` on what the role may call, with `roleErrors` on the
    contract. A procedure with `requireUserMiddleware` is open to every role.
-5. How an account gets it. Only the server sets a role: the seed (`src/db/seed.ts`) and the deploy tool's Make admin
-   set `admin`; any other role needs the project's own admin procedure (behind `requireRoleMiddleware("admin")`), or
+5. How an account gets it. Only the server sets a role: the seed (`src/db/seed-admin.ts`) and the deploy tool's Make
+   admin set `admin`; any other role needs the app's own admin procedure (behind `requireRoleMiddleware("admin")`), or
    an `update` by hand until that exists.
 
-Blocking an account is setting `user.status` to `blocked`. Nothing in the template does it yet, so until the project
-has an admin screen it is an `update` by hand (the deploy tool's database browser in production). From then on sign-in
-refuses the account, `requireUserMiddleware` answers `UNAUTHORIZED` whatever session it holds, and the next guarded
-page it opens deletes its sessions (`session.viewer`). A procedure that blocks someone should call
-`revokeUserSessions(userId)` itself, so the sessions end at once. Unblocking is setting it back to `active`.
+Blocking an account is setting `user.status` to `blocked`. Nothing in the app does it yet, so until it has an admin
+screen it is an `update` by hand (the deploy tool's database browser in production). From then on sign-in refuses the
+account, `requireUserMiddleware` answers `UNAUTHORIZED` whatever session it holds, and the next guarded page it opens
+deletes its sessions (`session.viewer`). A procedure that blocks someone should call `revokeUserSessions(userId)`
+itself, so the sessions end at once. Unblocking is setting it back to `active`.
 
 ### Rate limiting
 
@@ -229,7 +213,7 @@ page it opens deletes its sessions (`session.viewer`). A procedure that blocks s
   that Caddy sends in `X-Real-IP`. An IPv6 address is counted by its `/64`, the block one subscriber gets
   (`addressKey`). Better-Auth's own limiter is off.
 - Every procedure gets the general policy from `base` (300 a minute). A procedure that is expensive or abusable adds a
-  stricter one as its first middleware: `.use(rateLimitMiddleware(UPLOAD_RATE_LIMIT))`, with the policy defined next to
+  stricter one as its first middleware: `.use(rateLimitMiddleware(<NAME>_RATE_LIMIT))`, with the policy defined next to
   the procedure. Policy names must be unique, since they keep the counters apart.
 - `TOO_MANY_REQUESTS` is a common error, so contracts already declare it. Its data adds `retryAfterSeconds`, and its
   message (`rateLimitedMessage()`) reaches the form through `describeApiFailure`.
@@ -237,9 +221,8 @@ page it opens deletes its sessions (`session.viewer`). A procedure that blocks s
   policy. Add new Better-Auth endpoints of that kind to `CREDENTIAL_PATHS`.
 - Procedure calls a loader makes during SSR run in-process, with the page request's headers, so they count against
   the same address as the page request.
-- Browser calls are also counted once at the handler, before their body is read, with the same numbers on separate
-  counters (`RPC_RATE_LIMIT`, `RPC_UPLOAD_RATE_LIMIT`). When a procedure's policy is stricter than the general one and
-  its body is large, give its path the same numbers there.
+- Browser calls are also counted once at the handler, before their body is read, with the same numbers on a separate
+  counter (`RPC_RATE_LIMIT`).
 - Limits are per address, and many Iranian mobile users share one (CGNAT). Keep them high enough for that, and prefer
   a per-procedure policy over lowering the general one.
 - Counters are in memory, which fits the single app process production runs. Running several instances needs a shared
@@ -299,6 +282,6 @@ read a slow request are in [logging.md](./logging.md).
 ## Naming
 
 - Contracts: `<feature>Contract`; procedures: `<action><Thing>Procedure`.
-- Services use domain verbs (`submitComplaint`, `uploadImage`); repositories use storage verbs (`insertX`, `findX`).
+- Services use domain verbs (`submitComplaint`, `addNote`); repositories use storage verbs (`insertX`, `findX`).
 - Middleware: `<verb><Thing>Middleware`; error collections: `<thing>Errors`; error codes: `UPPER_SNAKE_CASE`.
 - Router keys are camelCase feature names; feature folders are kebab-case.

@@ -15,8 +15,8 @@ import (
 
 /*===== Schedule =====*/
 
-// Schedule turns the tool's cron jobs on or off (package schedule): the nightly database backup, the weekly media
-// backup and restore test, and the hourly check. Without an argument it shows what's scheduled and, on a terminal, offers to change it.
+// Schedule turns the tool's cron jobs on or off (package schedule): the nightly database backup, the weekly restore
+// test, and the hourly check. Without an argument it shows what's scheduled and, on a terminal, offers to change it.
 func (t *Tool) Schedule(args []string) error {
 	if err := t.requireSetUp(); err != nil {
 		return err

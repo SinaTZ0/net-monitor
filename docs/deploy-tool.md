@@ -14,7 +14,7 @@ lines, the `.env` check, deploy steps and the database browser.
   3) Update            show what's new, back up, pull, rebuild, swap in the new app
   4) Roll back         run an earlier version of the app
   5) Settings          check, edit .env, apply
-  6) Back up           database and/or media
+  6) Back up           dump the database
   7) Restore           from a backup file
   8) Test a backup     restore the newest database backup into a test database
   9) Off-site backups  copy every backup to an S3-compatible bucket
@@ -22,10 +22,9 @@ lines, the `.env` check, deploy steps and the database browser.
  11) SSL certificate   automatic or your own files
  12) Status            containers, health, disk
  13) Logs              pick a service, follow
- 14) Make admin        promote an account by email
- 15) Seed              sample content from the seeds
- 16) Deploy steps      list them, run the pending ones
- 17) Database browser  browse and edit the database, for a set time
+ 14) Make admin        create or promote an account by email
+ 15) Deploy steps      list them, run the pending ones
+ 16) Database browser  browse and edit the database, for a set time
   0) Quit
 
   ● Project      up to date  (381286c)
@@ -137,8 +136,8 @@ and apply the edit. Set up, Update and Apply run the same check before every bui
   exists: Postgres only reads it when it creates the database, so a new one would lock the app out. The tool asks for
   the original instead.
 - **Ask.** What it can't generate it asks for: a domain still set to the example's `example.com`, a value that isn't
-  allowed (`TLS_MODE`, `LOG_LEVEL`, `BACKUP_KEEP`), a secret with characters that would break the database URL or the
-  store's config, the same domain for the site and the error viewer, a line that isn't `KEY=value`. Answer in the
+  allowed (`TLS_MODE`, `LOG_LEVEL`, `BACKUP_KEEP`), a secret with characters that would break the database URL, the
+  same domain for the site and the error viewer, a line that isn't `KEY=value`. Answer in the
   terminal or in the editor. Without a terminal it stops instead, naming each variable.
 
 Problems name the variable, never a secret's value. A variable `.env` has but the tool doesn't know (a typo like
@@ -174,14 +173,12 @@ A new variable goes in the tool's settings registry: [deployment.md](./deploymen
 ## Schedule and Alerts
 
 Schedule (`deploy/deploy.sh schedule on`) writes the server's cron jobs: a database backup every night at 03:00, a
-media backup on Fridays at 04:00, a restore test of the newest database backup on Sundays at 03:30 and a check every
-hour ([deployment.md](./deployment.md) → Backups). They're a block
+restore test of the newest database backup on Sundays at 03:30 and a check every hour ([deployment.md](./deployment.md) → Backups). They're a block
 in the crontab of the user who ran it, between two marker lines that name the checkout:
 
 ```text
 # >>> deploy /home/app/app (deploy/deploy.sh schedule)
 0 3 * * * /home/app/app/deploy/deploy.sh backup --db >>/home/app/app/backups/cron.log 2>&1
-0 4 * * 5 /home/app/app/deploy/deploy.sh backup --media >>/home/app/app/backups/cron.log 2>&1
 30 3 * * 0 /home/app/app/deploy/deploy.sh verify >>/home/app/app/backups/cron.log 2>&1
 17 * * * * /home/app/app/deploy/deploy.sh check >>/home/app/app/backups/cron.log 2>&1
 # <<< deploy /home/app/app
@@ -190,7 +187,7 @@ in the crontab of the user who ran it, between two marker lines that name the ch
 The tool only ever changes that block, so the rest of the crontab is yours, and `schedule on` twice is the same as
 once. Don't edit inside the block: the next `schedule on` writes it again. `schedule off` removes it. After an update
 that changed the jobs, the Schedule line turns yellow ("out of date") until `schedule on` runs again. A server set up
-before the tool kept a schedule has the two backup lines pasted by hand: the line says so, and `schedule on` names
+before the tool kept a schedule has its backup lines pasted by hand: the line says so, and `schedule on` names
 them, to remove with `crontab -e` so the backups don't run twice.
 
 `check` is the hourly job. It reads five status lines (App, Last backup, Off-site, Disk, SSL) and counts as a
@@ -218,8 +215,7 @@ that folder, or a name in the off-site bucket, downloaded first), and:
 The live database and the app aren't touched, and the site keeps running; while it runs, a second copy of the data
 is on the database's disk. A dump that doesn't load, or loads without a single table, fails the command: from the
 schedule, which runs it every Sunday, that reaches the chat like any failed job. What passed is kept in
-`deploy/logs/verify.state` for the Last backup line. It tests the database only: a media archive is a plain
-`tar.gz`, which `tar tzf` reads.
+`deploy/logs/verify.state` for the Last backup line.
 
 ## Off-site Backups
 
@@ -230,7 +226,7 @@ Off-site backups (`deploy/deploy.sh offsite`) copy every backup to an S3-compati
 | -------- | -------------------------------------------------------------------------------------------------- |
 | Set up   | Asks for the endpoint, bucket, region and keys, tries the bucket, then saves them to `.env`.       |
 | Test     | Writes, lists, reads and deletes a small file in the bucket. Also `deploy/deploy.sh offsite test`. |
-| Copy now | Uploads the newest database dump and media archive on the server, and `.env`.                      |
+| Copy now | Uploads the newest database dump on the server, and `.env`.                                        |
 | List     | Lists the backups in the bucket, newest first. Also `deploy/deploy.sh offsite list`.               |
 | Change   | Set up again, with the current values filled in. Enter at the secret key keeps the one in `.env`.  |
 | Turn off | Empties `BACKUP_S3_ENDPOINT`. The other settings and what's in the bucket stay.                    |
@@ -238,9 +234,9 @@ Off-site backups (`deploy/deploy.sh offsite`) copy every backup to an S3-compati
 The test deletes on purpose: keys that can only write would upload every night, never remove an old backup, and fail
 on the day of a restore.
 
-Objects are named `<DOMAIN>/db-<time>.dump`, `<DOMAIN>/media-<time>.tar.gz` and `<DOMAIN>/env.age`. Large archives go
-up in parts, so their size isn't limited by one request. After the uploads the tool removes all but the newest
-`BACKUP_S3_KEEP` of each kind, going by the time in their names. It records the time of the last upload that worked
+Objects are named `<DOMAIN>/db-<time>.dump` and `<DOMAIN>/env.age`. Large dumps go up in parts, so their size isn't
+limited by one request. After the uploads the tool removes all but the newest `BACKUP_S3_KEEP` dumps, going by the
+time in their names. It records the time of the last upload that worked
 in `deploy/logs/offsite.state`; the Off-site status line and the hourly check read that file, not the bucket, so
 neither waits on the network.
 
@@ -262,20 +258,19 @@ empty. In order:
 2. It asks for the bucket (endpoint, bucket, region, keys) and lists the sites in it, which are the bucket's top
    folders. With one site it takes that one; with several it asks.
 3. It asks for the password of `.env`'s copy until one opens it.
-4. It shows the newest database dump and media archive in the bucket and asks to go ahead. Nothing on the server has
+4. It shows the newest database dump in the bucket and asks to go ahead. Nothing on the server has
    changed up to here.
-5. It writes `.env`, runs the settings check on it, and downloads both backups into `BACKUP_DIR`. When the old
+5. It writes `.env`, runs the settings check on it, and downloads the dump into `BACKUP_DIR`. When the old
    server's `BACKUP_DIR` can't be made on this one, it asks for another folder. When the old server used its own
    certificate, it asks for the files again or switches to Let's Encrypt: `certs/` is in no backup.
-6. It starts only the database, loads the dump into it, starts the image store and loads the archive.
+6. It starts only the database and loads the dump into it.
 7. It builds and starts the stack. Migrations newer than the dump run, then the deploy steps the old server hadn't
    run: the ledger came back with the database.
 8. It offers the schedule, which is cron's and so belongs to each server.
 
 A Recover that stops part-way is run again with `deploy/deploy.sh recover`. It uses the `.env` it already wrote
-without asking for the bucket again, and skips a backup that's already downloaded. Once the database holds data it
-refuses to load over it and names what's left: `deploy/deploy.sh apply` for the build, and
-`deploy/deploy.sh restore <media-….tar.gz>` for the media.
+without asking for the bucket again, and skips a dump that's already downloaded. Once the database holds data it
+refuses to load over it and names what's left: `deploy/deploy.sh apply` for the build.
 
 When the bucket has no copy of `.env` (it was left out when off-site backups were set up), put your own copy of the
 old server's `.env` in the checkout and run `deploy/deploy.sh recover`: it reads the bucket's settings from that file.

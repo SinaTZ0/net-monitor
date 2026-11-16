@@ -133,7 +133,7 @@ func (t *Tool) Setup(args []string) error {
 	ui.Info("  Error viewer  https://%s   password: %s (also in .env)", envfile.Get(env, "ERRORS_DOMAIN"),
 		envfile.Get(env, "ERROR_VIEWER_ADMIN_PASSWORD"))
 	ui.Info("")
-	ui.Info("  The first admin: sign up on the site, then choose Make admin (or: deploy/deploy.sh admin <email>).")
+	ui.Info("  The first admin: sign-up is off, so choose Make admin (or: deploy/deploy.sh admin <email>).")
 
 	if err := t.offerSchedule(); err != nil {
 		return err
@@ -146,7 +146,7 @@ func (t *Tool) Setup(args []string) error {
 // scheduled has no backups at all, so it's offered here rather than left to the manual.
 func (t *Tool) offerSchedule() error {
 	ui.Step("Backups by themselves")
-	ui.Info("Cron can back up the database every night and the media every Friday, and check the server every hour.")
+	ui.Info("Cron can back up the database every night, test a restore every week, and check the server every hour.")
 	scheduled, err := ui.Confirm("Schedule them now?", true)
 	if err != nil {
 		return err

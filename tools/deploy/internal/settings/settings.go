@@ -30,8 +30,8 @@ const (
 //	url           asked for; an http(s) URL (an external service)
 //	secret:<n>[:<min>]
 //	              generated (<n> random bytes, as hex). A value set by hand may only use letters, digits and `-._~`,
-//	              since secrets go inside the database URL and the store's JSON config, where `/`, `+`, `@` or quotes
-//	              would break them; and needs <min> characters where the app or the viewer refuses fewer
+//	              since secrets go inside the database URL, where `/`, `+`, `@` or quotes would break them; and needs
+//	              <min> characters where the app or the viewer refuses fewer
 //	password:<n>  generated like a secret; any value of at least <n> characters
 //	enum:<a,b,…>  one of these; empty takes the example's value
 //	int           a whole number above 0; empty takes the example's value
@@ -71,12 +71,6 @@ var Registry = []Setting{
 	{"NPM_REGISTRY", "registry", Stack},
 	{"POSTGRES_PASSWORD", "secret:32", Stack},
 	{"BETTER_AUTH_SECRET", "secret:32:32", Stack},
-	{"ALTCHA_HMAC_KEY", "secret:32:32", Stack},
-	{"S3_BUCKET_NAME", "default", Stack},
-	{"S3_ACCESS_KEY", "secret:16", Stack},
-	{"S3_SECRET_KEY", "secret:32", Stack},
-	{"S3_ADMIN_ACCESS_KEY", "secret:16", Stack},
-	{"S3_ADMIN_SECRET_KEY", "secret:32", Stack},
 	// Overrides `compose.prod.yaml` reads but the example leaves out; Compose has a default for each.
 	{"LOG_SLOW_REQUEST_MS", "int", Stack},
 	{"LOG_SLOW_QUERY_MS", "int", Stack},
@@ -110,8 +104,8 @@ var secretName = regexp.MustCompile(`(SECRET|PASSWORD|KEY|TOKEN)$`)
 // IsSecretKey reports whether a key's value is never printed: the generated kinds, and any name like an API key's.
 func IsSecretKey(key string) bool { return Generated(KindOf(key)) || secretName.MatchString(key) }
 
-// Secret returns n random bytes as hex. Hex only: secrets go inside the database URL and the store's JSON config,
-// where `/`, `+`, `@` or quotes would break them.
+// Secret returns n random bytes as hex. Hex only: secrets go inside the database URL, where `/`, `+`, `@` or quotes
+// would break them.
 func Secret(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {

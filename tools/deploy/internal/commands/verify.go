@@ -28,18 +28,14 @@ func (t *Tool) Verify(args []string) error {
 			return err
 		}
 		if !(backup.File{Path: file}).IsDB() {
-			return ui.Fail("Only database backups (db-….dump) can be tested; %s isn't one.", file)
+			return ui.Fail("%s isn't a database backup (db-….dump), so there's nothing to test.", file)
 		}
 	} else {
-		for _, f := range backup.List(dir) {
-			if f.IsDB() {
-				file = f.Path
-				break
-			}
-		}
-		if file == "" {
+		files := backup.List(dir)
+		if len(files) == 0 {
 			return ui.Fail("No database backup in %s to test. Make one: deploy/deploy.sh backup --db", dir)
 		}
+		file = files[0].Path
 	}
 
 	found, err := backup.Verify(t.S, file)

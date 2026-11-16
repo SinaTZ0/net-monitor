@@ -54,8 +54,8 @@ or radius. Good studies have spread across:
 
 For each option write: a name of one to three words, a lead saying what it is and why, and three lists: **Good**,
 **Watch** (real risks: hidden content, text covered, dark mode, phone length, a long Persian title) and **Build** (what it
-would cost in this codebase: which components, primitives and tokens, and any backend change such as a new image
-size).
+would cost in this codebase: which components, primitives and tokens, and any backend change such as a new field in
+a procedure's output).
 
 ## 3. Build the route
 
@@ -72,6 +72,10 @@ src/routes/design_study/<topic>/      # folder name with `_`; URL and file name 
   `/_site-layout/design-study/<topic>`, with the real header and footer); `design-study-<topic>.bare.tsx` outside every
   layout (id `/design-study/<topic>`), for a header or footer study that draws its own. A project with another layout
   (an admin shell, say) adds a place for it to `designStudies` in `src/routes.ts`.
+- **Sign in first.** A study sits outside `app_layout`, so no guard sends it to `/auth`, but every procedure with the
+  app's data needs a session, and its loader fails without one. Sign in at `/auth` in the browser before opening it
+  (a development account comes from `pnpm db:seed`), and give `shoot-study.mjs` the same account (`STUDY_EMAIL`,
+  `STUDY_PASSWORD`).
 - **Restart the dev server after adding or removing a study folder.** It reads `src/routes.ts` once at startup, and until
   then it answers 404. Stop the old server by its exact PID after checking its folder (`ss -ltnp`,
   `readlink /proc/<pid>/cwd`), never with `pkill -f`: another project's server may be running on this machine.

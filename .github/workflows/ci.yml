@@ -28,8 +28,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
-      # The database and the image store of `compose.dev.yaml`, with the media bucket created: what `.env.example`
-      # points at, so CI tests against the same services as a development machine.
+      # The database of `compose.dev.yaml`: what `.env.example` points at, so CI tests against the same services as a
+      # development machine.
       - run: pnpm services
       - run: pnpm db:migrate
       - run: pnpm check

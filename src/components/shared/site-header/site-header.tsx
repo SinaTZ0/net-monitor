@@ -22,10 +22,7 @@ import { m } from "#/paraglide/messages";
 /*===== Navigation =====*/
 
 // Message functions, not their text: called in render, so each request gets its own locale's labels.
-const NAV_ITEMS = [
-  { label: m.nav_home, to: "/" },
-  { label: m.nav_notes, to: "/notes" },
-] as const;
+const NAV_ITEMS = [{ label: m.nav_home, to: "/" }] as const;
 
 // The current page gets the primary underline; hover and focus tint the text.
 const navItemClasses =

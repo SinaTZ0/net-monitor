@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /*===== Database Schema =====*/
 // Single source of truth for tables, read by Drizzle Kit (`drizzle.config.ts`) and the
@@ -27,7 +27,7 @@ export const user = pgTable("user", {
   image: text("image"),
   // Plain text instead of pg enums: allowed values live in `src/lib/user-constants.ts`. Never set from the client
   // (`input: false` in `auth.server.ts`).
-  role: text("role").notNull().default("user"),
+  role: text("role").notNull().default("viewer"),
   status: text("status").notNull().default("active"),
   createdAt: timestamptz("created_at").notNull().defaultNow(),
   updatedAt: timestamptz("updated_at")
@@ -93,64 +93,6 @@ export const verification = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
-);
-
-/*===== Media =====*/
-// One row per uploaded image (docs/backend/media.md). The row's id is the `mediaId` in the storage key, and it is inserted only
-// after every variant is in the bucket. Entities point to it with a nullable foreign key (`note.image_media_id`, ...).
-
-export const media = pgTable(
-  "media",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    // Plain text instead of a pg enum. Allowed values and their variants live in `src/orpc/media/constants.ts`.
-    kind: text("kind").notNull(),
-    // `restrict` on purpose: deleting the row would leave its files in the bucket with nothing pointing at them. Code
-    // that deletes a user deletes their media first, through `deleteMedia` (docs/backend/media.md → Deleting a user).
-    uploadedBy: text("uploaded_by")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
-    /** Of the original after rotation, for the `inside` variants' aspect ratio. */
-    width: integer("width").notNull(),
-    height: integer("height").notNull(),
-    /** Data URI of a 16 px wide WebP, shown blurred while the image loads. */
-    placeholder: text("placeholder").notNull(),
-    /** Set when an entity starts using it. Null means not used yet; the cleanup deletes it 25 hours after upload. */
-    attachedAt: timestamptz("attached_at"),
-    createdAt: timestamptz("created_at").notNull().defaultNow(),
-  },
-  (table) => [
-    // Serves the cleanup's "unattached and older than 25 hours" scan (`findOrphanedMediaIds`).
-    index("media_attached_at_created_at_idx").on(table.attachedAt, table.createdAt),
-    // Serves the upload quota's count (`countUnattachedMedia`) and the foreign key's check when a user is deleted.
-    index("media_uploaded_by_idx").on(table.uploadedBy),
-  ],
-);
-
-/*===== Notes (example feature) =====*/
-// The template's example of a full feature (`src/orpc/note/`, `src/routes/notes/`). Delete it when starting a project.
-
-export const note = pgTable(
-  "note",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    ownerId: text("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    body: text("body").notNull().default(""),
-    /** Cleared if the media row is ever deleted, so a note never points at a missing image. */
-    imageMediaId: uuid("image_media_id").references(() => media.id, { onDelete: "set null" }),
-    // Millisecond precision, which is all a JavaScript `Date` holds: the list's cursor sends this value back to
-    // compare with (`findNotesByOwner`), and a stored microsecond would make the note it came from match again.
-    createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
-  },
-  (table) => [
-    // Serves the list: one owner's notes, newest first, a page at a time.
-    index("note_owner_id_created_at_idx").on(table.ownerId, table.createdAt),
-    // Without it, deleting a media row scans every note to clear this column.
-    index("note_image_media_id_idx").on(table.imageMediaId),
-  ],
 );
 
 /*===== Deploy Steps =====*/

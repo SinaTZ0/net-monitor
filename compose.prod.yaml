@@ -1,6 +1,6 @@
 # Production stack (docs/deployment.md). Caddy is the only service with public ports: it terminates HTTPS and proxies to
-# the app and to the error viewer (on its own subdomain), and serves image variants read-only from SeaweedFS. Before the app starts, two one-time jobs run from the
-# app's image: `migrate` applies pending database migrations and `storage-init` creates the media bucket.
+# the app and to the error viewer (on its own subdomain). Before the app starts, a one-time job from the app's image,
+# `migrate`, applies pending database migrations.
 #
 # Set up, update and back up with `deploy/deploy.sh`. By hand: configure with a `.env` file next to this one (copy
 # `.env.production.example`), then deploy or update with
@@ -18,8 +18,8 @@ x-logging: &logging # Docker keeps container logs forever by default; rotate the
     max-file: "5"
 
 x-app-image: &app-image
-  # The same image runs the app and both jobs. Only `app` builds it: with a `build` each, Compose builds the image three
-  # times and unpacks each copy, which can fill a small disk; the jobs use the image `app` built.
+  # The same image runs the app and the `migrate` job. Only `app` builds it: with a `build` each, Compose builds the
+  # image twice and unpacks each copy, which can fill a small disk; the job uses the image `app` built.
   image: template-app
   init: true
   logging: *logging
@@ -35,7 +35,6 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
       ERRORS_DOMAIN: ${ERRORS_DOMAIN:?set ERRORS_DOMAIN in .env}
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME:?set S3_BUCKET_NAME in .env}
       # `auto` (Let's Encrypt) or `files` (the certificate in `certs/`), see `deploy/Caddyfile`.
       TLS_MODE: ${TLS_MODE:-auto}
     volumes:
@@ -63,7 +62,7 @@ services:
         # An npm mirror, for a server that can't reach registry.npmjs.org. Empty uses npm's.
         NPM_REGISTRY: ${NPM_REGISTRY:-}
     restart: unless-stopped
-    # Listed one by one, so each container gets only its own secrets (never the store's admin key). A variable added to
+    # Listed one by one, so each container gets only its own secrets. A variable added to
     # `src/env.server.ts` must be added here too, and one read from `.env` also to `.env.production.example` and the
     # settings registry in `tools/deploy/internal/settings` (docs/deployment.md → Adding a Variable).
     environment:
@@ -77,14 +76,8 @@ services:
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/app
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       BETTER_AUTH_URL: https://${DOMAIN}
-      ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set ALTCHA_HMAC_KEY in .env}
-      S3_ENDPOINT: http://seaweedfs:8333
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
-      MEDIA_PUBLIC_URL: /media
       # Seconds the server gives open requests to finish after SIGTERM, before it closes them (srvx; 5 by default,
-      # which cuts a slow upload off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
+      # which cuts a slow request off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
       SERVER_SHUTDOWN_TIMEOUT: 25
     stop_grace_period: 30s
     healthcheck:
@@ -102,8 +95,6 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-      storage-init:
-        condition: service_completed_successfully
 
   # ------ One-time Jobs ------
   migrate:
@@ -117,20 +108,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-
-  storage-init:
-    <<: *app-image
-    pull_policy: never
-    command: ["node", "deploy/init-storage.mjs"]
-    restart: "no"
-    # The admin identity: creating a bucket is the one thing the app's own identity can't do.
-    environment:
-      S3_ENDPOINT: http://seaweedfs:8333
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
-      S3_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?set S3_ADMIN_ACCESS_KEY in .env}
-      S3_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?set S3_ADMIN_SECRET_KEY in .env}
-    depends_on:
-      - seaweedfs
 
   # ------ Data ------
   db:
@@ -150,19 +127,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    logging: *logging
-
-  # S3 with authentication (`configs.seaweedfs-s3`), reachable only inside this stack. Small volumes, not reserved up
-  # front, for the same reasons as in `compose.dev.yaml`: reserved, they took 10 GB of a 40 GB server for 1 MB of images.
-  seaweedfs:
-    image: chrislusf/seaweedfs:3.99
-    restart: unless-stopped
-    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024 -master.volumePreallocate=false
-    configs:
-      - source: seaweedfs-s3
-        target: /etc/seaweedfs/s3.json
-    volumes:
-      - seaweedfs:/data
     logging: *logging
 
   # ------ Error Tracking ------
@@ -229,31 +193,8 @@ services:
         condition: service_healthy
     logging: *logging
 
-# ===== Store Identities =====
-# `anonymous` is what Caddy's `/media` reads use; the app may read and write its bucket and nothing else; `admin` is
-# only for `storage-init`.
-configs:
-  seaweedfs-s3:
-    content: |
-      {
-        "identities": [
-          { "name": "anonymous", "actions": ["Read:${S3_BUCKET_NAME}"] },
-          {
-            "name": "app",
-            "credentials": [{ "accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}" }],
-            "actions": ["Read:${S3_BUCKET_NAME}", "Write:${S3_BUCKET_NAME}"]
-          },
-          {
-            "name": "admin",
-            "credentials": [{ "accessKey": "${S3_ADMIN_ACCESS_KEY}", "secretKey": "${S3_ADMIN_SECRET_KEY}" }],
-            "actions": ["Admin"]
-          }
-        ]
-      }
-
 volumes:
   pgdata:
-  seaweedfs:
   error-viewer-data:
   caddy_data:
   caddy_config:

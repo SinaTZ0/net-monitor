@@ -9,12 +9,11 @@ export type SiteLinkProps = Omit<ComponentProps<"a">, "href"> & { href: string }
 
 /**
  * One link for content data that mixes this app's pages and outside destinations. Paths starting with `/` go through
- * the router, a query (`/notes?page=2`) becoming the route's search params and a fragment its `hash`; `http(s)` links
- * open in a new tab without leaking the opener, and say so to screen readers; `mailto:` and `tel:` stay plain anchors,
- * and so do stored objects under `/media/` (production's `MEDIA_PUBLIC_URL`), which aren't pages the router knows.
+ * the router, a query (`/events?page=2`) becoming the route's search params and a fragment its `hash`; `http(s)` links
+ * open in a new tab without leaking the opener, and say so to screen readers; `mailto:` and `tel:` stay plain anchors.
  */
 export function SiteLink({ href, children, ...props }: SiteLinkProps) {
-  if (href.startsWith("/") && !href.startsWith("/media/")) {
+  if (href.startsWith("/")) {
     // The router matches `to` against its routes, so a query or fragment left in it would match no route.
     const [rest, hash] = href.split("#", 2);
     const [path, query] = rest.split("?", 2);

@@ -23,16 +23,14 @@ import (
 )
 
 // Services are the long-running services, in the order `logs` offers them.
-var Services = []string{"app", "caddy", "error-viewer", "db", "seaweedfs"}
+var Services = []string{"app", "caddy", "error-viewer", "db"}
 
 const (
-	// MinCompose is the oldest Compose that reads the stack (inline `configs`).
+	// MinCompose is the oldest Compose the tool accepts. It was set for inline `configs`, which the stack no longer
+	// uses; it stays, since nothing older has been tried with it.
 	MinCompose = "2.23.1"
 	// KeepVersions is how many app images Roll back can go back to, newest first.
 	KeepVersions = 3
-	// HelperImage reads and writes the image store's volume for media backups. Any image with `sh`, `find` and `tar`
-	// works.
-	HelperImage = "busybox:1.37"
 )
 
 // Stack is the compose project in a checkout.

@@ -16,7 +16,7 @@ With no command, a menu with the stack's status under it.
 
   setup                         clone (when run outside a checkout), create .env, first build
   recover                       set up a new server from the off-site backups instead: fetch .env (encrypted)
-                                and the newest database and media backups from the bucket, load them, build
+                                and the newest database backup from the bucket, load it, build
   update [--yes]                show the new commits and the deploy steps they bring, check the disk has room,
                                 ask (not with --yes, or without a terminal), then back up the database, git
                                 pull and apply with the pulled tool
@@ -25,31 +25,28 @@ With no command, a menu with the stack's status under it.
   env [--check]                 check .env (fill in what can be generated, ask for the rest), edit it in nano
                                 or vi, apply it; --check only reports, and exits 1 when something is missing
   apply                         check .env, then rebuild and restart the stack with it
-  backup [--all|--db|--media] [--dir <folder>]
-                                without a terminal, --db is the default; --dir is remembered in .env; with
-                                off-site backups on, what it made is copied to the bucket
+  backup [--db] [--dir <folder>]
+                                dump the database (--db only says so; the cron line uses it); --dir is
+                                remembered in .env; with off-site backups on, the dump is copied to the bucket
   restore [<file> --confirm <domain>]
-                                restore a db-… or media-… backup: a file, or a name in the backups' folder or
+                                restore a db-… backup: a file, or a name in the backups' folder or
                                 the off-site bucket; without a terminal, both are needed
   verify [<file>]               test that a database backup restores: loads the newest one (or the one named)
                                 into a database of its own, counts its tables and rows, and drops it again
   offsite [test|list]           off-site backups, in an S3-compatible bucket (BACKUP_S3_* in .env): on a terminal,
                                 set them up, change them or turn them off; test tries the bucket, list lists it
-  schedule [on|off]             cron's jobs for this server: a database backup every night, a media backup
-                                every Friday, a restore test every Sunday and a check every hour; without an
-                                argument it shows them
+  schedule [on|off]             cron's jobs for this server: a database backup every night, a restore test
+                                every Sunday and a check every hour; without an argument it shows them
   check [--test]                what the hourly job runs: tells the chat (ERROR_VIEWER_NOTIFY_URL) when the app
                                 is down, the backups stopped, a disk is nearly full or your own certificate
                                 runs out, and exits 1 while it's so; --test sends a test message
   cert [auto|<folder>]          switch to Let's Encrypt, or install your own certificate from a folder
   status                        containers, disk, backups and the status lines
   logs [<service>]              follow a service's logs: %s
-  admin [<email>]               give an account the admin role
-  seed [notes]                  load content from the seeds in the app's image; without a part, on a terminal,
-                                it asks which
-  seed notes [--replace] [--owner <email>]
-                                sample notes for the first admin (or the given account); --replace deletes the
-                                sample notes and loads them again
+  admin [<email>]               make an account an admin, creating it (asks for its password) when there's
+                                none with the email; without a terminal, the password comes from
+                                SEED_ADMIN_PASSWORD in the environment
+  seed <part>                   load content from the seeds in the app's image (there are no parts yet)
   steps [--list | --rerun <name>]
                                 the deploy steps in deploy/steps/ and whether they ran; runs the pending ones
                                 (update and apply run them too); --rerun runs one again from its first command

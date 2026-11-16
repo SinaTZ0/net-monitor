@@ -4,7 +4,7 @@ import { performance } from "node:perf_hooks";
 
 /*===== Types =====*/
 /** What a span measured. Kinds nest: a procedure's time includes the services and queries it ran. */
-export type SpanKind = "procedure" | "service" | "repository" | "db" | "storage" | "task";
+export type SpanKind = "procedure" | "service" | "repository" | "db" | "task";
 
 type Span = {
   id: number;

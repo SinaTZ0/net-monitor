@@ -8,21 +8,21 @@ import (
 )
 
 func TestParse(t *testing.T) {
-	got, err := Parse("---\nrun:\n  - seed notes --replace\n  - seed notes --owner a@example.com\n---\n" +
+	got, err := Parse("---\nrun:\n  - seed topology --replace\n  - seed topology --owner a@example.com\n---\n" +
 		"Why.\n\n- a list in the body isn't a command\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := [][]string{{"seed", "notes", "--replace"}, {"seed", "notes", "--owner", "a@example.com"}}
+	want := [][]string{{"seed", "topology", "--replace"}, {"seed", "topology", "--owner", "a@example.com"}}
 	if !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("Parse = %v", got)
 	}
 
 	for name, text := range map[string]string{
-		"no front matter": "run:\n  - seed notes\n",
-		"not closed":      "---\nrun:\n  - seed notes\n",
+		"no front matter": "run:\n  - seed topology\n",
+		"not closed":      "---\nrun:\n  - seed topology\n",
 		"no commands":     "---\nrun:\n---\n",
-		"other keys":      "---\nrun:\n  - seed notes\nshell: rm -rf /\n---\n",
+		"other keys":      "---\nrun:\n  - seed topology\nshell: rm -rf /\n---\n",
 	} {
 		if _, err := Parse(text); err == nil {
 			t.Errorf("%s: Parse accepted %q", name, text)
@@ -36,13 +36,13 @@ func TestLoadAndPending(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	step := "---\nrun:\n  - seed notes\n---\n"
+	step := "---\nrun:\n  - seed topology\n---\n"
 	for file, text := range map[string]string{
 		"20261102-0900-later.md": step,
 		"20261101-0900-early.md": step,
 		"20261103-0900-Bad.md":   step,
 		"README.md":              "not a step",
-		"needs-step.txt":         "src/db/seed-notes.ts",
+		"needs-step.txt":         "src/db/seed-topology.ts",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
 			t.Fatal(err)

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -74,7 +75,17 @@ func (t *Tool) Logs(args []string) error {
 
 /*===== Make Admin =====*/
 
-// Admin gives an account the admin role.
+// minAdminPassword is Better-Auth's shortest password (its minPasswordLength default): a shorter one would make an
+// account that can't sign in.
+const minAdminPassword = 8
+
+// Admin makes an account an admin through the seed in the app's image (`src/db/seed-admin.ts`, built into
+// `deploy/seed-admin.mjs`): it creates the account (named "Admin") when there's none with the email, and gives it the
+// admin role either way. Sign-up is off on the site, so this is how the first account comes to exist.
+//
+// The password is asked on a terminal, twice and hidden; without one it comes from SEED_ADMIN_PASSWORD in the tool's
+// environment. It reaches the container through the environment, never the command line, so it doesn't show in `ps`.
+// An account that already exists keeps its password: the seed only promotes it.
 func (t *Tool) Admin(args []string) error {
 	if err := t.requireSetUp(); err != nil {
 		return err
@@ -94,44 +105,80 @@ func (t *Tool) Admin(args []string) error {
 	if !strings.Contains(email, "@") {
 		return ui.Fail("%q isn't an email address.", email)
 	}
-	// The email goes in as a psql variable (`:'email'` quotes it), never pasted into the SQL.
-	cmd := t.S.Command(nil, "exec", "-T", "db", "psql", "-U", "app", "-d", "app", "-v", "ON_ERROR_STOP=1",
-		"-v", "email="+email, "-qtA")
-	cmd.Stdin = strings.NewReader(`update "user" set role = 'admin' where email = :'email' returning email;`)
-	cmd.Stderr = ui.Err
-	out, err := cmd.Output()
+	password, err := adminPassword()
 	if err != nil {
-		return interrupt.Check(ui.Fail("psql failed (see above)."))
+		return err
 	}
-	if strings.TrimSpace(string(out)) == "" {
-		return ui.Fail("No account with %s. Sign up on the site first.", email)
+
+	// A one-off container of the app's service: its image, its settings and the network it reaches the database on.
+	// `-e NAME` without a value hands the variable over from this process's environment.
+	cmd := t.S.Command([]string{"SEED_ADMIN_EMAIL=" + email, "SEED_ADMIN_PASSWORD=" + password},
+		"run", "--rm", "--no-deps", "-T", "-e", "SEED_ADMIN_EMAIL", "-e", "SEED_ADMIN_PASSWORD", "app",
+		"node", "deploy/seed-admin.mjs")
+	cmd.Stdout, cmd.Stderr = ui.Out, ui.Err
+	if err := cmd.Run(); err != nil {
+		return interrupt.Check(ui.Fail("Making the admin failed (see above). Is the stack running? deploy/deploy.sh status"))
 	}
-	ui.OK("%s is now an admin.", email)
+	ui.OK("%s is an admin.", email)
 	return nil
+}
+
+// adminPassword asks for the new account's password twice, until both match and it's long enough; without a terminal
+// it's SEED_ADMIN_PASSWORD from the environment.
+func adminPassword() (string, error) {
+	if !ui.Interactive {
+		password := os.Getenv("SEED_ADMIN_PASSWORD")
+		if len(password) < minAdminPassword {
+			return "", ui.Fail("Without a terminal, set SEED_ADMIN_PASSWORD (%d characters or more) in the environment.",
+				minAdminPassword)
+		}
+		return password, nil
+	}
+	ui.Info("The password is only used when the account is new; an existing account keeps its own.")
+	for {
+		password, err := ui.AskSecret(fmt.Sprintf("Password (%d characters or more)", minAdminPassword))
+		if err != nil {
+			return "", err
+		}
+		if len(password) < minAdminPassword {
+			ui.Warn("That's shorter than %d characters.", minAdminPassword)
+			continue
+		}
+		again, err := ui.AskSecret("The same password again")
+		if err != nil {
+			return "", err
+		}
+		if again != password {
+			ui.Warn("The two don't match. Again.")
+			continue
+		}
+		return password, nil
+	}
 }
 
 /*===== Seed =====*/
 
-// Seed loads a server's content from the seeds bundled into the app's image (the Dockerfile's esbuild step). The
-// template has one part, `notes`, the note feature's sample notes; a project replaces it with its own parts, each
-// taking its own options after its name, and keeps every part safe to run twice (deploy steps rerun a stopped
-// command). Without a part, on a terminal, it asks which.
+// seedParts are the content Seed can load, each from its seed bundled into the app's image (the Dockerfile's esbuild
+// step, `deploy/seed-<part>.mjs`). There are none yet. A part takes its own options after its name, needs a check in
+// checkSeed, a line in the help text, and must be safe to run twice (deploy steps rerun a stopped command).
+var seedParts = []string{}
+
+// Seed loads a server's content from the seeds bundled into the app's image. The command stays while there's no part,
+// since deploy steps run their seeds through it (stepCommands); the first part makes it do something.
 func (t *Tool) Seed(args []string) error {
 	if err := t.requireSetUp(); err != nil {
 		return err
 	}
-	if len(args) == 0 {
-		if !ui.Interactive {
-			return ui.Usage("seed needs a part: notes (see deploy/deploy.sh help)")
-		}
-		return t.seedMenu()
+	if len(seedParts) == 0 {
+		ui.Info("There's nothing to seed yet: the app's image holds no seed parts.")
+		return nil
 	}
 	if err := checkSeed(args); err != nil {
 		return err
 	}
-	switch part, rest := args[0], args[1:]; part {
-	case "notes":
-		return t.seedNotes(rest)
+	// One case per part, running its seed in a one-off container of the app's service:
+	// case "topology": return t.S.Run("run", "--rm", "--no-deps", "-T", "app", "node", "deploy/seed-topology.mjs")
+	switch args[0] {
 	}
 	return nil
 }
@@ -140,53 +187,11 @@ func (t *Tool) Seed(args []string) error {
 // so a step the new tool can't run stops the update while the old app still serves.
 func checkSeed(args []string) error {
 	if len(args) == 0 {
-		return ui.Usage("seed needs a part: notes (see deploy/deploy.sh help)")
+		return ui.Usage("seed needs a part (see deploy/deploy.sh help)")
 	}
-	switch part, rest := args[0], args[1:]; part {
-	case "notes":
-		for i := 0; i < len(rest); i++ {
-			switch rest[i] {
-			case "--replace":
-			case "--owner":
-				if i+1 >= len(rest) || !strings.Contains(rest[i+1], "@") {
-					return ui.Usage("--owner needs an email (see deploy/deploy.sh help)")
-				}
-				i++
-			default:
-				return ui.Usage("seed notes doesn't know %s (see deploy/deploy.sh help)", rest[i])
-			}
-		}
-	default:
-		return ui.Usage("Unknown seed part: %s (notes)", part)
+	if !slices.Contains(seedParts, args[0]) {
+		return ui.Usage("Unknown seed part: %s (there are none yet)", args[0])
 	}
-	return nil
-}
-
-func (t *Tool) seedMenu() error {
-	n, err := ui.Choose("Seed what?", []string{
-		"Notes           sample notes for the first admin",
-		"Back",
-	})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return t.seedNotes(nil)
-	}
-	return nil
-}
-
-/*------ Notes ------*/
-
-// seedNotes gives the first admin (or --owner <email>) the sample notes (`src/db/seed-notes.ts`). An owner who has
-// them is skipped; --replace deletes the sample notes and loads them again, leaving the owner's own notes.
-func (t *Tool) seedNotes(args []string) error {
-	// A one-off container of the running app's service: its image, settings and networks (database, storage).
-	run := append([]string{"run", "--rm", "--no-deps", "-T", "app", "node", "deploy/seed-notes.mjs"}, args...)
-	if err := t.S.Run(run...); err != nil {
-		return interrupt.Check(ui.Fail("Loading the sample notes failed (see above)."))
-	}
-	ui.OK("Sample notes loaded.")
 	return nil
 }
 

@@ -11,8 +11,10 @@ buys three things:
 - **Retries and schedules are the queue's.** A failed run is tried again with a growing wait, and a schedule fires
   once however many app processes run.
 
-The code is `src/lib/jobs.server.ts`. The two jobs of the media feature are the worked examples
-(`src/orpc/media/jobs.server.ts`): `media.discard`, queued by a request, and `media.cleanup`, on a schedule.
+The code is `src/lib/jobs.server.ts`, and `src/jobs.server.ts` lists the app's jobs: none yet. The worked examples are
+the template's two media jobs, removed here with image uploads: `media.discard`, queued by a request, and
+`media.cleanup`, on a schedule. Read them with `git show 0770be0:src/orpc/media/jobs.server.ts` (the services they call
+are in `src/orpc/media/service.ts` there, and the notes that queue them in `src/orpc/note/service.ts`).
 
 ## Declaring a Job
 
@@ -55,8 +57,8 @@ await discardMediaJob.enqueue({ data: { mediaId }, db: tx });
 ```
 
 Pass `db` the transaction that writes the rows the job follows from. The job then exists the moment that transaction
-commits and never if it rolls back. `releaseMedia` (`src/orpc/media/jobs.server.ts`) does this: it marks the media
-unattached and queues its deletion together, and an entity's service calls it inside its own transaction
+commits and never if it rolls back. The template's `releaseMedia` (`src/orpc/media/jobs.server.ts`) does this: it marks
+the media unattached and queues its deletion together, and an entity's service calls it inside its own transaction
 (`removeNote` and `editNote` in `src/orpc/note/service.ts`).
 
 Without `db` the job is queued at once, on its own. That's right only when nothing else has to commit with it.
@@ -96,7 +98,7 @@ pg-boss uses the app's own connection pool, so the queue adds no database connec
 `pgboss` schema itself when the app starts; there's no migration to write, and `pnpm db:generate` doesn't see it.
 
 A process that only queues (a test, a script) starts the queue on its first `enqueue`, without workers. The
-integration tests therefore queue jobs and never run them: test the service a job calls, as
+integration tests therefore queue jobs and never run them: test the service a job calls, as the template's
 `src/orpc/media/integration.test.ts` does, not the queue.
 
 ## When a Job Fails

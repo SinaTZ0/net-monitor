@@ -11,7 +11,7 @@ export type ApiFailure = { message: string | null; fields: Record<string, string
  * Turns whatever a mutation threw into text for the person. The API's own messages (`data.errors`, `data.fields`), in
  * the page's locale, are shown as they are; everything else gets a fixed line.
  *
- * @param fallback What to say when the API gave no message of its own, a message (`m.notes_save_failed()`).
+ * @param fallback What to say when the API gave no message of its own: a message naming the action that failed.
  */
 export function describeApiFailure({ error, fallback }: { error: unknown; fallback: string }): ApiFailure {
   if (!(error instanceof ORPCError)) {

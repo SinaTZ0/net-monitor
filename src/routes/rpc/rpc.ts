@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { rpcHandlerFor } from "#/orpc/handler.server";
+import { rpcHandler } from "#/orpc/handler.server";
 
 /*===== RPC Endpoint =====*/
 /**
  * Hands the request to oRPC. Anything that isn't a known procedure is a 404.
  */
 async function handleRequest({ request }: { request: Request }) {
-  const { response } = await rpcHandlerFor(new URL(request.url).pathname).handle(request, {
+  const { response } = await rpcHandler.handle(request, {
     // Must match this route's path and the browser link's `url` (`#/orpc/client`).
     prefix: "/rpc",
     context: { headers: request.headers },

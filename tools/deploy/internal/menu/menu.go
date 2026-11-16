@@ -31,7 +31,7 @@ var items = []item{
 	{"update", "Update", "show what's new, back up, pull, rebuild, swap in the new app", func(t *commands.Tool) error { return t.Update(nil) }},
 	{"rollback", "Roll back", "run an earlier version of the app", func(t *commands.Tool) error { return t.Rollback(nil) }},
 	{"env", "Settings", "check, edit .env, apply", func(t *commands.Tool) error { return t.Settings(nil) }},
-	{"backup", "Back up", "database and/or media", func(t *commands.Tool) error { return t.Backup(nil) }},
+	{"backup", "Back up", "dump the database", func(t *commands.Tool) error { return t.Backup(nil) }},
 	{"restore", "Restore", "from a backup file", func(t *commands.Tool) error { return t.Restore(nil) }},
 	{"verify", "Test a backup", "restore the newest database backup into a test database", func(t *commands.Tool) error {
 		return t.Verify(nil)
@@ -43,8 +43,7 @@ var items = []item{
 	{"cert", "SSL certificate", "automatic or your own files", func(t *commands.Tool) error { return t.Cert(nil) }},
 	{"status", "Status", "containers, health, disk", func(t *commands.Tool) error { return t.Status(nil) }},
 	{"logs", "Logs", "pick a service, follow", func(t *commands.Tool) error { return t.Logs(nil) }},
-	{"admin", "Make admin", "promote an account by email", func(t *commands.Tool) error { return t.Admin(nil) }},
-	{"seed", "Seed", "sample content from the seeds", func(t *commands.Tool) error { return t.Seed(nil) }},
+	{"admin", "Make admin", "create or promote an account by email", func(t *commands.Tool) error { return t.Admin(nil) }},
 	{"steps", "Deploy steps", "list them, run the pending ones", func(t *commands.Tool) error { return t.Steps(nil) }},
 	{"pgweb", "Database browser", "browse and edit the database, for a set time", func(t *commands.Tool) error {
 		return t.Pgweb(nil)

@@ -28,7 +28,7 @@ The homepage usually leaves things out. Design these in its language and list th
 - a phone layout, if the design is desktop-only;
 - a dark theme, if it has none;
 - states it doesn't show: hover, keyboard focus, disabled, loading, empty, errors;
-- form controls and anything else the other pages need (sign-in, notes).
+- form controls and anything else the other pages need (sign-in, the not-found page).
 
 ## 1. Read the Design
 
@@ -96,11 +96,12 @@ Fill in [app-identity.md](./frontend/app-identity.md) and delete its stub note:
   procedure serves it, but its text still comes from messages.
 - Until the features behind its content exist (a list of articles, a schedule…), keep that content as static data in the slice, in its
   own file with a comment saying which future procedure replaces it.
-- Images go in `public/` for now; uploads come later through [media.md](./backend/media.md).
+- Images go in `public/`. The app has no image uploads.
 
 ## 7. The Rest of the Template
 
-- Restyle the sign-in page (`src/routes/auth/`) and the notes pages so they belong to the new design.
+- Restyle the sign-in page (`src/routes/auth/`) and the not-found page (`src/routes/not_found/`) so they belong to the
+  new design.
 - Replace `public/favicon.ico`, and return a 1200×630 preview image in the new style from `siteImage()` in
   `src/lib/site.ts`, with its `alt` a message.
 - Set `site_name` and `site_description` in every locale file to the project's name and description.

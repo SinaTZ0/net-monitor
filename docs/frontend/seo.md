@@ -13,7 +13,7 @@ Return `pageMeta` from the route's `head` option. It returns `{ meta, links }` (
 head: (args) => pageMeta({ args, title: m.about_title(), description: m.about_description() }),
 
 // A page behind a sign-in, or sign-in itself
-head: (args) => pageMeta({ args, title: m.notes_title(), index: false }),
+head: (args) => pageMeta({ args, title: m.auth_title(), index: false }),
 ```
 
 | Option        | Default                    | Notes                                                                                               |
@@ -33,7 +33,7 @@ Title, description and `alt` are messages, called in `head`, so each locale's pa
 A public page gets a title, description, canonical URL, Open Graph tags and a Twitter card, plus the language tags
 ([i18n.md](./i18n.md) → SEO):
 
-- The canonical URL and `og:url` are the page in the current locale (`/en/notes` for English).
+- The canonical URL and `og:url` are the page in the current locale (`/en/auth` for English).
 - `og:locale` is the current locale (`fa_IR`, `en_US`, from `OG_LOCALE` in `src/lib/locale.ts`), with
   `og:locale:alternate` for the others.
 - `<link rel="alternate" hreflang>` for every locale, and `x-default` for the base locale.
@@ -46,15 +46,17 @@ wins. The root sets no title, so a page with no `head` has none. Give every page
 ## What to Index
 
 - **Index:** public pages people should find: home, content pages (articles, products), about, contact.
-- **`index: false`:** sign-in and sign-up, every page under a guarded layout (`notes_layout`), search and filter
-  results, and anything personal. These pages also stay out of the sitemap.
+- **`index: false`:** sign-in, every page under a guarded layout (`app_layout`), search and filter results, and
+  anything personal. These pages also stay out of the sitemap.
+- This app has no public pages: `app_layout` guards everything but sign-in, so every page is `index: false`.
 - Don't block private pages in `robots.txt`. A blocked page can't be crawled, so its `noindex` is never read, and the
   file would publish its path.
 
 ## Page-Specific Tags
 
 Spread `pageMeta`'s result and add to it. `absoluteUrl` builds any URL from the site's public origin, and `jsonLd`
-turns structured data into a `<script type="application/ld+json">` for `scripts`. The home page does this:
+turns structured data into a `<script type="application/ld+json">` for `scripts`. The template's public home page did
+this (`git show 0770be0:src/routes/home/home.tsx`); this app's home is behind sign-in and has none:
 
 ```ts
 head: (args) => ({

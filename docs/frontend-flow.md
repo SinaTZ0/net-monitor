@@ -1,7 +1,9 @@
 # Frontend Flow
 
 Start here for any frontend work. The steps are the technical path for a new page; the design itself is yours to
-decide. The `notes` route (`src/routes/notes/`) is the worked example.
+decide. The worked example is the template's `notes` routes and note form, removed from this repo but kept in its
+history: read them with `git show 0770be0:src/routes/notes/notes.tsx` (also `src/routes/notes_noteId/`,
+`src/components/shared/note-form/note-form.tsx`, `e2e/notes.spec.ts`). The docs cite them by their old paths.
 
 | Doc                                                            | Covers                                                     |
 | -------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -14,7 +16,6 @@ decide. The `notes` route (`src/routes/notes/`) is the worked example.
 | [frontend/view-transitions.md](./frontend/view-transitions.md) | The page fade and slide, in-page changes CSS can't animate |
 | [frontend/seo.md](./frontend/seo.md)                           | Page meta, link previews, what to index, the sitemap       |
 | [frontend/i18n.md](./frontend/i18n.md)                         | Messages, Persian and English, direction, numbers, dates   |
-| [backend/media.md](./backend/media.md)                         | Uploading and rendering images                             |
 
 ## Steps
 
@@ -22,12 +23,12 @@ decide. The `notes` route (`src/routes/notes/`) is the worked example.
    [app-identity.md](./frontend/app-identity.md) for the mood and tone. The existing pages, primitives and tokens are
    a starting point, not a template to repeat: if the design needs something they don't do, change them.
 2. **Route and data**: register the route in `routes.ts` and create its flat slice folder with a `createFileRoute`
-   file ([architecture.md](./frontend/architecture.md) → Route Slices). If it needs a signed-in user, put it under a
-   guarded layout (`notes_layout`), and read the viewer from route context with `Route.useRouteContext()`. Fill the
-   Query cache in the `loader` with `context.queryClient.ensureQueryData(orpc.<feature>.<procedure>.queryOptions())`,
-   and read the same options in the component with `useSuspenseQuery` ([data-loading.md](./frontend/data-loading.md)).
-   Set the page's tags in `head` with `pageMeta(...)` ([seo.md](./frontend/seo.md)), with its title and description
-   as messages.
+   file ([architecture.md](./frontend/architecture.md) → Route Slices). Every page needs a signed-in user, so it goes
+   under the guarded layout `app_layout` (or an admin-only layout inside it), and reads the viewer from route context
+   with `Route.useRouteContext()`. Fill the Query cache in the `loader` with
+   `context.queryClient.ensureQueryData(orpc.<feature>.<procedure>.queryOptions())`, and read the same options in the
+   component with `useSuspenseQuery` ([data-loading.md](./frontend/data-loading.md)). Set the page's tags in `head`
+   with `pageMeta(...)` and `index: false` ([seo.md](./frontend/seo.md)), with its title and description as messages.
    - The page's data comes from oRPC procedures. If one it needs doesn't exist yet, add it first with
      [backend-flow.md](./backend-flow.md).
    - Shareable view state (filters, tabs, pagination) goes in the URL through the route's `validateSearch`
@@ -40,13 +41,13 @@ decide. The `notes` route (`src/routes/notes/`) is the worked example.
    scope; layout uses logical classes so it works in both directions ([i18n.md](./frontend/i18n.md)).
 4. **Forms**: add the form's `schema.ts` (each check's message an `error: () => m.<key>()` function), run it with `react-hook-form` and `zodResolver`, and lay fields out with the
    `Field` primitives. Submit with `useMutation(orpc.<feature>.<procedure>.mutationOptions())`, show the server's
-   errors through `describeApiFailure`, and invalidate the queries the mutation changed on success. `src/components/shared/note-form/note-form.tsx` does
-   all of this ([architecture.md](./frontend/architecture.md) → Forms). Image fields follow
-   [media.md](./backend/media.md).
+   errors through `describeApiFailure`, and invalidate the queries the mutation changed on success. The template's
+   `src/components/shared/note-form/note-form.tsx` does all of this ([architecture.md](./frontend/architecture.md) →
+   Forms).
 5. **Promote**: move a slice component to `components/shared/` (or a hook to `src/hooks/`) once a second route needs it.
 6. **Check**: look at the page at phone and desktop widths, in light and dark, in Persian and English (`/en/…`), with
    the keyboard, and against
    `WCAG 2.2 AA`. Add a Playwright smoke test if the flow is consequential (forms, critical navigation), shaped like
-   `e2e/notes.spec.ts`. Run
+   the template's `e2e/notes.spec.ts`. Run
    `pnpm lint` and `pnpm typecheck`. In the network tab, the first load makes no `/rpc` request and a mutation refetches
    only what it changed.

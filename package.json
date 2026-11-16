@@ -30,9 +30,8 @@
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "db:reset": "docker compose -f compose.dev.yaml exec -T db psql -U postgres -d postgres -c 'drop database if exists app with (force)' -c 'create database app' && pnpm db:migrate",
-    "db:seed": "tsx src/db/seed.ts",
-    "db:seed:notes": "tsx src/db/seed-notes.ts",
-    "services": "docker compose -f compose.dev.yaml up -d --wait && node --env-file=.env deploy/init-storage.mjs",
+    "db:seed": "tsx src/db/seed-admin.ts",
+    "services": "docker compose -f compose.dev.yaml up -d --wait",
     "services:down": "docker compose -f compose.dev.yaml down",
     "errors": "cd tools/error-viewer && PUBLIC_KEY=developmentkey ADMIN_PASSWORD=admin SESSION_SECRET=development-only-session-secret-at-least-32-characters ALLOWED_ORIGIN=http://localhost:5173,http://localhost:3000 BASE_URL=http://localhost:8000 SOURCEMAP_ORIGIN=http://localhost:3000 DATA_DIR=./data go run .",
     "deploy:build": "bash tools/deploy/build.sh",
@@ -41,7 +40,6 @@
     "generate-routes": "tsr generate"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1168.0",
     "@base-ui/react": "^1.9.0",
     "@hookform/resolvers": "^7.0.6",
     "@inlang/paraglide-js": "^3.2.2",
@@ -55,8 +53,6 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "^1.169.5",
-    "altcha": "^3.6.0",
-    "altcha-lib": "^2.8.0",
     "better-auth": "^1.7.22",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -73,7 +69,6 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
     "react-resizable-panels": "^4.21.0",
-    "sharp": "^0.35.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

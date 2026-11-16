@@ -6,7 +6,8 @@ import { auth } from "#/lib/auth.server";
 
 /*===== Seed =====*/
 // Creates the first admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD. Idempotent: an existing account with that email
-// is only promoted, never changed otherwise. Run with `pnpm db:seed` after `pnpm db:migrate`.
+// is only promoted, never changed otherwise. Run with `pnpm db:seed` after `pnpm db:migrate`; on the server the image
+// holds it as `deploy/seed-admin.mjs`, which `deploy/deploy.sh admin` runs.
 
 const email = process.env.SEED_ADMIN_EMAIL?.toLowerCase();
 const password = process.env.SEED_ADMIN_PASSWORD;
@@ -16,7 +17,7 @@ if (!email || !password) {
 }
 
 /*------ Account ------*/
-// Through the internal adapter rather than `auth.api.signUpEmail`, which would require a solved captcha.
+// Through the internal adapter: sign-up is off (`auth.server.ts`), so `auth.api.signUpEmail` would refuse.
 const context = await auth.$context;
 const existing = await context.internalAdapter.findUserByEmail(email);
 

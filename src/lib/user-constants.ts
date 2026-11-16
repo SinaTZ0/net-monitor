@@ -2,8 +2,11 @@
 // Browser-safe values shared by auth, the seed and the route guards. Stored as plain text (see `src/db/schema.ts`), so
 // adding a role is a code change, not a migration.
 
-/** Everyone who signs up is a `user`; `admin` is only ever set on the server (the seed, or an admin screen). */
-export const USER_ROLES = ["user", "admin"] as const;
+/**
+ * `viewer` sees the maps, events and configs; `admin` also edits devices, notifications and users. There is no public
+ * sign-up: an admin (or the seed) creates every account, and only server code sets the role.
+ */
+export const USER_ROLES = ["viewer", "admin"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 

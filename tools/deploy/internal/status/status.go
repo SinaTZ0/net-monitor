@@ -399,7 +399,7 @@ func Schedule(p *project.Project) *Line {
 	case schedule.On(crontab, p.Root) && !schedule.Current(crontab, p.Root, schedule.LogFile(backup.Dir(p))):
 		return &Line{Yellow, "Schedule", "out of date" + how}
 	case schedule.On(crontab, p.Root):
-		return &Line{Green, "Schedule", "nightly database, weekly media and restore test, hourly check"}
+		return &Line{Green, "Schedule", "nightly database, weekly restore test, hourly check"}
 	case len(schedule.HandWritten(crontab, p.Root)) > 0:
 		return &Line{Yellow, "Schedule", "your own crontab lines, no hourly check" + how}
 	}

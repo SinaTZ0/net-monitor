@@ -24,12 +24,12 @@ func TestNormalize(t *testing.T) {
 }
 
 func TestNewKeysKeepsTheirComments(t *testing.T) {
-	example := "# Site\nDOMAIN=example.com\n\n# Storage\n# two lines\nS3_A=\nS3_B=\n\n# Feed\nFEED=30\n"
-	added, keys := NewKeys("DOMAIN=app.test\nS3_A=x\n", example)
-	if want := "\n# Storage\n# two lines\nS3_B=\n\n# Feed\nFEED=30\n"; added != want {
+	example := "# Site\nDOMAIN=example.com\n\n# Mail\n# two lines\nMAIL_A=\nMAIL_B=\n\n# Feed\nFEED=30\n"
+	added, keys := NewKeys("DOMAIN=app.test\nMAIL_A=x\n", example)
+	if want := "\n# Mail\n# two lines\nMAIL_B=\n\n# Feed\nFEED=30\n"; added != want {
 		t.Errorf("added:\n got %q\nwant %q", added, want)
 	}
-	if !slices.Equal(keys, []string{"S3_B", "FEED"}) {
+	if !slices.Equal(keys, []string{"MAIL_B", "FEED"}) {
 		t.Errorf("keys = %v", keys)
 	}
 }

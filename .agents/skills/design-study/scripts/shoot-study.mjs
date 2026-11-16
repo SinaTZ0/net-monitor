@@ -3,8 +3,8 @@
 //   node .tmp-claude/<topic>-study/shoot-study.mjs <topic> <options> [langs] [themes] [widths]
 // <topic> is the URL's (`hero-carousel`); <options> a comma list ("0,1,2,3,3b"); langs fa,en; themes light,dark;
 // widths in px, 1440,390 by default, so the phone is never skipped.
-// STUDY_BASE is the dev server (http://localhost:5173 by default). A study behind sign-in needs STUDY_EMAIL and
-// STUDY_PASSWORD; a public one needs neither.
+// STUDY_BASE is the dev server (http://localhost:5173 by default). The app has no public data: a study that loads any
+// needs STUDY_EMAIL and STUDY_PASSWORD (an account `pnpm db:seed` made); one that reads no data needs neither.
 // Writes shots/o<option>-<lang>-<theme>-<width>.png next to this script, with the bar's notes hidden, and prints any page
 // errors.
 import { chromium } from "@playwright/test";

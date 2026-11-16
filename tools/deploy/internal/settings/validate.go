@@ -40,7 +40,6 @@ var (
 	secretChars = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 	keyChars    = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 	wholeNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
-	bucketName  = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 	httpURL     = regexp.MustCompile(`^https?://[^/]+`)
 	dsnShape    = regexp.MustCompile(`^https?://[^/@]+@[^/]+/[0-9]+$`)
 	// Compose expands `$` and treats quotes, `#` and spaces specially, so a stack value with them isn't what it looks
@@ -109,7 +108,7 @@ func (c Checker) Validate(key, value string, inExample bool) []Problem {
 			}
 			return p(Gen, Missing, "empty (generated when applied)")
 		case parts[0] == "secret" && !secretChars.MatchString(value):
-			return p(Ask, Invalid, "has characters that break the database URL or the store's config (use openssl rand -hex 32)")
+			return p(Ask, Invalid, "has characters that break the database URL (use openssl rand -hex 32)")
 		case key == "ERROR_VIEWER_PUBLIC_KEY" && !keyChars.MatchString(value):
 			return p(Ask, Invalid, "may only use letters, digits and _ (the Sentry SDKs drop the DSN otherwise)")
 		case utf8.RuneCountInString(value) < minLen:
@@ -127,8 +126,6 @@ func (c Checker) Validate(key, value string, inExample bool) []Problem {
 			return p(Ask, Invalid, "isn't one of "+strings.ReplaceAll(kind[5:], ",", ", "))
 		case kind == "int" && !wholeNumber.MatchString(value):
 			return p(Ask, Invalid, "isn't a whole number above 0")
-		case key == "S3_BUCKET_NAME" && !bucketName.MatchString(value):
-			return p(Ask, Invalid, "isn't a bucket name (3 to 63 lowercase letters, digits, dots and dashes)")
 		}
 
 	case kind == "required":

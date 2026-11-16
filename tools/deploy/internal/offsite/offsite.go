@@ -2,8 +2,8 @@
 // .env): a disk that dies, or a server that's deleted, takes the backups in BACKUP_DIR with it. Every object is under
 // `<DOMAIN>/`, so several projects can share a bucket:
 //
-//	<domain>/db-<stamp>.dump, <domain>/media-<stamp>.tar.gz   the backups, as they are on disk
-//	<domain>/env.age                                           .env, encrypted with BACKUP_ENV_PASSWORD (package age)
+//	<domain>/db-<stamp>.dump   the database backups, as they are on disk
+//	<domain>/env.age           .env, encrypted with BACKUP_ENV_PASSWORD (package age)
 //
 // .env holds the secrets nothing else has (the database password, the keys sessions are signed with), so it goes
 // along, but never readable by whoever can read the bucket.
@@ -42,7 +42,7 @@ const (
 	KeyPassword  = "BACKUP_ENV_PASSWORD"
 )
 
-// DefaultKeep is how many backups of each kind stay in the bucket when BACKUP_S3_KEEP is unset.
+// DefaultKeep is how many backups stay in the bucket when BACKUP_S3_KEEP is unset.
 const DefaultKeep = 30
 
 // EnvObject is the encrypted .env's name under the prefix.
@@ -57,7 +57,7 @@ type Config struct {
 	Endpoint, Bucket, Region, AccessKey, SecretKey string
 	// Password encrypts the copy of .env; empty leaves .env out.
 	Password string
-	// Keep is how many backups of each kind stay in the bucket.
+	// Keep is how many backups stay in the bucket.
 	Keep int
 	// Prefix is `<DOMAIN>/`.
 	Prefix string
@@ -194,13 +194,9 @@ type Object struct {
 	Modified time.Time
 }
 
-// IsDB and IsMedia tell the two kinds apart by name, as backup.File does.
+// IsDB reports whether it's a database dump, by name, as backup.File does.
 func (o Object) IsDB() bool {
 	return strings.HasPrefix(o.Name, "db-") && strings.HasSuffix(o.Name, ".dump")
-}
-
-func (o Object) IsMedia() bool {
-	return strings.HasPrefix(o.Name, "media-") && strings.HasSuffix(o.Name, ".tar.gz")
 }
 
 // Sites lists the sites that keep backups in the bucket: its top-level folders, which are their domains. Recover
@@ -224,7 +220,7 @@ func (c *Config) Sites(ctx context.Context) ([]string, error) {
 	return sites, nil
 }
 
-// Upload copies a backup file into the bucket under its own name. Large archives go up in parts.
+// Upload copies a backup file into the bucket under its own name. Large dumps go up in parts.
 func (c *Config) Upload(ctx context.Context, path string) error {
 	client, err := c.client()
 	if err != nil {
@@ -249,7 +245,7 @@ func (c *Config) List(ctx context.Context) ([]Object, error) {
 			return nil, explain(object.Err)
 		}
 		o := Object{Name: strings.TrimPrefix(object.Key, c.Prefix), Size: object.Size, Modified: object.LastModified}
-		if o.IsDB() || o.IsMedia() {
+		if o.IsDB() {
 			objects = append(objects, o)
 		}
 	}
@@ -283,7 +279,7 @@ func (c *Config) Download(ctx context.Context, name, dir string) (string, error)
 	return path, os.Rename(part, path)
 }
 
-// Prune removes all but the newest Keep backups of each kind from the bucket, and returns how many it removed.
+// Prune removes all but the newest Keep backups from the bucket, and returns how many it removed.
 func (c *Config) Prune(ctx context.Context) (int, error) {
 	objects, err := c.List(ctx)
 	if err != nil {
@@ -293,14 +289,9 @@ func (c *Config) Prune(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	removed, dbs, media := 0, 0, 0
-	for _, o := range objects {
-		count := &dbs
-		if o.IsMedia() {
-			count = &media
-		}
-		*count++
-		if *count <= c.Keep {
+	removed := 0
+	for i, o := range objects {
+		if i < c.Keep {
 			continue
 		}
 		if err := client.RemoveObject(ctx, c.Bucket, c.Prefix+o.Name, minio.RemoveObjectOptions{}); err != nil {

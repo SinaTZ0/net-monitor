@@ -7,12 +7,13 @@ step links to the doc that holds its rules. Read that doc when you reach the ste
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [backend/architecture.md](./backend/architecture.md) | Structure, layers, contracts, validation, errors, middleware, auth, database, naming |
 | [backend/logging.md](./backend/logging.md)           | Writing logs, error reporting (error viewer), request timing, slow-request reports   |
-| [backend/media.md](./backend/media.md)               | Image uploads, processing, storage and rendering                                     |
 | [backend/jobs.md](./backend/jobs.md)                 | Background jobs: work after a request, retries, schedules                            |
 | [deployment.md](./deployment.md)                     | Production stack, deploying, migrations in production, health check, backups         |
 | [deploy-tool.md](./deploy-tool.md)                   | The manual of `deploy/deploy.sh`: menu, `.env` check, deploy steps, database browser |
 
-The `note` feature (`src/orpc/note/`) is the worked example. Copy its shape.
+The worked example is the template's `note` feature, removed from this repo but kept in its history: read it with
+`git show 0770be0:src/orpc/note/service.ts` (and `contract.ts`, `procedure.ts`, `repository.ts`, …). Copy its shape.
+The docs cite its files by their old paths.
 
 ## Define
 
@@ -34,22 +35,22 @@ The `note` feature (`src/orpc/note/`) is the worked example. Copy its shape.
 4. **Seed**: if a new server needs content to start with (categories, sample rows), write `src/db/seed-<part>.ts`
    with a `db:seed:<part>` script. It must skip what is already loaded. To run on the server it also needs its file
    in the Dockerfile's esbuild line, its part in the deploy tool and its path in `deploy/steps/needs-step.txt`
-   (`src/db/seed-notes.ts` is the example; [deployment.md](./deployment.md) → First Deploy, Seed). Later changes to
-   its data reach the server through a deploy step.
+   (`src/db/seed-admin.ts` shows the shape of a seed script; [deployment.md](./deployment.md) → First Deploy, Seed).
+   Later changes to its data reach the server through a deploy step.
 5. **Repository**: write `repository.ts`, with one focused read or write per function. Queries for a user's records
    filter by the owner ([architecture.md](./backend/architecture.md) → Auth).
 6. **Service**: write the rules and orchestration in `service.ts`. It receives `db` and its inputs through one object
    parameter, parses with `validation.ts`, and returns explicit outcomes instead of throwing. `issuesToErrorData`
    (`src/lib/schema-issues.ts`) turns a failed parse into field messages ([architecture.md](./backend/architecture.md)
-   → Services return outcomes, Explicit dependencies). Image uploads follow [media.md](./backend/media.md). Work
-   that is slow, should be retried or runs on a schedule (mail, calls to other services, clean-ups) is a job the
-   service queues in its transaction, declared in the feature's `jobs.server.ts` ([jobs.md](./backend/jobs.md)).
+   → Services return outcomes, Explicit dependencies). Work that is slow, should be retried or runs on a schedule
+   (mail, calls to other services, clean-ups) is a job the service queues in its transaction, declared in the
+   feature's `jobs.server.ts` ([jobs.md](./backend/jobs.md)).
 7. **Mapper**: add `mapper.ts` only if the stored and public shapes differ.
 8. **Procedure**: in `procedure.ts`, start from `base.<feature>.<procedure>` (`implementer.server.ts`), attach the
    middleware it needs (`requireUserMiddleware` or `requireRoleMiddleware`, then `provideDbMiddleware`), call the
    service, and map each failure outcome to a declared contract error. A procedure that is expensive or abusable
-   (uploads, mail, heavy queries) puts a stricter `rateLimitMiddleware` first. Register it in `src/orpc/router.ts`
-   ([architecture.md](./backend/architecture.md) → Middleware, Auth, Rate limiting).
+   (mail, heavy queries, calls to devices) puts a stricter `rateLimitMiddleware` first. Register it in
+   `src/orpc/router.ts` ([architecture.md](./backend/architecture.md) → Middleware, Auth, Rate limiting).
 9. **Status codes**: a new error code that oRPC doesn't map already gets its HTTP status in `ERROR_STATUS_MAP`
    (`src/orpc/errors.ts`). `NOT_FOUND`, `CONFLICT`, `UNAUTHORIZED` and `FORBIDDEN` need nothing.
 10. **Environment variables**: a new one goes in `src/env.server.ts`, `.env.example`, the `app` service in

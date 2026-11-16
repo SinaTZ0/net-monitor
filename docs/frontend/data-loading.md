@@ -31,7 +31,9 @@ only run in the browser uses `createClientOnlyFn` (see `src/lib/error-reporting.
 
 ## Reading Data
 
-The loader puts the query in the cache; the component reads the same options:
+The loader puts the query in the cache; the component reads the same options. The examples here cite the template's
+`note` feature, removed from this repo; read its pages with `git show 0770be0:src/routes/notes/notes.tsx` (and
+`src/routes/notes_noteId/notes-note-id.tsx`).
 
 ```tsx
 export const Route = createFileRoute("/_site-layout/_notes-layout/notes/$noteId")({
@@ -58,8 +60,8 @@ function NotePage() {
 - **Independent queries load in parallel**: `await Promise.all([ensureQueryData(a), ensureQueryData(b)])`.
 - **Data that only some interactions need** (a dialog's details, the next page of results) can use `useQuery` or
   `queryClient.prefetchQuery` from an event handler. It isn't part of the server render.
-- **Route context** passes what a guard already loaded to the routes below it: `notes_layout` returns `{ viewer }`
-  from `beforeLoad`, and the notes page reads it with `Route.useRouteContext()`.
+- **Route context** passes what a guard already loaded to the routes below it: `app_layout` returns `{ viewer }`
+  from `beforeLoad`, and every page below it can read it with `Route.useRouteContext()`.
 
 ### Search-Driven Data
 
@@ -84,9 +86,9 @@ function ProductsPage() {
 
 Return only the params the loader uses from `loaderDeps`; anything else would refetch for no reason.
 
-The notes page (`src/routes/notes/`) pages its list this way. Its param is a cursor (`?before=`), the `nextCursor`
-the API returned with the page before, rather than a page number: a page then stays the same while notes are added
-above it ([backend/architecture.md](../backend/architecture.md) → Database).
+The template's notes page (`src/routes/notes/`) pages its list this way. Its param is a cursor (`?before=`), the
+`nextCursor` the API returned with the page before, rather than a page number: a page then stays the same while notes
+are added above it ([backend/architecture.md](../backend/architecture.md) → Database).
 
 ### Query Keys
 
@@ -149,7 +151,7 @@ const remove = useMutation(orpc.note.delete.mutationOptions({ onSuccess: () => o
 - Invalidation refetches the queries the page is showing right away, and marks the rest stale, so they refetch the
   next time they are used.
 - Components that own a mutation tell the page through a callback (`onSaved`, `onDeleted`), and the page decides
-  what to invalidate (`src/routes/notes/notes.tsx`).
+  what to invalidate (the template's `src/routes/notes/notes.tsx`).
 - **Return the invalidation's promise from `onSuccess`.** The mutation then stays pending until the queries on screen
   have been read again, so a button disabled by `isPending` stays disabled until the page shows the change. With
   `void`, a delete button comes back to life over a note that is already gone.
@@ -168,7 +170,7 @@ The session isn't an oRPC mutation, so the auth flows update the cache themselve
 
 ## Guards
 
-A layout's `beforeLoad` loads the viewer and redirects when the page isn't for them (`src/routes/notes_layout/`):
+A layout's `beforeLoad` loads the viewer and redirects when the page isn't for them (`src/routes/app_layout/`):
 
 ```tsx
 beforeLoad: async ({ context, location }) => {
@@ -198,8 +200,9 @@ home.
   reload and a way home). An oRPC error arrives as `ORPCError`.
 - A missing item is a 404, not an error: wrap the loader's read in `orNotFound` (`src/lib/not-found.ts`), which turns
   the API's `NOT_FOUND` into `notFound()`, and give the route `notFoundComponent: NotFoundPage`
-  (`src/components/shared/not-found-page/`), as the note's page does (`src/routes/notes_noteId/`). The page is then drawn between the header and footer with a 404 status, as
-  it is for an address no route answers (the catch-all `src/routes/not_found/`). The component goes on the page route,
+  (`src/components/shared/not-found-page/`), as the template's note page did (`src/routes/notes_noteId/`). The page is
+  then drawn between the header and footer with a 404 status, as it is for an address no route answers (the catch-all
+  `src/routes/not_found/`). The component goes on the page route,
   not the layout: a route's `notFoundComponent` replaces that route's own component.
 - Inside a page, mutation errors go through `describeApiFailure` to the form ([architecture.md](./architecture.md) →
   Forms).

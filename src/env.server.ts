@@ -30,19 +30,6 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   // Public origin of the app. Better-Auth uses it for callbacks and trusted-origin checks.
   BETTER_AUTH_URL: z.url(),
-  // Signs Altcha challenges so the server can verify a solution without storing the challenge.
-  ALTCHA_HMAC_KEY: z.string().min(32),
-  // S3-compatible storage for uploaded images (SeaweedFS in development; docs/backend/media.md). The app writes through this
-  // endpoint.
-  S3_ENDPOINT: z.url(),
-  S3_BUCKET_NAME: z.string().min(1),
-  // Any value works while S3 auth is off (local SeaweedFS); production uses the app's identity.
-  S3_ACCESS_KEY: z.string().min(1),
-  S3_SECRET_KEY: z.string().min(1),
-  S3_REGION: z.string().min(1).default("us-east-1"),
-  // Where browsers read images: a full URL (dev, straight from SeaweedFS) or a path behind a proxy (`/media`). No
-  // trailing slash.
-  MEDIA_PUBLIC_URL: z.union([z.url(), z.string().regex(/^\/\S*$/, "Must be a URL or a path starting with /")]),
 });
 
 /*===== Validation =====*/

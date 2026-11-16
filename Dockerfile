@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Production image: the built app, runtime dependencies only, and the deploy scripts (`migrate.mjs`,
-# `init-storage.mjs`) that `compose.prod.yaml` runs from the same image, plus the seeds `deploy/deploy.sh seed` runs.
+# Production image: the built app, runtime dependencies only, and the deploy script (`migrate.mjs`) that
+# `compose.prod.yaml` runs from the same image, plus the seeds `deploy/deploy.sh seed` runs.
 # See docs/deployment.md.
 
 # ===== Base =====
@@ -41,10 +41,10 @@ ARG SENTRY_DSN=""
 ARG APP_RELEASE=""
 COPY . .
 RUN pnpm build
-# The seeds `deploy/deploy.sh seed` runs in a one-off container, each as one plain-JavaScript file, since the runtime
-# image has no TypeScript loader or `#/` alias. Packages stay imports, read from the runtime's node_modules. A new seed
-# is added to this list (docs/deployment.md → First Deploy, Seed).
-RUN pnpm exec esbuild src/db/seed-notes.ts --bundle \
+# The seeds the deploy tool runs in a one-off container (`deploy/deploy.sh admin`, `seed`), each as one plain-JavaScript
+# file, since the runtime image has no TypeScript loader or `#/` alias. Packages stay imports, read from the runtime's
+# node_modules. A new seed is added to this list (docs/deployment.md → First Deploy, Seed).
+RUN pnpm exec esbuild src/db/seed-admin.ts --bundle \
     --platform=node --format=esm --target=node26 --packages=external --sourcemap --outdir=/app/deploy-dist \
     --out-extension:.js=.mjs
 
@@ -64,7 +64,7 @@ COPY --from=build /app/.output ./.output
 COPY --from=build /app/src ./src
 COPY package.json ./
 COPY drizzle ./drizzle
-COPY deploy/migrate.mjs deploy/init-storage.mjs ./deploy/
+COPY deploy/migrate.mjs ./deploy/
 COPY --from=build /app/deploy-dist ./deploy/
 
 USER node

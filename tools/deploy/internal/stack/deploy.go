@@ -28,9 +28,8 @@ const BuildCacheKeep = "3GB"
 
 // Deploy builds the images and starts the stack. A running, healthy app is replaced without downtime (RolloutApp);
 // otherwise (the first deploy, or an app that's down anyway) Compose starts everything at once. Either way `migrate`
-// and `storage-init` run before the new app starts, and a failed build or migration leaves the running app and the
-// database as they were. Always a build: SENTRY_DSN is a build argument of the browser bundle, so an .env change can
-// need a new image.
+// runs before the new app starts, and a failed build or migration leaves the running app and the database as they
+// were. Always a build: SENTRY_DSN is a build argument of the browser bundle, so an .env change can need a new image.
 func (s *Stack) Deploy(env *envfile.Settings) error {
 	// Docker would create a missing bind-mount folder as root, which the tool then couldn't write certificates into.
 	if err := os.MkdirAll(s.Root+"/certs", 0o755); err != nil {
@@ -87,8 +86,8 @@ func (s *Stack) Deploy(env *envfile.Settings) error {
 		}
 
 		ui.Step("Running migrations")
-		if err := s.runJobs(); err != nil {
-			return failUnlessStopped(err, "The migration or the bucket setup failed (see above). The app that was running "+
+		if err := s.Run("run", "--rm", "-T", "migrate"); err != nil {
+			return failUnlessStopped(err, "The migration failed (see above). The app that was running "+
 				"still runs, and pending\nmigrations run in one transaction, so the database is as it was. Once it's "+
 				"fixed, choose Settings → Apply.")
 		}
@@ -146,14 +145,6 @@ func (s *Stack) Deploy(env *envfile.Settings) error {
 	// the server, but trimming only its least recently used part costs another project at most a slower next build.
 	_ = DockerQuiet("builder", "prune", "-f", "--keep-storage", BuildCacheKeep)
 	return nil
-}
-
-// runJobs runs the one-time jobs: migrations, then the bucket setup.
-func (s *Stack) runJobs() error {
-	if err := s.Run("run", "--rm", "-T", "migrate"); err != nil {
-		return err
-	}
-	return s.Run("run", "--rm", "-T", "storage-init")
 }
 
 // failUnlessStopped turns err into a Failure with msg, unless Ctrl-C stopped it.

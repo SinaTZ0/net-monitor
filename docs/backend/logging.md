@@ -29,10 +29,10 @@ Take a tagged child per module, keep the message short and constant, and put var
 stay searchable:
 
 ```ts
-const log = createLogger("media");
+const log = createLogger("config");
 
-log.info({ mediaId, kind }, "media uploaded");
-log.error({ err, mediaId }, "could not clean up the variants");
+log.info({ deviceId, bytes }, "config fetched");
+log.error({ err, deviceId }, "could not fetch the config");
 ```
 
 - Log errors under the `err` key. pino's standard serializer writes its type, message, stack and cause chain.
@@ -127,13 +127,15 @@ after a deploy replaced that build's files, stays minified.
 
 ### What Is Timed
 
+The names in this section's examples (`note.list`, `/notes/$id`) come from the template's `note` feature, removed from
+this repo; read it with `git show 0770be0:src/orpc/note/service.ts`.
+
 | Kind         | Recorded by                                          | Name                                |
 | ------------ | ---------------------------------------------------- | ----------------------------------- |
 | `procedure`  | `traceProcedureMiddleware`, first on the implementer | procedure path: `note.list`         |
 | `service`    | `traceLayers` Vite plugin (below)                    | `<feature>.<fn>`: `note.listNotes`  |
 | `repository` | `traceLayers` Vite plugin                            | `<feature>.<fn>`: `note.insertNote` |
 | `db`         | the traced pool in `src/db/client.server.ts`         | the SQL, without parameters         |
-| `storage`    | S3 client middleware in `src/lib/storage.server.ts`  | command: `PutObject`                |
 | `task`       | `span(...)` calls in app code                        | whatever the call names             |
 
 Kinds nest: a procedure's time includes its service and repository calls, and those include their queries. Add the
@@ -157,7 +159,7 @@ Wrap anything that may be slow and isn't covered above, such as CPU-heavy proces
 ```ts
 import { span } from "#/lib/trace.server";
 
-const processed = await span({ kind: "task", name: "media.processImage" }, () => processImage({ file, kind }));
+const config = await span({ kind: "task", name: "config.fetch" }, () => fetchRunningConfig({ host }));
 ```
 
 Outside a request (startup, `pnpm db:seed`, tests) `span` just runs the function.

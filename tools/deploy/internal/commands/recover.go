@@ -23,8 +23,8 @@ import (
 /*===== Recover =====*/
 
 // Recover sets up a server from the off-site backups (package offsite), for a site that moves to a new server or
-// lost its old one: .env comes from the bucket's encrypted copy, then the newest database dump and media archive are
-// loaded before the first build, so the app starts on the old data, with the old secrets (sessions stay valid).
+// lost its old one: .env comes from the bucket's encrypted copy, then the newest database dump is loaded before the
+// first build, so the app starts on the old data, with the old secrets (sessions stay valid).
 // Outside a checkout it clones the repository first, as Set up does.
 //
 // It only runs on a server whose database is empty. An .env that's already in the checkout is used as it is: that's
@@ -86,37 +86,22 @@ func (t *Tool) Recover(args []string) error {
 	if err != nil {
 		return ui.Fail("Can't list the bucket: %v.", err)
 	}
-	var db, media *offsite.Object
-	for i, o := range objects {
-		if o.IsDB() && db == nil {
-			db = &objects[i]
-		}
-		if o.IsMedia() && media == nil {
-			media = &objects[i]
-		}
-	}
-	if db == nil {
+	if len(objects) == 0 {
 		return ui.Fail("There's no database backup in %s under %s, so there's nothing to recover. Nothing was changed.",
 			config.Bucket, config.Prefix)
 	}
-	describe := func(o *offsite.Object) string {
-		text := fmt.Sprintf("%s (%s)", o.Name, backup.Size(o.Size))
-		if made, ok := backup.MadeAt(o.Name); ok {
-			text += ", made " + made.Format("2006-01-02 15:04")
-		}
-		return text
+	// List is newest first.
+	db := objects[0]
+	described := fmt.Sprintf("%s (%s)", db.Name, backup.Size(db.Size))
+	if made, ok := backup.MadeAt(db.Name); ok {
+		described += ", made " + made.Format("2006-01-02 15:04")
 	}
 	ui.Step("What comes back")
 	if content != nil {
 		ui.Info("  .env        the copy in the bucket (%d settings)", len(envfile.Parse(string(content))))
 	}
-	ui.Info("  Database    %s", describe(db))
-	if media != nil {
-		ui.Info("  Media       %s", describe(media))
-	} else {
-		ui.Warn("  Media       none in the bucket: the site comes back without its uploaded images")
-	}
-	ui.Info("  What the old server wrote after these were made isn't in them.")
+	ui.Info("  Database    %s", described)
+	ui.Info("  What the old server wrote after the dump was made isn't in it.")
 	ok, err := ui.Confirm("Recover this server from these?", true)
 	if err != nil {
 		return err
@@ -146,30 +131,22 @@ func (t *Tool) Recover(args []string) error {
 
 	/*------ Download ------*/
 	ui.Step("Downloading")
-	files := map[*offsite.Object]string{}
-	for _, o := range []*offsite.Object{db, media} {
-		if o == nil {
-			continue
-		}
-		// A Recover run again finds what the last one downloaded.
-		if here := filepath.Join(dir, o.Name); sizeOf(here) == o.Size {
-			ui.OK("%s is already in %s", o.Name, dir)
-			files[o] = here
-			continue
-		}
-		path := ""
-		err := ui.Spin(fmt.Sprintf("Downloading %s (%s)", o.Name, backup.Size(o.Size)), func(io.Writer) (err error) {
-			path, err = config.Download(ctx, o.Name, dir)
+	// A Recover run again finds what the last one downloaded.
+	dump := filepath.Join(dir, db.Name)
+	if sizeOf(dump) == db.Size {
+		ui.OK("%s is already in %s", db.Name, dir)
+	} else {
+		err := ui.Spin(fmt.Sprintf("Downloading %s (%s)", db.Name, backup.Size(db.Size)), func(io.Writer) (err error) {
+			dump, err = config.Download(ctx, db.Name, dir)
 			return err
 		})
 		if err == interrupt.ErrInterrupted {
 			return err
 		}
 		if err != nil {
-			return ui.Fail("%s didn't come from the bucket: %v. Run deploy/deploy.sh recover again: it goes on from here.", o.Name, err)
+			return ui.Fail("%s didn't come from the bucket: %v. Run deploy/deploy.sh recover again: it goes on from here.", db.Name, err)
 		}
-		ui.OK("%s → %s", o.Name, path)
-		files[o] = path
+		ui.OK("%s → %s", db.Name, dump)
 	}
 
 	// Before anything is loaded, so a server that can't build says so while it's still empty.
@@ -197,28 +174,12 @@ func (t *Tool) Recover(args []string) error {
 		return ui.Fail("Can't look into the database: %v", err)
 	}
 	if filled {
-		// An earlier Recover got this far and stopped in the media or the build.
-		hint := ""
-		if media != nil {
-			hint = "\n  deploy/deploy.sh restore " + media.Name + "   brings the media, once the stack runs"
-		}
-		return ui.Fail("This server's database already holds data, so it isn't replaced. If an earlier Recover "+
-			"stopped after the database:\n  deploy/deploy.sh apply   builds and starts the stack on it%s", hint)
+		// An earlier Recover got this far and stopped in the build.
+		return ui.Fail("This server's database already holds data, so it isn't replaced. If an earlier Recover " +
+			"stopped after the database:\n  deploy/deploy.sh apply   builds and starts the stack on it")
 	}
-	if err := backup.LoadDB(t.S, files[db]); err != nil {
+	if err := backup.LoadDB(t.S, dump); err != nil {
 		return err
-	}
-
-	/*------ Media ------*/
-	if media != nil {
-		ui.Step("Starting the image store")
-		if err := t.S.Run("up", "-d", "--no-deps", "seaweedfs"); err != nil {
-			return ui.Fail("The image store didn't start (see above). The database is restored; once it's fixed:\n"+
-				"  deploy/deploy.sh apply\n  deploy/deploy.sh restore %s", media.Name)
-		}
-		if err := backup.LoadMedia(t.S, files[media]); err != nil {
-			return err
-		}
 	}
 
 	/*------ Build and start ------*/

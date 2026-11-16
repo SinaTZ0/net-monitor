@@ -5,7 +5,6 @@ import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
 import { createLogger } from "#/lib/logger.server";
 import type { RateLimitPolicy } from "#/lib/rate-limit.server";
 import { ERROR_STATUS_MAP } from "#/orpc/errors";
-import { MEDIA_MAX_BYTES } from "#/orpc/media/constants";
 import { assertWithinRateLimit } from "#/orpc/middleware/rate-limit/rate-limit.middleware";
 import { router } from "#/orpc/router";
 
@@ -15,12 +14,9 @@ const log = createLogger("orpc");
 // oRPC decodes the request body before any procedure middleware runs, so these two checks sit in front of it: a
 // request they refuse costs no parsing.
 
-// Their own counters, with the numbers of the policies the procedures apply (`#/orpc/implementer.server`,
-// `#/orpc/media/procedure`). Those also count the calls loaders make through the server client; sharing a counter
-// would count every browser call twice.
+// Its own counter, with the numbers of the policy the procedures apply (`#/orpc/implementer.server`). That one also
+// counts the calls loaders make through the server client; sharing a counter would count every browser call twice.
 const RPC_RATE_LIMIT: RateLimitPolicy = { name: "rpc", limit: 300, windowMs: 60_000 };
-// An upload body is up to 11 MB of multipart to parse, signed in or not.
-const RPC_UPLOAD_RATE_LIMIT: RateLimitPolicy = { name: "rpc-upload", limit: 20, windowMs: 60_000 };
 
 /**
  * Refuses a request another site made. Browsers send `Origin` with every POST, and the session cookie is
@@ -39,13 +35,8 @@ function assertSameOrigin(headers: Headers): void {
 }
 
 /*===== Body Size =====*/
-/** Room for a procedure's JSON input. Caddy's own cap is far higher, to let uploads through (`deploy/Caddyfile`). */
+/** Room for a procedure's JSON input. No procedure takes a file. */
 const MAX_BODY_BYTES = 1024 * 1024;
-/** An image of the largest accepted size, plus room for the multipart encoding. */
-const MAX_UPLOAD_BODY_BYTES = MEDIA_MAX_BYTES + 1024 * 1024;
-
-/** Paths (after `/rpc`) of the procedures that take a file. A new upload procedure is added here. */
-const UPLOAD_PATHS = new Set(["/media/upload"]);
 
 /*===== Malformed Bodies =====*/
 /**
@@ -87,18 +78,11 @@ function createHandler({ maxBodySize, rateLimit }: { maxBodySize: number; rateLi
   });
 }
 
-const handler = createHandler({ maxBodySize: MAX_BODY_BYTES, rateLimit: RPC_RATE_LIMIT });
-const uploadHandler = createHandler({ maxBodySize: MAX_UPLOAD_BODY_BYTES, rateLimit: RPC_UPLOAD_RATE_LIMIT });
-
 /**
  * HTTP adapter for the API, mounted at `/rpc/*` (see `src/routes/rpc/`).
  *
  * Only POST is accepted (oRPC's default), so a cross-site navigation can't trigger a procedure with the user's
  * cookies. Before a body is read, the request must come from this site and be within the rate limit, and the body is
- * capped at 1 MB, or the upload size for the procedures in `UPLOAD_PATHS`.
- *
- * @param pathname The request's path, `/rpc` included.
+ * capped at 1 MB.
  */
-export function rpcHandlerFor(pathname: string) {
-  return UPLOAD_PATHS.has(pathname.replace(/^\/rpc/, "")) ? uploadHandler : handler;
-}
+export const rpcHandler = createHandler({ maxBodySize: MAX_BODY_BYTES, rateLimit: RPC_RATE_LIMIT });

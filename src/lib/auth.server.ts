@@ -6,15 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "#/db/client.server";
 import * as schema from "#/db/schema";
 import { env } from "#/env.server";
-import { verifyAltchaPayload } from "#/lib/altcha.server";
-import {
-  ACCOUNT_BLOCKED_CODE,
-  ALTCHA_HEADER,
-  CAPTCHA_FAILED_CODE,
-  NAME_MAX_LENGTH,
-  NAME_REQUIRED_CODE,
-  NAME_TOO_LONG_CODE,
-} from "#/lib/auth-constants";
+import { ACCOUNT_BLOCKED_CODE, NAME_MAX_LENGTH, NAME_REQUIRED_CODE, NAME_TOO_LONG_CODE } from "#/lib/auth-constants";
 import { createLogger } from "#/lib/logger.server";
 import { normalizePersianText } from "#/lib/persian-text";
 import { CLIENT_ADDRESS_HEADER } from "#/lib/rate-limit.server";
@@ -24,7 +16,8 @@ const log = createLogger("auth");
 
 /*===== Auth Instance =====*/
 /**
- * Better-Auth server instance: email + password accounts with database sessions.
+ * Better-Auth server instance: email + password accounts with database sessions. Sign-up is off: accounts are made by
+ * the seed (`src/db/seed.ts`) or an admin, through the internal adapter.
  *
  * Mounted at `/api/auth/*` (see `src/routes/api_auth/`). Server code reads the session with `getRequestSession`.
  */
@@ -33,7 +26,7 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, { provider: "pg", schema }),
   // Vite moves to the next free port (5174, …) when 5173 is taken, and Better-Auth rejects sign-in
-  // and sign-up from any origin other than `baseURL`. Trust every local port in development only.
+  // from any origin other than `baseURL`. Trust every local port in development only.
   trustedOrigins: env.NODE_ENV === "development" ? ["http://localhost:*", "http://127.0.0.1:*"] : [],
   // Better-Auth logs through `console` by default. Route it through the app's logger, which tags the request and
   // reports errors to the tracker; `LOG_LEVEL` decides what is written.
@@ -51,23 +44,23 @@ export const auth = betterAuth({
   advanced: { ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] } },
   emailAndPassword: {
     enabled: true,
-    // No mail provider in the template: accounts work immediately, and sign-up signs the user in. Turn verification
-    // on once the project can send email.
+    // An internal tool on the LAN: nobody signs themselves up. `/sign-up/email` answers with an error.
+    disableSignUp: true,
+    // No mail provider: accounts work as soon as an admin creates them.
     requireEmailVerification: false,
-    autoSignIn: true,
   },
 
   user: {
     additionalFields: {
-      // Never from the client: everyone signs up as `user`; only server code promotes or blocks (`user-constants.ts`).
-      role: { type: "string", required: false, defaultValue: "user", input: false },
+      // Never from the client: only server code sets the role or blocks (`user-constants.ts`).
+      role: { type: "string", required: false, defaultValue: "viewer", input: false },
       status: { type: "string", required: false, defaultValue: "active", input: false },
     },
   },
 
   /*------ Display Name ------*/
   // The name is the account's one free-text field, so it is normalized like the app's other free text
-  // (`src/lib/persian-text.ts`), on sign-up and on every update. The email and password are left exactly as sent.
+  // (`src/lib/persian-text.ts`), when the account is created and on every update. The email and password are left exactly as sent.
   databaseHooks: {
     user: {
       create: {
@@ -85,8 +78,8 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       /*------ Display Name ------*/
       // Better-Auth only checks that the name is a string, so without this the request body limit would be its only
-      // bound. Measured as it is stored, after normalization. First, so a rejected name doesn't use up a captcha.
-      if (ctx.path === "/sign-up/email" || ctx.path === "/update-user") {
+      // bound. Measured as it is stored, after normalization.
+      if (ctx.path === "/update-user") {
         const name: unknown = ctx.body?.name;
         if (typeof name === "string") {
           const length = normalizePersianText(name).length;
@@ -96,16 +89,6 @@ export const auth = betterAuth({
           if (length > NAME_MAX_LENGTH) {
             throw new APIError("BAD_REQUEST", { code: NAME_TOO_LONG_CODE, message: "Name is too long." });
           }
-        }
-      }
-
-      /*------ Sign-up Captcha ------*/
-      // Better-Auth has no built-in Altcha provider, so the check runs here. The payload travels in a header because
-      // the sign-up body only accepts user fields.
-      if (ctx.path === "/sign-up/email") {
-        const verified = await verifyAltchaPayload(ctx.headers?.get(ALTCHA_HEADER));
-        if (!verified) {
-          throw new APIError("BAD_REQUEST", { code: CAPTCHA_FAILED_CODE, message: "Captcha verification failed." });
         }
       }
 

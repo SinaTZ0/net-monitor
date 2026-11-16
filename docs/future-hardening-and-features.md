@@ -54,8 +54,7 @@ third-party widget), or as soon as a review or customer asks for one.
   `src/routes/__root.tsx`) and on the scripts TanStack Start writes for hydration. The router accepts a nonce for its
   own scripts; check the installed version's docs for the option.
 - `connect-src 'self' https://<ERRORS_DOMAIN>`, or browser errors can't be reported (`src/client.tsx`).
-- `img-src 'self' data:`: image placeholders are `data:` URIs (`media.placeholder`). In development, also
-  `MEDIA_PUBLIC_URL`'s origin, since images load straight from SeaweedFS there.
+- `img-src 'self'`: the app's images are its own files in `public/`. Add `data:` if a page starts using `data:` URIs.
 - `frame-ancestors 'none'`, matching Caddy's `X-Frame-Options: DENY`.
 
 Start with `Content-Security-Policy-Report-Only` and fix what the browser console reports before enforcing it.
