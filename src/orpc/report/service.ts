@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
+import { outageIntervals } from "#/orpc/availability/availability";
 import { recordEvents } from "#/orpc/event/record.server";
 import { tehranDayStart } from "#/orpc/event/repository";
 import type { DailyReportData } from "#/orpc/notification/render";
@@ -20,32 +21,14 @@ export function previousTehranDay(now: Date): string {
 }
 
 /** Down time per device inside [start, end), from its down and up events and the state it was in at `start`. */
-export function downTimes({
-  start,
-  end,
-  before,
-  changes,
-}: {
-  start: Date;
-  end: Date;
-  /** Each device's last `device_down` or `device_up` before `start`. */
-  before: { deviceId: number; type: string }[];
-  /** The `device_down` and `device_up` events inside the range, oldest first. */
-  changes: { deviceId: number; type: string; at: Date }[];
-}): Map<number, number> {
-  const downSince = new Map<number, number>();
-  for (const row of before) if (row.type === "device_down") downSince.set(row.deviceId, start.getTime());
+export function downTimes(range: Parameters<typeof outageIntervals>[0]): Map<number, number> {
   const total = new Map<number, number>();
-  const add = (deviceId: number, ms: number) => total.set(deviceId, (total.get(deviceId) ?? 0) + ms);
-  for (const change of changes) {
-    const since = downSince.get(change.deviceId);
-    if (change.type === "device_down" && since === undefined) downSince.set(change.deviceId, change.at.getTime());
-    if (change.type === "device_up" && since !== undefined) {
-      add(change.deviceId, change.at.getTime() - since);
-      downSince.delete(change.deviceId);
-    }
+  for (const [deviceId, outages] of outageIntervals(range)) {
+    total.set(
+      deviceId,
+      outages.reduce((sum, outage) => sum + outage.to - outage.from, 0),
+    );
   }
-  for (const [deviceId, since] of downSince) add(deviceId, end.getTime() - since);
   return total;
 }
 

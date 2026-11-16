@@ -40,6 +40,7 @@ export const routes = rootRoute("__root.tsx", [
       route("/map/$buildingId", "map_buildingId/map-building-id.tsx"),
       route("/devices/$deviceId", "devices_deviceId/devices-device-id.tsx"),
       route("/events", "events/events.tsx"),
+      route("/availability", "availability/availability.tsx"),
       layout("admin_layout/admin-layout.tsx", [
         route("/configs", "configs/configs.tsx"),
         route("/configs/$deviceId", "configs_deviceId/configs-device-id.tsx"),

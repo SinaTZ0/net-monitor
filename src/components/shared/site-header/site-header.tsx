@@ -26,6 +26,7 @@ import { m } from "#/paraglide/messages";
 const NAV_ITEMS = [
   { label: m.nav_home, to: "/", admin: false },
   { label: m.nav_events, to: "/events", admin: false },
+  { label: m.nav_availability, to: "/availability", admin: false },
   { label: m.nav_configs, to: "/configs", admin: true },
   { label: m.nav_topology, to: "/settings/topology", admin: true },
   { label: m.nav_notifications, to: "/settings/notifications", admin: true },

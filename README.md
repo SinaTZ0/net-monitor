@@ -166,6 +166,10 @@ nightly fetch sends a reminder for it (`config_unsaved`). The first fetch that w
 key isn't read: one `ssh_host_key_changed` alert per new key, and its page shows both keys with a button that trusts the
 new one.
 
+`/availability` shows how long each device was up in a month of the reader's calendar (Jalali in Persian, Gregorian in
+English), worst first: uptime, downtime, outages, the longest one, and a strip of the month's days. It counts a
+device's own outages only; time it was unreachable behind a switch that was down isn't held against it.
+
 Admins also get `/settings/topology`: where the switches' CDP neighbours disagree with the links (a link on another
 port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change
 the map, or ignore it.

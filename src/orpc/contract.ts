@@ -1,3 +1,4 @@
+import { availabilityContract } from "#/orpc/availability/contract";
 import { collectorContract } from "#/orpc/collector/contract";
 import { configContract } from "#/orpc/config/contract";
 import { deviceContract } from "#/orpc/device/contract";
@@ -13,6 +14,7 @@ import { tvContract } from "#/orpc/tv/contract";
 /*===== API Contract =====*/
 // Source of truth for the API. The browser client is typed from this, never from the router.
 export const contract = {
+  availability: availabilityContract,
   collector: collectorContract,
   config: configContract,
   device: deviceContract,

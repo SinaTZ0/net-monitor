@@ -131,6 +131,26 @@ export function formatDateParts(
   return { day: parts.day ?? "", month: parts.month ?? "", year: parts.year ?? "" };
 }
 
+const unit = (value: number, name: "day" | "hour" | "minute") =>
+  formatNumber(value, { style: "unit", unit: name, unitDisplay: "short" });
+
+/**
+ * A length of time in the largest two units that matter: «۵ دقیقه», «۲ ساعت و ۱۵ دقیقه» in Persian, "5 min",
+ * "2 hr and 15 min" in English. Anything above zero shows at least a minute.
+ */
+export function formatDuration(ms: number): string {
+  const minutes = ms <= 0 ? 0 : Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return unit(minutes, "minute");
+  const [big, small] =
+    minutes < 24 * 60
+      ? [unit(Math.floor(minutes / 60), "hour"), minutes % 60 ? unit(minutes % 60, "minute") : null]
+      : [
+          unit(Math.floor(minutes / 1440), "day"),
+          Math.floor((minutes % 1440) / 60) ? unit(Math.floor((minutes % 1440) / 60), "hour") : null,
+        ];
+  return small ? formatList([big, small]) : big;
+}
+
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
 
 /** A whole-day distance in words: «امروز», «فردا», «۳ روز دیگر», «۲ روز پیش» in Persian; "today", "in 3 days" in English. */

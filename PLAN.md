@@ -727,12 +727,14 @@ check against the real test switch, and whether `nmon` needs `view full` (PLAN 9
 pool; before, Docker killed it after 30 s); unsaved-config detection (each fetch reads `show startup-config`, the page
 diffs it, the nightly fetch alerts with `config_unsaved`); SSH host keys pinned on first use (`ssh_host_key_changed`
 once per new key, "Trust the new key" on `/configs/$deviceId`). Real-network checks: that `show startup-config` and
-`show running-config` normalize to the same text on a saved switch (9, 22), and that `nmon-ssh` may read it.
+`show running-config` normalize to the same text on a saved switch (9, 22), and that `nmon-ssh` may read it. Also
+done: `/availability`, each device's availability per month (Jalali months in Persian, Gregorian in English): uptime %,
+downtime, outages, the longest, and a strip of its days. Only a device's own outages count, as in the daily report.
 
 - Live push (LISTEN/NOTIFY → SSE) instead of polling.
 - ~~Unsaved-config detection (running ≠ startup) as an alert.~~ Done.
 - ~~Pin each switch's SSH host key on first fetch (trust on first use) and alert when it changes.~~ Done.
-- Availability report per device per month.
+- ~~Availability report per device per month.~~ Done (`/availability`).
 - Drawing links on the map in edit mode.
 - Per-user TACACS+/RADIUS on the switches, so the audit log shows real people instead of a shared `admin`.
 - Monitor the core switch with SNMP (all uplinks measured at the core end).

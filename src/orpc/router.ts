@@ -1,3 +1,4 @@
+import { availabilityRangeProcedure } from "#/orpc/availability/procedure";
 import { collectorStatusProcedure } from "#/orpc/collector/procedure";
 import {
   configDevicesProcedure,
@@ -38,6 +39,7 @@ export const router = implementer.router({
   collector: {
     status: collectorStatusProcedure,
   },
+  availability: { range: availabilityRangeProcedure },
   config: {
     devices: configDevicesProcedure,
     overview: configOverviewProcedure,
