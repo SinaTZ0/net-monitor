@@ -15,6 +15,12 @@ export type DeviceSide = (typeof DEVICE_SIDES)[number];
 export const DEVICE_KINDS = ["switch", "ap", "core", "other"] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
+/**
+ * Switches and cores are watched over SSH and SNMP, so they need the monitor's lines (PLAN.md 3.10, 4.1); access points
+ * and the rest are only pinged.
+ */
+export const kindNeedsSetup = (kind: DeviceKind) => kind === "switch" || kind === "core";
+
 /** Where a device row came from: CDP discovery, the draw.io diagram, or typed in (PLAN.md 3.9). */
 export const DEVICE_SOURCES = ["discovery", "diagram", "manual"] as const;
 export type DeviceSource = (typeof DEVICE_SOURCES)[number];

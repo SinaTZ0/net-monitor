@@ -192,3 +192,8 @@ export async function insertDevice({ db, values }: { db: Database; values: typeo
   const [row] = await db.insert(device).values(values).returning({ id: device.id });
   return row;
 }
+
+/** Takes back a device just added, before anything watched it: its fetch record and backup go with it. */
+export async function deleteDevice({ db, deviceId }: { db: Database; deviceId: number }): Promise<void> {
+  await db.delete(device).where(eq(device.id, deviceId));
+}

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { DEVICE_KINDS, DEVICE_SIDES, DEVICE_STATES, EVENT_TYPES } from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
+import { SETUP_SECTIONS } from "#/orpc/setup/plan";
 
 /*===== Device Page =====*/
 // One device in full (PLAN.md 3.7 → `/devices/$deviceId`): what it is and where, its state, its ports with their
@@ -89,18 +90,30 @@ const deviceCreateInputSchema = z.strictObject({
   areaId: z.int().positive().nullable(),
   /** The next device toward the core. */
   parentDeviceId: z.int().positive().nullable(),
-  /** Empty for unknown. */
+  /** Empty for unknown. A switch or core's own `show version` replaces it once the monitor signs in. */
   model: z.string().max(200),
   /**
-   * Waits for the setup page (PLAN.md 3.10) to give it the monitor's lines: not watched until then, and SNMP and SSH stay
-   * off whatever the two below say. Off for a device that already has them, which is watched at once.
+   * A switch or core (PLAN.md 3.10): true to monitor it now, which needs the monitor's own SSH sign-in to work first;
+   * false to keep it waiting for the setup page, unwatched. Access points and the rest are only pinged, so they're
+   * always watched at once and this is ignored.
    */
-  pending: z.boolean(),
-  snmpEnabled: z.boolean(),
-  sshEnabled: z.boolean(),
+  activate: z.boolean(),
 });
 
 export type DeviceCreateInput = z.infer<typeof deviceCreateInputSchema>;
+
+const deviceCreateOutputSchema = z.discriminatedUnion("kind", [
+  /** `missing`: the template's sections the switch lacks, which the setup page lists (empty when complete). */
+  z.object({ kind: z.literal("added"), id: z.int(), missing: z.array(z.enum(SETUP_SECTIONS)) }),
+  z.object({ kind: z.literal("waiting"), id: z.int() }),
+  /**
+   * Nothing was stored: the monitor couldn't sign in to the switch. `off` when its account isn't set, else `reason`
+   * is the SSH side's (English, never a password).
+   */
+  z.object({ kind: z.literal("not-ready"), cause: z.enum(["off", "failed"]), reason: z.string() }),
+]);
+
+export type DeviceCreateOutput = z.infer<typeof deviceCreateOutputSchema>;
 
 /** What the form offers: each building with its floors, and the devices that can be a parent. */
 const deviceFormOptionsSchema = z.object({
@@ -133,11 +146,14 @@ export const deviceListContract = oc
 // Admins only: a new device is on everyone's map, and the collector starts polling it.
 export const deviceFormOptionsContract = oc.errors(adminErrors).output(deviceFormOptionsSchema);
 
-/** `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a floor of another building. */
+/**
+ * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a floor of another building. A
+ * switch the monitor can't sign in to is an answer (`not-ready`), not an error: the form offers to add it waiting.
+ */
 export const deviceCreateContract = oc
   .errors(adminErrors)
   .input(deviceCreateInputSchema)
-  .output(z.object({ id: z.int() }));
+  .output(deviceCreateOutputSchema);
 
 export const deviceContract = {
   detail: deviceDetailContract,

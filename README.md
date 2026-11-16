@@ -95,6 +95,7 @@ pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-
 pnpm sim config s_413 'interface GigabitEthernet0/9' 'shutdown'   # a change syslog never hears of
 pnpm sim save s_413           # write memory: until then a change is unsaved (running ≠ startup)
 pnpm sim ssh rekey s_413      # a new SSH host key, as a replaced switch has (restart collector:sim; `off` undoes it)
+pnpm sim ssh account s_500    # give a switch (one not added yet, too) the monitor's account, so "Add" activates it
 ```
 
 A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),

@@ -2,7 +2,7 @@ import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware } from "#/orpc/middleware/auth/auth.middleware";
 import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 import {
-  activateWithoutSetup,
+  activateWithMonitorAccount,
   applySetup,
   listWaitingDevices,
   prepareSetup,
@@ -92,5 +92,17 @@ export const setupActivateProcedure = base.setup.activate
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    if (!(await activateWithoutSetup({ db: context.db, deviceId: input.deviceId }))) throw errors.NOT_FOUND(noData);
+    const result = await activateWithMonitorAccount({ db: context.db, deviceId: input.deviceId });
+    switch (result.kind) {
+      case "ready":
+        return { missing: result.missing };
+      case "not-found":
+        throw errors.NOT_FOUND(noData);
+      case "off":
+        throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_detail_no_account()], fields: {} } });
+      case "failed":
+        throw errors.SWITCH_FAILED({
+          data: { errors: [m.setup_detail_monitor_sign_in_failed({ reason: result.reason })], fields: {} },
+        });
+    }
   });

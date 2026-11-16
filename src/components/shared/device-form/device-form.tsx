@@ -1,40 +1,49 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId } from "react";
+import { ServerOffIcon } from "lucide-react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
-import { Button } from "#/components/primitive/button/button";
 import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "#/components/primitive/field/field";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "#/components/primitive/alert-dialog/alert-dialog";
+import { Button } from "#/components/primitive/button/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#/components/primitive/field/field";
 import { Input } from "#/components/primitive/input/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { Spinner } from "#/components/primitive/spinner/spinner";
-import { Switch } from "#/components/primitive/switch/switch";
 import { toast } from "#/components/primitive/toast/toast";
 import { deviceFormCheck } from "#/components/shared/device-form/device-form.schema";
 import type { DeviceFormValues } from "#/components/shared/device-form/device-form.schema";
 import { FormAlert } from "#/components/shared/form-alert/form-alert";
 import { describeApiFailure } from "#/lib/api-error";
 import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
-import { DEVICE_KINDS } from "#/lib/network-constants";
+import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import { orpc } from "#/orpc/client";
-import type { DeviceFormOptions } from "#/orpc/device/contract";
+import type { DeviceCreateOutput, DeviceFormOptions } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Add Device =====*/
 // An admin adds a device the seed and CDP don't know (PLAN.md 3.7): from the map's arrange mode, or from an unknown
 // CDP neighbour on `/settings/topology`, which fills in what CDP told about it. Without a floor the device waits in the
 // map's devices panel; with one it is laid out there.
+//
+// A switch or core is added one of two ways (PLAN.md 3.10): "Add" monitors it now, once the monitor's own SSH sign-in
+// works (which also reads its model); "Add without activating" leaves it waiting for the setup page. When the sign-in
+// fails nothing is stored, and a dialog offers to add it waiting instead. Access points and the rest are only pinged,
+// so they have the one button and the model field.
 
-/** What the form opens with; the rest starts empty, as a switch waiting for setup. */
+/** What the form opens with; the rest starts empty, as a switch. */
 export type DeviceFormInitial = Partial<DeviceFormValues>;
 
 /**
@@ -90,8 +99,14 @@ export function AddDeviceSheet({
 /*===== Form =====*/
 const NONE = "";
 
-/** Switches get the monitor's lines from the setup page (PLAN.md 3.10); access points and the rest are only pinged. */
-const needsSetup = (kind: DeviceFormValues["kind"]) => kind === "switch" || kind === "core";
+type NotReady = Extract<DeviceCreateOutput, { kind: "not-ready" }>;
+
+/** The toast's second line: what happens next for the device just added. */
+function addedNote({ result, setup }: { result: DeviceCreateOutput; setup: boolean }) {
+  if (result.kind === "waiting") return m.device_added_pending();
+  if (result.kind !== "added" || !setup) return undefined;
+  return result.missing.length > 0 ? m.device_added_missing() : m.device_added_monitored();
+}
 
 function DeviceForm({
   options,
@@ -104,9 +119,7 @@ function DeviceForm({
 }) {
   const id = useId();
   const queryClient = useQueryClient();
-  // Switches are polled and archived, access points are only pinged: the toggles start as the kind's usual.
-  const polled = (initial?.kind ?? "switch") !== "ap";
-  const settable = needsSetup(initial?.kind ?? "switch");
+  const [notReady, setNotReady] = useState<NotReady | null>(null);
   const form = useForm<DeviceFormValues>({
     resolver: zodResolver(deviceFormCheck),
     defaultValues: {
@@ -122,22 +135,15 @@ function DeviceForm({
       ),
       areaId: NONE,
       parentDeviceId: NONE,
-      pending: settable,
-      snmpEnabled: polled,
-      sshEnabled: polled,
       ...initial,
     },
   });
-  const onKindChange = () => {
-    const kind = form.getValues("kind");
-    form.setValue("pending", needsSetup(kind));
-    form.setValue("snmpEnabled", kind !== "ap");
-    form.setValue("sshEnabled", kind !== "ap");
-  };
 
   const create = useMutation(
     orpc.device.create.mutationOptions({
-      onSuccess: async (_result, input) => {
+      onSuccess: async (result, input) => {
+        // Nothing was stored: the dialog asks what to do.
+        if (result.kind === "not-ready") return setNotReady(result);
         // The new device is on the map (or in its panel), in the device lists, may settle a topology difference, and
         // may wait on the setup page.
         await Promise.all(
@@ -147,8 +153,8 @@ function DeviceForm({
         );
         toast.add({
           title: m.device_added({ name: input.name.trim() }),
-          description: input.pending ? m.device_added_pending() : undefined,
-          type: "success",
+          description: addedNote({ result, setup: kindNeedsSetup(input.kind) }),
+          type: result.kind === "added" && result.missing.length > 0 ? "warning" : "success",
         });
         onDone();
       },
@@ -156,25 +162,25 @@ function DeviceForm({
   );
   const failure = create.error ? describeApiFailure({ error: create.error, fallback: m.device_add_failed() }) : null;
 
-  const submit = form.handleSubmit((values) =>
-    create.mutate({
-      name: values.name,
-      mgmtIp: values.mgmtIp,
-      // Setup reads the model from the switch's `show version`; the hidden field may still hold an earlier entry.
-      model: values.pending ? "" : values.model,
-      kind: values.kind,
-      buildingId: Number(values.buildingId),
-      areaId: values.areaId === NONE ? null : Number(values.areaId),
-      parentDeviceId: values.parentDeviceId === NONE ? null : Number(values.parentDeviceId),
-      pending: values.pending,
-      snmpEnabled: values.snmpEnabled,
-      sshEnabled: values.sshEnabled,
-    }),
-  );
+  const submit = (activate: boolean) =>
+    form.handleSubmit((values) =>
+      create.mutate({
+        name: values.name,
+        mgmtIp: values.mgmtIp,
+        // Hidden for a switch, but what CDP said stays until its own `show version` says better.
+        model: values.model,
+        kind: values.kind,
+        buildingId: Number(values.buildingId),
+        areaId: values.areaId === NONE ? null : Number(values.areaId),
+        parentDeviceId: values.parentDeviceId === NONE ? null : Number(values.parentDeviceId),
+        activate,
+      }),
+    );
 
   /*------ Choices ------*/
   const buildingId = useWatch({ control: form.control, name: "buildingId" });
-  const pending = useWatch({ control: form.control, name: "pending" });
+  const setup = kindNeedsSetup(useWatch({ control: form.control, name: "kind" }));
+  const activating = create.isPending && create.variables.activate;
   const buildingItems = options.buildings.map((building) => ({ value: String(building.id), label: building.name }));
   const areaItems = [
     { value: NONE, label: m.device_form_area_none() },
@@ -261,29 +267,8 @@ function DeviceForm({
     />
   );
 
-  const toggle = (name: "pending" | "snmpEnabled" | "sshEnabled", label: string, hint: string) => (
-    <Field orientation="horizontal">
-      <Controller
-        control={form.control}
-        name={name}
-        render={({ field: control }) => (
-          <Switch
-            id={fieldId(name)}
-            checked={control.value}
-            onCheckedChange={control.onChange}
-            aria-describedby={fieldId(`${name}-hint`)}
-          />
-        )}
-      />
-      <FieldContent>
-        <FieldLabel htmlFor={fieldId(name)}>{label}</FieldLabel>
-        <FieldDescription id={fieldId(`${name}-hint`)}>{hint}</FieldDescription>
-      </FieldContent>
-    </Field>
-  );
-
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate>
+    <form onSubmit={(event) => void submit(true)(event)} noValidate>
       <FieldGroup>
         <FormAlert message={failure?.message ?? undefined} />
 
@@ -322,7 +307,7 @@ function DeviceForm({
         {field({
           name: "kind",
           label: m.device_form_kind(),
-          control: select({ name: "kind", items: kindItems, onChange: onKindChange }),
+          control: select({ name: "kind", items: kindItems }),
         })}
         {field({
           name: "buildingId",
@@ -346,8 +331,8 @@ function DeviceForm({
           hint: m.device_form_parent_hint(),
           control: select({ name: "parentDeviceId", items: parentItems, hint: true }),
         })}
-        {/* A device that waits for setup gets its model from the switch, so only the others ask for it. */}
-        {!pending &&
+        {/* A switch's model comes from its own `show version`; an access point can't be asked. */}
+        {!setup &&
           field({
             name: "model",
             label: m.device_field_model(),
@@ -363,21 +348,61 @@ function DeviceForm({
               />
             ),
           })}
-        {toggle("pending", m.device_form_pending(), m.device_form_pending_hint())}
-        {/* The setup page turns these on once the switch has the monitor's account and SNMP user. */}
-        {!pending && toggle("snmpEnabled", m.device_form_snmp(), m.device_form_snmp_hint())}
-        {!pending && toggle("sshEnabled", m.device_form_ssh(), m.device_form_ssh_hint())}
 
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending && <Spinner data-icon="inline-start" />}
-            {m.device_add_submit()}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onDone}>
-            {m.device_add_cancel()}
-          </Button>
+        {/*===== Actions =====*/}
+        <div className="flex flex-col gap-3">
+          {setup && <p className="text-body-sm text-muted-foreground">{m.device_add_choice_hint()}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={create.isPending}>
+              {(activating || (create.isPending && !setup)) && <Spinner data-icon="inline-start" />}
+              {activating && setup ? m.device_add_checking() : m.device_add_submit()}
+            </Button>
+            {setup && (
+              <Button type="button" variant="outline" disabled={create.isPending} onClick={() => void submit(false)()}>
+                {create.isPending && !activating && <Spinner data-icon="inline-start" />}
+                {m.device_add_waiting()}
+              </Button>
+            )}
+            <Button type="button" variant="ghost" onClick={onDone}>
+              {m.device_add_cancel()}
+            </Button>
+          </div>
         </div>
       </FieldGroup>
+
+      {/*===== The Monitor Couldn't Sign In =====*/}
+      <AlertDialog open={notReady !== null} onOpenChange={(open) => !open && setNotReady(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <ServerOffIcon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>{m.device_not_ready_title()}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {notReady?.cause === "off" ? m.device_not_ready_off() : m.device_not_ready_body()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {notReady?.reason && (
+            <p className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-body-sm text-muted-foreground">
+              <span>{m.device_not_ready_reason()}</span>
+              <bdi dir="ltr" className="font-mono text-foreground">
+                {notReady.reason}
+              </bdi>
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>{m.device_not_ready_back()}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setNotReady(null);
+                void submit(false)();
+              }}
+            >
+              {m.device_add_waiting()}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }

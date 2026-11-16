@@ -14,9 +14,6 @@ export const deviceFormSchema = z.object({
   buildingId: z.string(),
   areaId: z.string(),
   parentDeviceId: z.string(),
-  pending: z.boolean(),
-  snmpEnabled: z.boolean(),
-  sshEnabled: z.boolean(),
 });
 
 export type DeviceFormValues = z.infer<typeof deviceFormSchema>;

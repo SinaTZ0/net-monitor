@@ -181,6 +181,11 @@ export const device = pgTable(
      * screen until the setup page has given the switch the monitor's lines (or an admin says it already has them).
      */
     pending: boolean("pending").notNull().default(false),
+    /**
+     * Monitored, but the monitor's own sign-in found these sections of the template (PLAN.md 4.1, `SETUP_SECTIONS`)
+     * missing on the switch; null when nothing is missing or it wasn't checked. The setup page lists it until set up.
+     */
+    setupMissing: text("setup_missing").array(),
     /** On the building map, relative to its area's box. Null until laid out. */
     positionX: doublePrecision("position_x"),
     positionY: doublePrecision("position_y"),

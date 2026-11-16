@@ -28,6 +28,19 @@ const waitingDeviceSchema = z.object({
 
 export type WaitingDevice = z.infer<typeof waitingDeviceSchema>;
 
+/** Monitored, but the monitor's own sign-in found these sections of the template missing on the switch. */
+const incompleteDeviceSchema = z.object({
+  id: z.int(),
+  name: z.string(),
+  mgmtIp: z.string(),
+  kind: z.enum(DEVICE_KINDS),
+  buildingName: z.string(),
+  areaName: z.string().nullable(),
+  missing: z.array(z.enum(SETUP_SECTIONS)),
+});
+
+export type IncompleteDevice = z.infer<typeof incompleteDeviceSchema>;
+
 const settingsSchema = z.object({
   /** `MONITOR_ADDRESS`: empty turns the page off. */
   monitor: z.string(),
@@ -110,7 +123,7 @@ export type SetupStepEvent = z.infer<typeof stepEventSchema>;
 /*===== Errors =====*/
 const notFoundErrors = { NOT_FOUND: { message: "Device not found.", data: errorDataSchema } };
 const setupErrors = {
-  // MONITOR_ADDRESS is empty.
+  // MONITOR_ADDRESS is empty, or (activating) the monitor's own account isn't set.
   NOT_CONFIGURED: { message: "The setup page is off.", data: errorDataSchema },
   /** The switch couldn't be read or changed; `data.errors[0]` says why (never the password). */
   SWITCH_FAILED: { message: "The switch could not be read.", data: errorDataSchema },
@@ -124,9 +137,13 @@ const credentialsSchema = {
 };
 
 /*===== Procedures =====*/
-export const setupDevicesContract = oc
-  .errors(adminErrors)
-  .output(z.object({ settings: settingsSchema, devices: z.array(waitingDeviceSchema) }));
+export const setupDevicesContract = oc.errors(adminErrors).output(
+  z.object({
+    settings: settingsSchema,
+    devices: z.array(waitingDeviceSchema),
+    incomplete: z.array(incompleteDeviceSchema),
+  }),
+);
 
 export const setupDeviceContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
@@ -148,10 +165,15 @@ export const setupSaveContract = oc
   .input(z.strictObject(credentialsSchema))
   .output(z.object({ unsaved: z.boolean().nullable() }));
 
-/** Starts monitoring a device that already has the monitor's lines, without signing in to it. */
+/**
+ * Starts monitoring a device that should already have the monitor's lines: the monitor signs in with its own account
+ * first (`SWITCH_FAILED` when it can't) and returns the template's sections still missing. Run again on a monitored
+ * device, it checks the switch again.
+ */
 export const setupActivateContract = oc
-  .errors({ ...adminErrors, ...notFoundErrors })
-  .input(z.strictObject({ deviceId: idSchema }));
+  .errors({ ...adminErrors, ...notFoundErrors, ...setupErrors })
+  .input(z.strictObject({ deviceId: idSchema }))
+  .output(z.object({ missing: z.array(z.enum(SETUP_SECTIONS)) }));
 
 export const setupContract = {
   devices: setupDevicesContract,

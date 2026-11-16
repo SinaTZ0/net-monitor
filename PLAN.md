@@ -359,10 +359,18 @@ app first takes the backup, then adds the minimal config for it to work with thi
 script planned in 4.1 (`scripts/switch-config/`) with a page, and moves "pushing config from the UI" out of 10 for this
 one template.
 
-- **Waiting devices**: a device added by hand (map arrange mode, `/settings/topology`, `/settings/setup`) is
-  `pending` unless the admin says it already has the lines. A pending device isn't pinged, polled, fetched, counted on
-  the campus view, shown on `/tv` or `/availability`; the map draws it dashed with an hourglass. Switches and cores start
-  pending; access points and the rest don't (they're only pinged).
+- **Adding a device** (map arrange mode, `/settings/topology`, `/settings/setup`, whose page and nav are titled "Add
+  device"): access points and the rest are only pinged, watched at once. A switch or core has two buttons. **Add**
+  stores it, then the monitor signs in with its own account (`SWITCH_SSH_USER`): the sign-in backs the config up, pins
+  the host key, and `show version` fills in the model, so the form has no model field for them. If the sign-in fails,
+  the device is deleted again and a dialog says why (the SSH side's reason) and offers **Back** or **Add without
+  activating**. If it works, the device is monitored, and the template's sections it still lacks (planned as below, the
+  clock left out, the account counted as there) are kept in `device.setup_missing`: the page lists it under
+  "Monitored, but not fully set up" with Check again and Set up, and SNMP is polled only when neither `snmp` nor
+  `access` is missing. **Add without activating** leaves it waiting.
+- **Waiting devices** (`pending`) aren't pinged, polled, fetched, counted on the campus view, shown on `/tv` or
+  `/availability`; the map draws them dashed with an hourglass. A waiting switch that has the monitor's account already
+  is activated from its row's menu, which runs the same sign-in as Add.
 - **The admin's account**: the setup signs in with an admin's own privilege-15 account (the monitor has none on a new
   switch). The password is sent with each step and used for that step only: kept in the page's memory, never stored,
   queued or logged. The steps run in the request (the apply streams its steps, oRPC `asyncIteratorObject`), so nothing
@@ -403,9 +411,10 @@ one template.
   new, so `/configs/$deviceId` shows how long each version was in use (until the next, or "still current, checked
   …") and a "back then" picker (yesterday, a week, a month, three months ago) that opens the version in use at that
   moment.
-- **Simulated network**: every device gets a simulated SSH server (new ones within 5 s) that takes `admin` / `admin`,
+- **Simulated network**: every device gets a simulated SSH server (new ones within 5 s, which Add waits for) that takes `admin` / `admin`,
   has a shell with configuration mode (`src/sim/ios-config.ts`), and answers `show version`, `show ip access-lists`,
-  `show snmp user` and `write memory`. Not tested on a real switch yet: the first run is on s_111 from the data-center
+  `show snmp user` and `write memory`. The monitor's account works on a set-up switch and on one `pnpm sim ssh account
+<name>` gave it to. Not tested on a real switch yet: the first run is on s_111 from the data-center
   server.
 
 ---

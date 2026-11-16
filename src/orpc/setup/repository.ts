@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNotNull } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
 import { area, building, device, syslogMessage } from "#/db/schema";
@@ -21,6 +21,25 @@ export function findWaitingDevices({ db }: { db: Database }) {
     .innerJoin(building, eq(building.id, device.buildingId))
     .leftJoin(area, eq(area.id, device.areaId))
     .where(eq(device.pending, true))
+    .orderBy(asc(device.createdAt), asc(device.id));
+}
+
+/** Monitored devices the monitor's own sign-in found lines missing on, oldest first. */
+export function findIncompleteDevices({ db }: { db: Database }) {
+  return db
+    .select({
+      id: device.id,
+      name: device.name,
+      mgmtIp: device.mgmtIp,
+      kind: device.kind,
+      buildingName: building.name,
+      areaName: area.name,
+      missing: device.setupMissing,
+    })
+    .from(device)
+    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(area, eq(area.id, device.areaId))
+    .where(and(eq(device.pending, false), isNotNull(device.setupMissing)))
     .orderBy(asc(device.createdAt), asc(device.id));
 }
 
@@ -58,19 +77,25 @@ export async function saveDeviceFacts({
   await db.update(device).set(values).where(eq(device.id, deviceId));
 }
 
-/** Monitoring starts: pinged from the next round, read over SSH, and polled over SNMP when it has the user. */
+/**
+ * Monitoring starts: pinged from the next round, read over SSH, and polled over SNMP when it has the user.
+ *
+ * @param missing The template's sections the switch still lacks; empty (the default) takes it off the setup page.
+ */
 export async function activateDevice({
   db,
   deviceId,
   snmp,
+  missing = [],
 }: {
   db: Database;
   deviceId: number;
   snmp: boolean;
+  missing?: string[];
 }): Promise<boolean> {
   const rows = await db
     .update(device)
-    .set({ pending: false, sshEnabled: true, snmpEnabled: snmp })
+    .set({ pending: false, sshEnabled: true, snmpEnabled: snmp, setupMissing: missing.length > 0 ? missing : null })
     .where(eq(device.id, deviceId))
     .returning({ id: device.id });
   return rows.length > 0;

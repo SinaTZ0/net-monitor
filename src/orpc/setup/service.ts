@@ -8,11 +8,12 @@ import { archiveAccount, fetchAndStoreConfig, targetOf } from "#/orpc/config/ser
 import { ConfigFetchError, execOnce, fetchSwitchConfig, openShell } from "#/orpc/config/ssh.server";
 import type { SshCredentials, SshTarget, SwitchShell } from "#/orpc/config/ssh.server";
 import type { SetupPlanView, SetupPrepared, SetupStepEvent } from "#/orpc/setup/contract";
-import { planSetup, unmetExpectations } from "#/orpc/setup/plan";
-import type { SetupChange, SetupNote, SetupPlan, SetupSettings } from "#/orpc/setup/plan";
+import { planSetup, SETUP_SECTIONS, unmetExpectations } from "#/orpc/setup/plan";
+import type { SetupChange, SetupNote, SetupPlan, SetupSection, SetupSettings } from "#/orpc/setup/plan";
 import {
   activateDevice,
   countSyslogSince,
+  findIncompleteDevices,
   findSetupDevice,
   findWaitingDevices,
   saveDeviceFacts,
@@ -26,6 +27,7 @@ import {
 } from "#/orpc/setup/switch-text";
 import type { SnmpUser, SwitchFacts } from "#/orpc/setup/switch-text";
 import { m } from "#/paraglide/messages";
+import { waitForSimSsh } from "#/sim/ssh-target";
 
 /*===== Device Setup =====*/
 // The setup page's work (PLAN.md 3.10): read a waiting switch with an admin's own account, back it up, plan the
@@ -63,9 +65,19 @@ const settingsView = () => {
 
 /*===== Reading =====*/
 export async function listWaitingDevices({ db }: { db: Database }) {
-  const devices = await findWaitingDevices({ db });
-  return { settings: settingsView(), devices: devices.map((row) => ({ ...row, kind: row.kind as DeviceKind })) };
+  const [devices, incomplete] = await Promise.all([findWaitingDevices({ db }), findIncompleteDevices({ db })]);
+  return {
+    settings: settingsView(),
+    devices: devices.map((row) => ({ ...row, kind: row.kind as DeviceKind })),
+    incomplete: incomplete.map((row) => ({
+      ...row,
+      kind: row.kind as DeviceKind,
+      missing: (row.missing ?? []).filter(isSection),
+    })),
+  };
 }
+
+const isSection = (value: string): value is SetupSection => (SETUP_SECTIONS as readonly string[]).includes(value);
 
 export async function readSetupDevice({ db, deviceId }: { db: Database; deviceId: number }) {
   const found = await findSetupDevice({ db, deviceId });
@@ -100,11 +112,14 @@ async function readSwitch({
   deviceId,
   account,
   clock,
+  trigger = "setup",
 }: {
   db: Database;
   deviceId: number;
   account: SshCredentials;
   clock: boolean;
+  /** `setup` before the page types anything; `manual` when the monitor only checks the switch with its own account. */
+  trigger?: "setup" | "manual";
 }): Promise<SwitchReading | SetupFailure> {
   const environment = setupEnvironment();
   if (!environment.monitor) return { kind: "off" };
@@ -112,7 +127,7 @@ async function readSwitch({
   if (!found) return { kind: "not-found" };
 
   /*------ Backup ------*/
-  const backup = await fetchAndStoreConfig({ db, deviceId, trigger: "setup", account });
+  const backup = await fetchAndStoreConfig({ db, deviceId, trigger, account });
   if (backup.kind === "not-found") return backup;
   if (backup.kind === "off") return { kind: "off" };
   if (backup.kind === "failed") return backup;
@@ -512,8 +527,54 @@ export async function saveOnSwitch({
   return { unsaved: (await findFetchStatus({ db, deviceId }))?.unsaved ?? null };
 }
 
-/*===== Without Signing In =====*/
-/** For a switch an admin set up by hand: monitoring starts as it would after the page's own setup. */
-export async function activateWithoutSetup({ db, deviceId }: { db: Database; deviceId: number }): Promise<boolean> {
-  return activateDevice({ db, deviceId, snmp: setupEnvironment().snmp !== null });
+/*===== With the Monitor's Own Account =====*/
+export type MonitorCheck =
+  | { kind: "ready"; missing: SetupSection[] }
+  /** The monitor's account isn't set (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD`): nothing can sign in. */
+  | { kind: "off" }
+  /** The switch couldn't be reached, refused the account, or couldn't be read; `reason` is the SSH side's English. */
+  | { kind: "failed"; reason: string }
+  | { kind: "not-found" };
+
+/**
+ * For a switch that should already have the monitor's lines (added with "Add", or set up by hand): signs in with the
+ * monitor's own account and, if that works, starts monitoring it. The sign-in backs the config up and pins the host
+ * key, `show version` fills in the model, and the template's sections the switch still lacks are kept on the device,
+ * which lists it on the setup page until they're added. The clock lines are optional, so they don't count as missing.
+ * SNMP is polled only when the switch has the monitor's SNMP user and lets it in.
+ *
+ * Without `MONITOR_ADDRESS` nothing can be planned: only the sign-in is checked, and nothing counts as missing.
+ */
+export async function activateWithMonitorAccount({
+  db,
+  deviceId,
+}: {
+  db: Database;
+  deviceId: number;
+}): Promise<MonitorCheck> {
+  const environment = setupEnvironment();
+  const account = archiveAccount();
+  if (!account) return { kind: "off" };
+  // A device added a moment ago: the simulation gives it an SSH server within a few seconds.
+  if (env.SIM_NETWORK) await waitForSimSsh({ id: deviceId });
+
+  let missing: SetupSection[] = [];
+  if (environment.monitor) {
+    const reading = await readSwitch({ db, deviceId, account, clock: false, trigger: "manual" });
+    if ("kind" in reading) return reading.kind === "off" ? { kind: "off" } : reading;
+    await saveDeviceFacts({ db, deviceId, facts: reading.facts });
+    // Its account just worked, whether from a `username` line or a TACACS+ server the plan can't see.
+    missing = [...new Set(reading.plan.changes.map((change) => change.section))].filter(
+      (section) => section !== "account",
+    );
+  } else {
+    const fetched = await fetchAndStoreConfig({ db, deviceId, trigger: "manual", account });
+    if (fetched.kind === "failed" || fetched.kind === "not-found") return fetched;
+    if (fetched.kind === "off") return { kind: "off" };
+  }
+
+  // SNMP needs both the user and the access list's permit for the monitor.
+  const snmp = environment.snmp !== null && !missing.includes("snmp") && !missing.includes("access");
+  const found = await activateDevice({ db, deviceId, snmp, missing });
+  return found ? { kind: "ready", missing } : { kind: "not-found" };
 }

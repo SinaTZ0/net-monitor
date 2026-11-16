@@ -1,11 +1,18 @@
 import type { Database } from "#/db/client.server";
 import { issuesToErrorData } from "#/lib/schema-issues";
-import { DEVICE_KINDS } from "#/lib/network-constants";
+import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
-import type { DeviceCreateInput, DeviceDetail, DeviceFormOptions, DevicePort } from "#/orpc/device/contract";
+import type {
+  DeviceCreateInput,
+  DeviceCreateOutput,
+  DeviceDetail,
+  DeviceFormOptions,
+  DevicePort,
+} from "#/orpc/device/contract";
 import {
   areaInBuilding,
   buildingExists,
+  deleteDevice,
   deviceExists,
   findDeviceByIp,
   findDeviceLinks,
@@ -17,6 +24,7 @@ import {
   insertDevice,
 } from "#/orpc/device/repository";
 import { deviceFieldsSchema } from "#/orpc/device/validation";
+import { activateWithMonitorAccount } from "#/orpc/setup/service";
 import { m } from "#/paraglide/messages";
 
 /*===== Device Detail =====*/
@@ -111,7 +119,7 @@ export async function readDeviceFormOptions({ db }: { db: Database }): Promise<D
   };
 }
 
-type CreateDeviceResult = { kind: "success"; id: number } | { kind: "invalid"; fields: Record<string, string> };
+type CreateDeviceResult = DeviceCreateOutput | { kind: "invalid"; fields: Record<string, string> };
 
 /** Postgres's unique violation: the address was taken between the check and the insert. */
 const isUniqueViolation = (error: unknown) =>
@@ -120,18 +128,27 @@ const isUniqueViolation = (error: unknown) =>
     : (error as { code?: string } | null)?.code === "23505";
 
 /**
- * Stores a device an admin typed in (`source` `manual`). The collector picks it up on its next round: pinged always,
- * polled over SNMP and fetched over SSH only when those are on. Without a floor it waits in the map's devices panel.
+ * Stores a device an admin typed in (`source` `manual`). Without a floor it waits in the map's devices panel.
  *
+ * - An access point or other device is only pinged, from the collector's next round.
+ * - A switch or core added with `activate` is monitored only if the monitor's own SSH sign-in works: the device is
+ *   stored waiting, the monitor signs in (backing its config up, reading its model and the template's lines it lacks),
+ *   and it's activated. When the sign-in fails it is deleted again, nothing having watched it, and `not-ready` says why.
+ *   The sign-in needs the row first: a simulated switch's SSH server is found by the device's ID.
+ * - A switch or core added without `activate` waits for the setup page, unwatched.
+ *
+ * @param activate Replaces the monitor's sign-in and activation (tests).
  * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, a
  * building, floor or parent that doesn't exist or doesn't fit.
  */
 export async function createDevice({
   db,
   input,
+  activate = activateWithMonitorAccount,
 }: {
   db: Database;
   input: DeviceCreateInput;
+  activate?: typeof activateWithMonitorAccount;
 }): Promise<CreateDeviceResult> {
   const parsed = deviceFieldsSchema.safeParse(input);
   if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
@@ -152,27 +169,39 @@ export async function createDevice({
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
   /*------ Row ------*/
+  const setup = kindNeedsSetup(input.kind);
+  let id: number;
   try {
     const row = await insertDevice({
       db,
       values: {
         name,
-        mgmtIp,
+        // A switch's own `show version` replaces it when the monitor signs in (or setup does).
         model,
+        mgmtIp,
         kind: input.kind,
         buildingId: input.buildingId,
         areaId: input.areaId,
         parentDeviceId: input.parentDeviceId,
-        pending: input.pending,
-        // The setup page turns them on once the switch has the monitor's account and SNMP user.
-        snmpEnabled: !input.pending && input.snmpEnabled,
-        sshEnabled: !input.pending && input.sshEnabled,
+        // Activating turns these on once the monitor has signed in.
+        pending: setup,
+        snmpEnabled: false,
+        sshEnabled: false,
         source: "manual",
       },
     });
-    return { kind: "success", id: row.id };
+    id = row.id;
   } catch (error) {
     if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
     throw error;
   }
+  if (!setup) return { kind: "added", id, missing: [] };
+  if (!input.activate) return { kind: "waiting", id };
+
+  /*------ The Monitor's Sign-In ------*/
+  const checked = await activate({ db, deviceId: id });
+  if (checked.kind === "ready") return { kind: "added", id, missing: checked.missing };
+  await deleteDevice({ db, deviceId: id });
+  if (checked.kind === "failed") return { kind: "not-ready", cause: "failed", reason: checked.reason };
+  return { kind: "not-ready", cause: "off", reason: "" };
 }

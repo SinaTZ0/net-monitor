@@ -5,25 +5,15 @@ import { Alert, AlertDescription } from "#/components/primitive/alert/alert";
 import { Button } from "#/components/primitive/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
 import { Spinner } from "#/components/primitive/spinner/spinner";
+import { SETUP_SECTION_LABEL as SECTION_LABEL } from "#/lib/device-labels";
 import { formatNumber } from "#/lib/locale";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
-import type { SetupSection } from "#/orpc/setup/plan";
 import type { SetupPrepared } from "#/orpc/setup/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Plan =====*/
 // Step 2: what the switch is, the backup just taken, and the lines the setup would type, by section, as the switch
 // will show them (secrets hidden). What the switch already has is listed too, so the admin sees it was checked.
-
-const SECTION_LABEL: Record<SetupSection, () => string> = {
-  access: m.setup_section_access,
-  time: m.setup_section_time,
-  logging: m.setup_section_logging,
-  logins: m.setup_section_logins,
-  archive: m.setup_section_archive,
-  snmp: m.setup_section_snmp,
-  account: m.setup_section_account,
-};
 
 export function PlanView({
   deviceId,

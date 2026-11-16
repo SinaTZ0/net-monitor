@@ -3,9 +3,10 @@ import { rm } from "node:fs/promises";
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
+import { env } from "#/env.server";
 import { device, deviceStatus, link } from "#/db/schema";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
-import { changeSimConfig, saveSimConfig } from "#/sim/config.server";
+import { changeSimConfig, readSimExtras, saveSimConfig, writeSimExtras } from "#/sim/config.server";
 import { switchHostKeyFile, writeHostKey } from "#/sim/ssh.server";
 import {
   capturedLines,
@@ -56,6 +57,9 @@ const USAGE = `Usage: pnpm sim [command]
   ssh rekey <switch>      give the switch a new SSH host key, as a replaced switch would have; the archive
                           refuses it until an admin trusts it on /configs. Restart \`pnpm collector:sim\` after.
   ssh rekey <switch> off  back to the shared key
+  ssh account <name>      give the switch the monitor's own account (SWITCH_SSH_USER), as if typed by hand: a switch
+                          added with "Add" under this name then lets the monitor sign in. The switch needn't exist yet
+  ssh account <name> off  take it away again
 
 Every simulated switch takes admin / admin over SSH (an admin's own account, for /settings/setup) and has a shell with
 configuration mode.
@@ -65,6 +69,24 @@ Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm col
 .sim/configs/ (delete a file to start that switch over); the app reads them over SSH when it runs as \`pnpm dev:sim\`.
 
 A device is its name, a unique start of its name (s_413), or its address.`;
+
+/*------ The Monitor's Account ------*/
+/** Writes (or removes) the archive's account in the switch's extras, which the simulated SSH server checks first. */
+async function giveMonitorAccount({ name, off }: { name: string; off: boolean }): Promise<void> {
+  if (!env.SWITCH_SSH_USER || !env.SWITCH_SSH_PASSWORD) {
+    console.error("SWITCH_SSH_USER and SWITCH_SSH_PASSWORD aren't set: the monitor has no account to give.");
+    process.exit(1);
+  }
+  const extras = await readSimExtras(name);
+  if (off) delete extras.accounts[env.SWITCH_SSH_USER];
+  else extras.accounts[env.SWITCH_SSH_USER] = env.SWITCH_SSH_PASSWORD;
+  await writeSimExtras({ name, extras });
+  console.info(
+    off
+      ? `${name} no longer has the monitor's account ${env.SWITCH_SSH_USER}.`
+      : `${name} has the monitor's account ${env.SWITCH_SSH_USER} now.`,
+  );
+}
 
 /*------ Devices by Name ------*/
 type Row = { name: string; address: string };
@@ -243,9 +265,14 @@ switch (command) {
   }
   case "ssh": {
     const [action, target, off] = args;
-    if (action !== "rekey" || !target) {
+    if ((action !== "rekey" && action !== "account") || !target) {
       console.info(USAGE);
       process.exit(1);
+    }
+    if (action === "account") {
+      await giveMonitorAccount({ name: target, off: off === "off" });
+      await db.$client.end();
+      process.exit(0);
     }
     const { name } = deviceOf(target);
     if (off === "off") await rm(switchHostKeyFile(name), { force: true });

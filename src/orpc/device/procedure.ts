@@ -32,5 +32,5 @@ export const deviceCreateProcedure = base.device.create
   .handler(async ({ context, input, errors }) => {
     const result = await createDevice({ db: context.db, input });
     if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
-    return { id: result.id };
+    return result;
   });
