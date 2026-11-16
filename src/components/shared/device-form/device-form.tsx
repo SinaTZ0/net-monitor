@@ -160,7 +160,8 @@ function DeviceForm({
     create.mutate({
       name: values.name,
       mgmtIp: values.mgmtIp,
-      model: values.model,
+      // Setup reads the model from the switch's `show version`; the hidden field may still hold an earlier entry.
+      model: values.pending ? "" : values.model,
       kind: values.kind,
       buildingId: Number(values.buildingId),
       areaId: values.areaId === NONE ? null : Number(values.areaId),
@@ -345,21 +346,23 @@ function DeviceForm({
           hint: m.device_form_parent_hint(),
           control: select({ name: "parentDeviceId", items: parentItems, hint: true }),
         })}
-        {field({
-          name: "model",
-          label: m.device_field_model(),
-          hint: m.device_form_model_hint(),
-          control: (
-            <Input
-              id={fieldId("model")}
-              dir="ltr"
-              autoComplete="off"
-              spellCheck={false}
-              {...described("model", true)}
-              {...form.register("model")}
-            />
-          ),
-        })}
+        {/* A device that waits for setup gets its model from the switch, so only the others ask for it. */}
+        {!pending &&
+          field({
+            name: "model",
+            label: m.device_field_model(),
+            hint: m.device_form_model_hint(),
+            control: (
+              <Input
+                id={fieldId("model")}
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                {...described("model", true)}
+                {...form.register("model")}
+              />
+            ),
+          })}
         {toggle("pending", m.device_form_pending(), m.device_form_pending_hint())}
         {/* The setup page turns these on once the switch has the monitor's account and SNMP user. */}
         {!pending && toggle("snmpEnabled", m.device_form_snmp(), m.device_form_snmp_hint())}

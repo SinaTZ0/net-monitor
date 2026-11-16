@@ -261,7 +261,7 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
 | `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
 | `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
 | `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
-| `/settings/setup`         | Device setup (3.10): devices added but not set up yet; each one's setup page backs the switch up, adds the template's missing lines (4.1) and starts monitoring it. (admin)             |
+| `/settings/setup`         | Add device (3.10): devices added but not set up yet; each one's setup page backs the switch up, adds the template's missing lines (4.1) and starts monitoring it. (admin)               |
 | `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
 | `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
 
