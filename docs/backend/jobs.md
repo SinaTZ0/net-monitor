@@ -65,6 +65,34 @@ Without `db` the job is queued at once, on its own. That's right only when nothi
 
 A queued run starts within about two seconds, which is how often the workers ask the queue for work.
 
+`enqueue` returns the run's ID, or `null` when the queue dropped it (below).
+
+### Collapsing a Burst
+
+`options` passes pg-boss's send options through: `startAfter` (seconds from now, or a `Date`), `singletonKey` and
+`singletonSeconds`. With the job's `policy` set to `stately`, a run whose `singletonKey` matches one that is still
+waiting is dropped, and one that matches a run already going is queued after it. That turns a burst of the same request
+into one run (PLAN.md 3.5):
+
+```ts
+export const fetchConfigJob = defineJob({
+  name: "config.fetch",
+  schema: z.object({ deviceId: z.number().int() }),
+  policy: "stately",
+  run: async ({ deviceId }) => { … },
+});
+
+// Every CONFIG_I message: the first queues a fetch 90 s later, the rest until it starts are dropped.
+await fetchConfigJob.enqueue({
+  data: { deviceId },
+  options: { singletonKey: String(deviceId), startAfter: 90 },
+});
+```
+
+The policy is fixed when the queue is first created (the first `enqueue` or app start), and pg-boss can't change it
+afterwards: a job that needs another policy needs a new name. On a `standard` queue `singletonKey` drops nothing by
+itself; add `singletonSeconds` to allow one run per key in each window of that many seconds.
+
 ## Scheduled Jobs
 
 A job with `cron` is queued by pg-boss at those times, in UTC, with an empty payload:

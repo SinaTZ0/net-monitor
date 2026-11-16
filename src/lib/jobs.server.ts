@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 
 import { sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
+import type { QueuePolicy } from "pg-boss";
 import type { z } from "zod";
 
 import { db } from "#/db/client.server";
@@ -40,14 +41,34 @@ type JobSpec<Schema extends z.ZodType<object>> = {
   run: (data: z.infer<Schema>) => Promise<void>;
   /** A cron expression (`0 * * * *`, in UTC) for a job that runs on a schedule, with an empty payload. */
   cron?: string;
+  /**
+   * How many runs the queue holds at once (pg-boss's queue policy). `standard` (the default) holds any number;
+   * `stately` holds at most one waiting and one running per `singletonKey`, which is what collapses a burst of the
+   * same request into one run (`config.fetch` after a run of `CONFIG_I` messages). Scheduled jobs default to
+   * `stately`. Set when the queue is first created and never changed after: a job that needs another policy needs a
+   * new name.
+   */
+  policy?: Extract<QueuePolicy, "standard" | "short" | "singleton" | "stately" | "exclusive">;
   retryLimit?: number;
   expireInSeconds?: number;
+};
+
+/** How one run is queued: pg-boss's send options this app uses. */
+export type EnqueueOptions = {
+  /**
+   * Groups runs: on a queue whose `policy` isn't `standard`, a run with the key of one already waiting is dropped.
+   * With `singletonSeconds`, any queue takes at most one run per key in each window of that many seconds.
+   */
+  singletonKey?: string;
+  singletonSeconds?: number;
+  /** Runs no earlier than this: seconds from now, or a moment. A delay before a run lets a burst finish first. */
+  startAfter?: number | Date;
 };
 
 /** A job without its payload's type: what the registry (`src/jobs.server.ts`) and the workers hold. */
 export type RegisteredJob = Pick<
   JobSpec<z.ZodType<object>>,
-  "name" | "schema" | "cron" | "retryLimit" | "expireInSeconds"
+  "name" | "schema" | "cron" | "policy" | "retryLimit" | "expireInSeconds"
 > & {
   run: (data: never) => Promise<void>;
 };
@@ -56,8 +77,11 @@ export type Job<Schema extends z.ZodType<object>> = JobSpec<Schema> & {
   /**
    * Queues one run. With `db` set to a transaction, the job is queued only if that transaction commits, and exists
    * the moment it does: use it whenever the job follows from rows written there.
+   *
+   * @returns The run's ID, or `null` when `options` made the queue drop it (a run with its `singletonKey` was
+   * already waiting).
    */
-  enqueue: (input: { data: z.infer<Schema>; db?: Database }) => Promise<void>;
+  enqueue: (input: { data: z.infer<Schema>; db?: Database; options?: EnqueueOptions }) => Promise<string | null>;
 };
 
 /**
@@ -67,11 +91,14 @@ export type Job<Schema extends z.ZodType<object>> = JobSpec<Schema> & {
 export function defineJob<Schema extends z.ZodType<object>>(spec: JobSpec<Schema>): Job<Schema> {
   const job: Job<Schema> = {
     ...spec,
-    async enqueue({ data, db: transaction }) {
+    async enqueue({ data, db: transaction, options }) {
       const payload = spec.schema.parse(data);
       const boss = await started();
       await ensureQueue(boss, job);
-      await boss.send(spec.name, payload, transaction ? { db: fromDrizzle(transaction, sql) } : undefined);
+      return boss.send(spec.name, payload, {
+        ...options,
+        ...(transaction ? { db: fromDrizzle(transaction, sql) } : {}),
+      });
     },
   };
   return job;
@@ -129,7 +156,7 @@ async function ensureQueue(boss: PgBoss, job: RegisteredJob): Promise<void> {
   await boss.createQueue(job.name, {
     ...queueOptions(job),
     // A scheduled job has one run waiting and one going at most: a slow run isn't joined by the next hour's.
-    policy: job.cron ? "stately" : "standard",
+    policy: job.policy ?? (job.cron ? "stately" : "standard"),
   });
   known.add(job.name);
 }
