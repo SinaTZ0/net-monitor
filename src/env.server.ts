@@ -38,6 +38,12 @@ const envSchema = z.object({
   // Development without the switches (PLAN.md 6): the collector asks the simulated network (`src/sim/`) instead of
   // pinging. Refused in production, where it would show a made-up network as the real one.
   SIM_NETWORK: z.stringbool().default(false),
+  // The read-only key in the wall screen's link (`/tv?token=…`, PLAN.md 3.7). Empty turns `/tv` off; changing it
+  // revokes every link handed out. Letters, digits and `-._~`, so it fits in a URL as it is.
+  TV_TOKEN: z
+    .string()
+    .regex(/^([A-Za-z0-9._~-]{32,})?$/, "empty, or at least 32 letters, digits or -._~")
+    .default(""),
 });
 
 /*===== Validation =====*/

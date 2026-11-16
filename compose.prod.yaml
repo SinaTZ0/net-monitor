@@ -78,6 +78,7 @@ services:
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/app
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       BETTER_AUTH_URL: ${SITE_SCHEME:-https}://${DOMAIN}
+      TV_TOKEN: ${TV_TOKEN:-}
       # Seconds the server gives open requests to finish after SIGTERM, before it closes them (srvx; 5 by default,
       # which cuts a slow request off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
       SERVER_SHUTDOWN_TIMEOUT: 25

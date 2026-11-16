@@ -6,7 +6,7 @@ import { authErrors } from "#/orpc/middleware/auth/auth.errors";
 
 /*===== Schemas =====*/
 /** Whether the collector is running, for the "data is stale" banner (PLAN.md 3.1). */
-const collectorStatusSchema = z.object({
+export const collectorStatusSchema = z.object({
   /** Its last heartbeat; null when it has never run against this database. */
   lastHeartbeatAt: z.date().nullable(),
   /** No heartbeat for longer than `COLLECTOR_STALE_MS`, or none at all: states and traffic on the map are old. */

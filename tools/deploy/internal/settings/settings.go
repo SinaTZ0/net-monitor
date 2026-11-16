@@ -72,6 +72,8 @@ var Registry = []Setting{
 	{"NPM_REGISTRY", "registry", Stack},
 	{"POSTGRES_PASSWORD", "secret:32", Stack},
 	{"BETTER_AUTH_SECRET", "secret:32:32", Stack},
+	// Optional: empty turns the wall screen (`/tv`) off; the app refuses a value shorter than 32 characters.
+	{"TV_TOKEN", "optional", Stack},
 	// Overrides `compose.prod.yaml` reads but the example leaves out; Compose has a default for each.
 	{"LOG_SLOW_REQUEST_MS", "int", Stack},
 	{"LOG_SLOW_QUERY_MS", "int", Stack},

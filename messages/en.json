@@ -14,7 +14,7 @@
   "site_name": "Network Monitor",
   "site_description": "A live map, events and a configuration archive for the network's switches.",
   "nav_main": "Main menu",
-  "nav_home": "Home",
+  "nav_home": "Map",
   "nav_sign_in": "Sign in",
   "nav_account": "Account",
   "nav_sign_out": "Sign out",
@@ -26,7 +26,6 @@
   "root_not_found_details": "The page you're looking for doesn't exist or has moved.",
   "root_error_retry": "Try again",
   "root_go_home": "Go to the home page",
-  "home_intro": "The network map, events and switch configuration versions will appear here.",
   "auth_title": "Sign in",
   "auth_heading": "Sign in",
   "auth_email_label": "Email",
@@ -45,5 +44,97 @@
   ],
   "auth_error_invalid_credentials": "The email or password is incorrect.",
   "auth_error_account_blocked": "This account has been blocked.",
-  "auth_error_unknown": "The request didn't go through. Check your internet connection and try again."
+  "auth_error_unknown": "The request didn't go through. Check your internet connection and try again.",
+  "campus_title": "Network map",
+  "campus_empty": "No buildings yet.",
+  "campus_no_devices": "No devices",
+  "campus_all_up": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "All up · {countText} in total"
+      }
+    }
+  ],
+  "campus_waiting": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} not checked yet"
+      }
+    }
+  ],
+  "campus_problems": [
+    {
+      "declarations": [
+        "input count",
+        "local countText = count: number",
+        "input total",
+        "local totalText = total: number"
+      ],
+      "match": {
+        "": "{countText} of {totalText} with a problem"
+      }
+    }
+  ],
+  "campus_switches": "Switches",
+  "campus_aps": "Access points",
+  "campus_links_title": "Links between buildings",
+  "collector_stale_title": "The data is out of date",
+  "collector_stale_since": "The collector hasn't reported since {time}, so the states shown are from then.",
+  "collector_stale_never": "The collector hasn't run yet, so there are no states to show.",
+  "collector_last_round": "Last checked {time}",
+  "device_state_up": "Up",
+  "device_state_down": "Down",
+  "device_state_unreachable": "Unreachable",
+  "device_state_degraded": "Degraded",
+  "device_state_unknown": "Unknown",
+  "device_kind_switch": "Switch",
+  "device_kind_ap": "Access point",
+  "device_kind_core": "Core switch",
+  "device_kind_other": "Other device",
+  "device_field_state": "State",
+  "device_field_since": "Since",
+  "device_field_rtt": "Response time",
+  "device_rtt_ms": "{ms} ms",
+  "device_field_last_ping": "Last ping",
+  "device_field_address": "IP address",
+  "device_field_place": "Location",
+  "device_field_parent": "Upstream device",
+  "device_field_model": "Model",
+  "device_field_os": "OS version",
+  "device_links_title": "Links",
+  "map_page_description": "A live map of the building's switches and links.",
+  "map_back_to_campus": "All buildings",
+  "map_buildings_nav": "Buildings",
+  "map_summary": "Device states",
+  "map_side_south": "South",
+  "map_side_north": "North",
+  "map_device_label": "{name}, {state}",
+  "map_core_short": "core",
+  "map_core_port_label": "Core switch {name}, port {port}, {state}",
+  "map_building_link_label": "To {building}: {name}, {state}",
+  "map_controls": "Map controls",
+  "map_zoom_in": "Zoom in",
+  "map_zoom_out": "Zoom out",
+  "map_fit_view": "Fit the map",
+  "map_legend_title": "Map legend",
+  "map_legend_chain": "Switch to switch",
+  "map_legend_uplink": "To the core",
+  "map_legend_ap": "To an access point",
+  "map_legend_problem": "An end down or unreachable",
+  "map_filter_aps": "Access points",
+  "map_filter_problems": "Problems only",
+  "map_edit_start": "Arrange",
+  "map_edit_hint": "Drag devices and floors; resize a floor from its corners.",
+  "map_edit_cancel": "Cancel",
+  "map_edit_save": "Save layout",
+  "map_saved": "Layout saved.",
+  "map_save_failed": "Couldn't save the layout. Try again.",
+  "tv_title": "Wall screen",
+  "tv_missing_title": "This screen's link is incomplete",
+  "tv_missing_details": "This page opens with a link that holds the screen's key. Ask the system's administrator for it.",
+  "tv_denied_title": "This screen's link doesn't work",
+  "tv_denied_details": "Its key is wrong or has been revoked. Ask the system's administrator for a new link.",
+  "tv_offline": "Can't reach the server; showing the last data received."
 }

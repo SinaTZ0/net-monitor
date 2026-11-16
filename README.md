@@ -93,6 +93,18 @@ which the collector reads every round. The seed only adds and updates: devices f
 the database first (`pnpm db:reset`, then `pnpm db:seed`) to start from the simulated network alone. SNMP, syslog and
 the config fetch get their simulation in the phases that add them (PLAN.md 6).
 
+## Map and Wall Screen
+
+`/` is the campus: each building's device counts by state and the links between buildings. `/map/<id>` is a
+building's React Flow map (`src/components/shared/building-map/`): floors as boxes, switches and APs with their state,
+links between their ports, and the core as small port tags beside each switch, like the draw.io diagram. Both poll
+every 10 s and show a banner when the collector has gone quiet. Saved positions come from the topology file or from an
+admin's Arrange mode; what has none (a new building, a new switch) is laid out automatically.
+
+`/tv?token=<TV_TOKEN>` shows every building's map on a wall screen without signing in, read-only; add `&rotate=30` to
+show one building at a time, 30 s each. It is off while `TV_TOKEN` is empty, and changing the token revokes every link
+handed out (`openssl rand -hex 24` makes one).
+
 ## Layout
 
 ```text

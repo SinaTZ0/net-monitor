@@ -617,6 +617,12 @@ with `fping` installed), like the app. `collector.status` is ready for the stale
 
 ### Phase 3 — Map v1: status (2–3 d)
 
+**Status (2026-11-16):** built against the simulated network (6). `map.campus`, `map.snapshot` and the admin's
+`map.savePositions`; the campus page (`/`), the building map (`/map/$buildingId`, React Flow) with the device sheet,
+filters (APs, problems only), Arrange mode, legend and stale banner; and `/tv` with `TV_TOKEN` (`tv.view`). A core
+without a saved position is drawn as port tags beside each switch, like the diagram's "core NN" boxes, and the link
+between the two cores as a pair of tags above each map. Still open: the exit check against the real network.
+
 - `map.snapshot` procedure (contract-first, viewer role).
 - Campus page (two buildings with health summaries and the inter-building link) and the per-building React Flow
   page: floor groups, switch/AP/core/external nodes, plain edges, state colours, legend, last-updated, stale banner,

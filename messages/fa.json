@@ -14,7 +14,7 @@
   "site_name": "پایش شبکه",
   "site_description": "نقشه‌ی زنده، رویدادها و آرشیو پیکربندی سوییچ‌های شبکه.",
   "nav_main": "منوی اصلی",
-  "nav_home": "خانه",
+  "nav_home": "نقشه",
   "nav_sign_in": "ورود",
   "nav_account": "حساب کاربری",
   "nav_sign_out": "خروج",
@@ -26,7 +26,6 @@
   "root_not_found_details": "صفحه‌ای که دنبالش هستید وجود ندارد یا جابه‌جا شده است.",
   "root_error_retry": "دوباره امتحان کنید",
   "root_go_home": "رفتن به صفحهٔ اصلی",
-  "home_intro": "نقشه‌ی شبکه، رویدادها و نسخه‌های پیکربندی سوییچ‌ها به‌زودی اینجا نمایش داده می‌شوند.",
   "auth_title": "ورود",
   "auth_heading": "ورود",
   "auth_email_label": "ایمیل",
@@ -45,5 +44,97 @@
   ],
   "auth_error_invalid_credentials": "ایمیل یا رمز عبور درست نیست.",
   "auth_error_account_blocked": "این حساب مسدود شده است.",
-  "auth_error_unknown": "درخواست انجام نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید."
+  "auth_error_unknown": "درخواست انجام نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.",
+  "campus_title": "نقشهٔ شبکه",
+  "campus_empty": "هنوز ساختمانی ثبت نشده است.",
+  "campus_no_devices": "دستگاهی ندارد",
+  "campus_all_up": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "همه برقرار · {countText} دستگاه"
+      }
+    }
+  ],
+  "campus_waiting": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه هنوز بررسی نشده"
+      }
+    }
+  ],
+  "campus_problems": [
+    {
+      "declarations": [
+        "input count",
+        "local countText = count: number",
+        "input total",
+        "local totalText = total: number"
+      ],
+      "match": {
+        "": "{countText} از {totalText} دستگاه مشکل دارند"
+      }
+    }
+  ],
+  "campus_switches": "سوئیچ‌ها",
+  "campus_aps": "اکسس‌پوینت‌ها",
+  "campus_links_title": "ارتباط ساختمان‌ها",
+  "collector_stale_title": "اطلاعات به‌روز نیست",
+  "collector_stale_since": "جمع‌آورنده از {time} گزارشی نفرستاده است؛ وضعیت‌ها مربوط به همان زمان‌اند.",
+  "collector_stale_never": "جمع‌آورنده هنوز اجرا نشده است؛ وضعیتی برای نمایش نیست.",
+  "collector_last_round": "آخرین بررسی: {time}",
+  "device_state_up": "برقرار",
+  "device_state_down": "قطع",
+  "device_state_unreachable": "دور از دسترس",
+  "device_state_degraded": "دارای اختلال",
+  "device_state_unknown": "نامعلوم",
+  "device_kind_switch": "سوئیچ",
+  "device_kind_ap": "اکسس‌پوینت",
+  "device_kind_core": "سوئیچ هسته",
+  "device_kind_other": "دستگاه دیگر",
+  "device_field_state": "وضعیت",
+  "device_field_since": "از زمان",
+  "device_field_rtt": "زمان پاسخ",
+  "device_rtt_ms": "{ms} میلی‌ثانیه",
+  "device_field_last_ping": "آخرین پینگ",
+  "device_field_address": "نشانی IP",
+  "device_field_place": "محل",
+  "device_field_parent": "دستگاه بالادستی",
+  "device_field_model": "مدل",
+  "device_field_os": "نسخهٔ سیستم‌عامل",
+  "device_links_title": "اتصال‌ها",
+  "map_page_description": "نقشهٔ زندهٔ سوئیچ‌ها و اتصال‌های ساختمان.",
+  "map_back_to_campus": "همهٔ ساختمان‌ها",
+  "map_buildings_nav": "ساختمان‌ها",
+  "map_summary": "وضعیت دستگاه‌ها",
+  "map_side_south": "جنوب",
+  "map_side_north": "شمال",
+  "map_device_label": "{name}، {state}",
+  "map_core_short": "هسته",
+  "map_core_port_label": "پورت {port} سوئیچ هستهٔ {name}، {state}",
+  "map_building_link_label": "به {building}: {name}، {state}",
+  "map_controls": "کنترل‌های نقشه",
+  "map_zoom_in": "بزرگ‌نمایی",
+  "map_zoom_out": "کوچک‌نمایی",
+  "map_fit_view": "نمایش کل نقشه",
+  "map_legend_title": "راهنمای نقشه",
+  "map_legend_chain": "سوئیچ به سوئیچ",
+  "map_legend_uplink": "به هسته",
+  "map_legend_ap": "به اکسس‌پوینت",
+  "map_legend_problem": "یک سر قطع یا دور از دسترس",
+  "map_filter_aps": "اکسس‌پوینت‌ها",
+  "map_filter_problems": "فقط مشکل‌ها",
+  "map_edit_start": "چیدمان",
+  "map_edit_hint": "دستگاه‌ها و طبقه‌ها را بکشید؛ اندازهٔ طبقه از گوشه‌هایش عوض می‌شود.",
+  "map_edit_cancel": "انصراف",
+  "map_edit_save": "ذخیرهٔ چیدمان",
+  "map_saved": "چیدمان ذخیره شد.",
+  "map_save_failed": "چیدمان ذخیره نشد. دوباره تلاش کنید.",
+  "tv_title": "نمایشگر دیواری",
+  "tv_missing_title": "پیوند نمایشگر کامل نیست",
+  "tv_missing_details": "این صفحه با پیوندی که کلید نمایشگر را دارد باز می‌شود. پیوند را از مدیر سامانه بگیرید.",
+  "tv_denied_title": "پیوند نمایشگر معتبر نیست",
+  "tv_denied_details": "کلید این پیوند اشتباه است یا باطل شده است. پیوند تازه را از مدیر سامانه بگیرید.",
+  "tv_offline": "ارتباط با سرور برقرار نیست؛ آخرین داده‌های دریافت‌شده نمایش داده می‌شوند."
 }

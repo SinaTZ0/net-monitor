@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/vazirmatn";
+/* In the base layer, so utility classes on the map's nodes win over React Flow's defaults. */
+@import "@xyflow/react/dist/style.css" layer(base);
 
 /* Tailwind skips gitignored files, and design studies are gitignored (the `design-study` skill). */
 @source "./routes/design_study";
@@ -61,6 +63,9 @@
 
   /* Layout: `max-w-site` is the 1200px content width */
   --container-site: 75rem;
+  /* The building map's canvas: the window's height below the page's header and tools, never shorter than 32rem */
+  --spacing-map-canvas: calc(100svh - 16rem);
+  --spacing-map-canvas-min: 32rem;
 }
 
 /* Under 600px the three largest styles drop one step. Overriding the variables here, instead of pairing breakpoint
@@ -257,6 +262,85 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.542 0.034 322.5);
+}
+
+/*===== Building Map =====*/
+
+/* The links' colours by kind, from the draw.io diagram: blue between switches, orange to the core, purple to an AP.
+   React Flow's own colours follow the theme's tokens. */
+:root {
+  --map-link-chain: #2563eb;
+  --map-link-uplink: #d97706;
+  --map-link-ap: #9333ea;
+}
+.dark {
+  --map-link-chain: #60a5fa;
+  --map-link-uplink: #fbbf24;
+  --map-link-ap: #c084fc;
+}
+
+.react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-width: 2;
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--accent);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
+  --xy-resize-background-color: var(--ring);
+}
+
+/* React Flow turns pointer events off on nodes that are neither selectable nor draggable, which is every node outside
+   Arrange mode, and its inline style needs `!important` to beat. Devices and stubs hold their own buttons; floors stay
+   off, so dragging across a floor still pans the map. */
+.react-flow__node-device,
+.react-flow__node-stub {
+  pointer-events: all !important;
+}
+
+.map-edge-chain .react-flow__edge-path {
+  stroke: var(--map-link-chain);
+}
+.map-edge-uplink .react-flow__edge-path {
+  stroke: var(--map-link-uplink);
+}
+.map-edge-ap .react-flow__edge-path {
+  stroke: var(--map-link-ap);
+}
+/* A link with an end down, unreachable or degraded: red and dashed, so it doesn't rely on colour alone. */
+.map-edge-problem .react-flow__edge-path {
+  stroke: var(--destructive);
+  stroke-dasharray: 6 4;
+}
+
+/* A port's number on a node's edge, like the diagram's small port tags. */
+.react-flow__handle.map-port {
+  top: var(--port-offset, 50%);
+  width: auto;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding-inline: 0.1875rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 45%, transparent);
+  border-radius: 0.1875rem;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.react-flow__handle.map-port-bare {
+  min-width: 0;
+  width: 0.375rem;
+  height: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 /*===== Base =====*/

@@ -1,0 +1,129 @@
+import type { Database } from "#/db/client.server";
+import type { DeviceState } from "#/lib/network-constants";
+import type { Campus, MapSnapshot, SavePositionsInput, StateCounts } from "#/orpc/map/contract";
+import { toMapArea, toMapDevice, toMapLink } from "#/orpc/map/mapper";
+import {
+  countDeviceStates,
+  findAreas,
+  findBuildingDevices,
+  findBuildings,
+  findDevicesByIds,
+  findInterBuildingLinks,
+  findLinksOf,
+  updateAreaBox,
+  updateDevicePosition,
+} from "#/orpc/map/repository";
+
+/*===== Campus =====*/
+function emptyCounts(): StateCounts {
+  return { unknown: 0, up: 0, down: 0, unreachable: 0, degraded: 0 };
+}
+
+/** Every building's health in numbers, and the links between buildings (PLAN.md 3.7, the `/` campus view). */
+export async function readCampus({ db }: { db: Database }): Promise<Campus> {
+  const [buildings, counts, links] = await Promise.all([
+    findBuildings({ db }),
+    countDeviceStates({ db }),
+    findInterBuildingLinks({ db }),
+  ]);
+
+  const summaries = new Map(buildings.map((row) => [row.id, { ...row, switches: emptyCounts(), aps: emptyCounts() }]));
+  for (const row of counts) {
+    const summary = summaries.get(row.buildingId);
+    if (!summary) continue;
+    const group = row.kind === "ap" ? summary.aps : summary.switches;
+    group[(row.state ?? "unknown") as DeviceState] += row.count;
+  }
+
+  return {
+    buildings: [...summaries.values()],
+    links: links.map((row) => ({
+      id: row.id,
+      a: {
+        deviceId: row.aDeviceId,
+        deviceName: row.aName,
+        buildingId: row.aBuildingId,
+        port: row.aPort,
+        state: (row.aState ?? "unknown") as DeviceState,
+      },
+      b: {
+        deviceId: row.bDeviceId,
+        deviceName: row.bName,
+        buildingId: row.bBuildingId,
+        port: row.bPort,
+        state: (row.bState ?? "unknown") as DeviceState,
+      },
+    })),
+  };
+}
+
+/*===== Snapshot =====*/
+type SnapshotResult = { kind: "success"; snapshot: MapSnapshot } | { kind: "not-found" };
+
+/**
+ * One building's map in one call (PLAN.md 3.7): its floors, its devices with their states, the links that touch them,
+ * and the other buildings' devices at the far end of those links.
+ */
+export async function readMapSnapshot({
+  db,
+  buildingId,
+}: {
+  db: Database;
+  buildingId: number;
+}): Promise<SnapshotResult> {
+  const buildings = await findBuildings({ db });
+  const current = buildings.find((row) => row.id === buildingId);
+  if (!current) return { kind: "not-found" };
+
+  const [areas, devices] = await Promise.all([findAreas({ db, buildingId }), findBuildingDevices({ db, buildingId })]);
+  const ids = new Set(devices.map((row) => row.id));
+  const links = ids.size > 0 ? await findLinksOf({ db, deviceIds: [...ids] }) : [];
+
+  const foreignIds = [
+    ...new Set(links.flatMap((row) => [row.aDeviceId, row.bDeviceId]).filter((id) => id !== null && !ids.has(id))),
+  ] as number[];
+  const foreign = foreignIds.length > 0 ? await findDevicesByIds({ db, ids: foreignIds }) : [];
+
+  return {
+    kind: "success",
+    snapshot: {
+      building: current,
+      buildings,
+      areas: areas.map(toMapArea),
+      devices: [...devices, ...foreign].map(toMapDevice),
+      links: links.map(toMapLink),
+    },
+  };
+}
+
+/** Every building's snapshot, in the campus order (the wall screen, `tv.view`). */
+export async function readAllMapSnapshots({ db }: { db: Database }): Promise<MapSnapshot[]> {
+  const buildings = await findBuildings({ db });
+  const results = await Promise.all(buildings.map((building) => readMapSnapshot({ db, buildingId: building.id })));
+  // A building deleted between the two reads is left out.
+  return results.flatMap((result) => (result.kind === "success" ? [result.snapshot] : []));
+}
+
+/*===== Save Positions =====*/
+/**
+ * Stores where an admin arranged a building's floors and devices. Rows of other buildings in the input are skipped,
+ * so a crafted request can't move another building's map through this one's id.
+ */
+export async function saveMapPositions({
+  db,
+  input,
+}: {
+  db: Database;
+  input: SavePositionsInput;
+}): Promise<{ kind: "success" } | { kind: "not-found" }> {
+  const buildings = await findBuildings({ db });
+  if (!buildings.some((row) => row.id === input.buildingId)) return { kind: "not-found" };
+
+  await db.transaction(async (tx) => {
+    for (const box of input.areas) await updateAreaBox({ db: tx, buildingId: input.buildingId, box });
+    for (const position of input.devices) {
+      await updateDevicePosition({ db: tx, buildingId: input.buildingId, position });
+    }
+  });
+  return { kind: "success" };
+}

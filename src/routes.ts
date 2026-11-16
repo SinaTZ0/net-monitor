@@ -35,12 +35,17 @@ function designStudies(place: StudyPlace) {
 export const routes = rootRoute("__root.tsx", [
   layout("site_layout/site-layout.tsx", [
     route("/auth", "auth/auth.tsx"),
-    layout("app_layout/app-layout.tsx", [index("home/home.tsx")]),
+    layout("app_layout/app-layout.tsx", [
+      index("home/home.tsx"),
+      route("/map/$buildingId", "map_buildingId/map-building-id.tsx"),
+    ]),
     ...designStudies("site"),
     // Last, and for every address nothing above answers: a 404 inside the site's header and footer.
     route("/$", "not_found/not-found.tsx"),
   ]),
   ...designStudies("bare"),
+  // The wall screen: outside the site's layout (no header, no sign-in), signed in by the key in its link.
+  route("/tv", "tv/tv.tsx"),
 
   /*===== Server Routes =====*/
   // No component: each answers HTTP requests itself (`server.handlers`).
