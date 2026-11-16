@@ -6,6 +6,7 @@ import {
   configFetchNowProcedure,
   configOverviewProcedure,
   configTextProcedure,
+  configTrustHostKeyProcedure,
 } from "#/orpc/config/procedure";
 import { deviceDetailProcedure, deviceListProcedure } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
@@ -43,6 +44,7 @@ export const router = implementer.router({
     diff: configDiffProcedure,
     text: configTextProcedure,
     fetchNow: configFetchNowProcedure,
+    trustHostKey: configTrustHostKeyProcedure,
     fetchAll: configFetchAllProcedure,
   },
   device: {

@@ -7,7 +7,7 @@ import { diffArrays } from "diff";
 
 /*===== Normalization =====*/
 /**
- * Lines IOS writes that differ between two reads of the same config: the size header, the change and save stamps
+ * Lines IOS writes that differ between two reads of the same config: the size headers, the change and save stamps
  * (a `write memory` alone would make a new version), and the NTP drift correction, which moves on its own.
  */
 const VOLATILE_LINES = [
@@ -17,6 +17,8 @@ const VOLATILE_LINES = [
   /^! NVRAM config last updated at /,
   /^! No configuration change since last restart/,
   /^ntp clock-period \d+$/,
+  // `show startup-config`'s own header, so a saved config reads the same as the running one.
+  /^Using \d+ out of \d+ bytes/,
 ];
 
 /**

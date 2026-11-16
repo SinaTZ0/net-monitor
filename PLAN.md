@@ -222,8 +222,11 @@ out automatically.
 - The notification for a config change links to the diff page and includes a short summary (`+5 −2 lines`) and the
   commands from CFGLOG.
 - **Nightly `config.fetch-all`** (cron) catches changes whose syslog was lost, and any config drift.
-- Also flags **unsaved changes** (running ≠ startup): optional, via `show archive config differences` or
-  comparing `show startup-config`, in Phase 8.
+- Also flags **unsaved changes** (running ≠ startup) by comparing `show startup-config`, normalized the same way
+  (plus its `Using N out of M bytes` header). Done in Phase 8: the nightly fetch alerts (`config_unsaved`), not the
+  fetch after a change, which finds it unsaved as a rule. An account that may not read it leaves the state unknown.
+- **Host keys**: pinned on the first fetch that works (trust on first use). A switch offering another key isn't read
+  until an admin trusts it; `ssh_host_key_changed` once per new key (Phase 8).
 - Credentials: env vars (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD` or a key). Never in the DB, never logged.
 - The switches run IOS 15.0, which only offers old SSH algorithms. Verified with `ssh2` (pure JS, no native
   binding) against s_111 on 2026-11-16: `kex: diffie-hellman-group14-sha1`, `serverHostKey: ssh-rsa`,
@@ -694,7 +697,7 @@ notification links to `/configs/<id>?event=<id>`, which opens the version holdin
 sent at once with the commands rather than held for the diff's line counts. `/configs` (switches, last change, last
 fetch and its error) and `/configs/$deviceId` (versions with who changed what, diff against the previous or any version,
 whole file, download; secrets masked with a keyed fingerprint unless shown) are admin-only. New env:
-`SWITCH_SSH_PASSWORD` (app; deploy registry `password:16`). Host keys are not pinned (Phase 8). Still open: the exit
+`SWITCH_SSH_PASSWORD` (app; deploy registry `password:16`). Host keys are pinned since Phase 8. Still open: the exit
 check against the real test switch, and whether `nmon` needs `view full` (PLAN 9).
 
 - `config.fetch` job (one per device per burst, see 3.5), normalization, hash, versions; `config.fetch-all` nightly; manual "fetch now"
@@ -720,9 +723,15 @@ check against the real test switch, and whether `nmon` needs `view full` (PLAN 9
 
 ### Phase 8 — Hardening and polish (ongoing, pick by need)
 
+**Status (2026-11-16, on the simulated network):** done: the app exits on SIGTERM (it stops its job workers and the
+pool; before, Docker killed it after 30 s); unsaved-config detection (each fetch reads `show startup-config`, the page
+diffs it, the nightly fetch alerts with `config_unsaved`); SSH host keys pinned on first use (`ssh_host_key_changed`
+once per new key, "Trust the new key" on `/configs/$deviceId`). Real-network checks: that `show startup-config` and
+`show running-config` normalize to the same text on a saved switch (9, 22), and that `nmon-ssh` may read it.
+
 - Live push (LISTEN/NOTIFY → SSE) instead of polling.
-- Unsaved-config detection (running ≠ startup) as an alert.
-- Pin each switch's SSH host key on first fetch (trust on first use) and alert when it changes.
+- ~~Unsaved-config detection (running ≠ startup) as an alert.~~ Done.
+- ~~Pin each switch's SSH host key on first fetch (trust on first use) and alert when it changes.~~ Done.
 - Availability report per device per month.
 - Drawing links on the map in edit mode.
 - Per-user TACACS+/RADIUS on the switches, so the audit log shows real people instead of a shared `admin`.
@@ -826,6 +835,9 @@ Following the template's rule (small, consequential tests):
 21. **192.168.94.254**: the dev PC (`192.168.94.253`) reaches the switches as `.94.254`. What is that box (NAT
     router / firewall)? The monitor server must not end up hidden behind the same address, or its traffic can't be
     told apart from the admin host's.
+22. **`show startup-config` for `nmon-ssh`**: IOS gives it to level 15 by default. A lower `<N>` needs
+    `privilege exec level <N> show startup-config`, or unsaved changes stay unknown. Check on the test switch (read
+    only) that a saved switch's startup-config and running-config normalize to the same text.
 
 ## 10. Later (not v1)
 

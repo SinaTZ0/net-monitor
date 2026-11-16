@@ -95,6 +95,24 @@ export function renderEvent({
     case "config_saved":
       lines.push(m.notify_config_saved({ device }, o), actor);
       break;
+    case "config_unsaved":
+      lines.push(
+        m.notify_config_unsaved({ device }, o),
+        m.notify_unsaved_lines(
+          { added: number.format(asNumber(data.added)), removed: number.format(asNumber(data.removed)) },
+          o,
+        ),
+      );
+      break;
+    case "ssh_host_key_changed": {
+      const pinned = asString(data.pinned);
+      lines.push(
+        m.notify_host_key_changed({ device }, o),
+        pinned ? m.notify_host_key_pinned({ key: pinned }, o) : null,
+        m.notify_host_key_offered({ key: asString(data.offered) }, o),
+      );
+      break;
+    }
     case "device_down":
       lines.push(m.notify_device_down({ device }, o));
       break;
@@ -133,12 +151,17 @@ export function renderEvent({
   if (event.type !== "daily_report") lines.push(time.format(event.at));
   if (origin) {
     const prefix = locale === "fa" ? "" : `/${locale}`;
-    // A configuration change opens its diff (the version holding it is fetched about 90 s after the change).
+    // A configuration change opens its diff (the version holding it is fetched about 90 s after the change), unsaved
+    // changes their diff against the startup-config, and a changed SSH key the page that trusts it.
     const path = !event.device
       ? "/events"
       : event.type === "config_changed"
         ? `/configs/${event.device.id}?event=${event.id}`
-        : `/devices/${event.device.id}`;
+        : event.type === "config_unsaved"
+          ? `/configs/${event.device.id}?from=startup`
+          : event.type === "ssh_host_key_changed"
+            ? `/configs/${event.device.id}`
+            : `/devices/${event.device.id}`;
     lines.push(`${origin}${prefix}${path}`);
   }
   return lines.filter((line): line is string => line !== null && line !== "").join("\n");

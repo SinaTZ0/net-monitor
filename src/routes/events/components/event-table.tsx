@@ -85,11 +85,11 @@ export function EventTable({ events, isAdmin }: { events: EventRow[]; isAdmin: b
                   ) : (
                     details
                   )}
-                  {isAdmin && row.type === "config_changed" && row.device && (
+                  {isAdmin && (row.type === "config_changed" || row.type === "config_unsaved") && row.device && (
                     <Link
                       to="/configs/$deviceId"
                       params={{ deviceId: String(row.device.id) }}
-                      search={{ event: row.id }}
+                      search={row.type === "config_unsaved" ? { from: "startup" } : { event: row.id }}
                       className="mt-1 block w-fit rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       {m.events_view_diff()}

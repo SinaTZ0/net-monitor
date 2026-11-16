@@ -7,8 +7,11 @@ import { z } from "zod";
 export const configSearchSchema = z.object({
   /** The newer version shown; the one holding `event`, else the latest, when absent. */
   to: z.int().positive().optional().catch(undefined),
-  /** The older side; the version before `to` when absent. */
-  from: z.int().positive().optional().catch(undefined),
+  /** The older side; the version before `to` when absent, or the saved startup-config (the unsaved-changes link). */
+  from: z
+    .union([z.int().positive(), z.literal("startup")])
+    .optional()
+    .catch(undefined),
   /** A configuration-change event (the notification's link): its version is shown. */
   event: z.int().positive().optional().catch(undefined),
   /** Every line, not only the changes and the lines around them. */

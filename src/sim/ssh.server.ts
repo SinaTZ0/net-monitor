@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 import type { Logger } from "pino";
 import ssh2 from "ssh2";
@@ -8,7 +9,7 @@ import type { Server } from "ssh2";
 import type { Database } from "#/db/client.server";
 import { device } from "#/db/schema";
 import type { SshCredentials } from "#/orpc/config/ssh.server";
-import { readSimConfig, showRunningConfig } from "#/sim/config.server";
+import { readSimConfig, readSimStartup, showRunningConfig, showStartupConfig } from "#/sim/config.server";
 import { reachableDevices } from "#/sim/network";
 import { SIM_SSH_BASE_PORT } from "#/sim/ssh-target";
 import { readSimOutages, readSimState } from "#/sim/state.server";
@@ -18,10 +19,14 @@ import { failedLines, loginLines, sendSimSyslog } from "#/sim/syslog.server";
 // The simulated switches answer the config archive's SSH (PLAN.md 6): one ssh2 server per switch with `sshEnabled`, on
 // 127.0.0.1, port `SIM_SSH_BASE_PORT + device id` (`simSshTarget`), offering only the old algorithms IOS 15.0 does.
 // They take the archive's account (`SWITCH_SSH_USER` / `SWITCH_SSH_PASSWORD`), log the login as syslog the way a switch
-// would, and print `.sim/configs/<name>.cfg` for `show running-config`. A switch `pnpm sim` turned off (or one behind
-// it) drops the connection.
+// would, and print `.sim/configs/<name>.cfg` for `show running-config` (and `<name>.startup.cfg` for
+// `show startup-config`). A switch `pnpm sim` turned off (or one behind it) drops the connection.
+//
+// Every switch shares one host key, except one `pnpm sim ssh rekey` gave a key of its own (as a replaced switch would
+// have): the archive then refuses it until an admin trusts the new key.
 
 const HOST_KEY_FILE = ".sim/ssh_host_rsa_key";
+export const switchHostKeyFile = (name: string) => `.sim/ssh_host_keys/${name}`;
 
 /** IOS 15.0 on a 2960 (s_111, 2026-11-16): the archive's client must still speak these. */
 const IOS_ALGORITHMS = {
@@ -32,19 +37,28 @@ const IOS_ALGORITHMS = {
   compress: ["none" as const],
 };
 
-/** One host key for every simulated switch, kept between runs. */
-async function hostKey(): Promise<string> {
+/** A new RSA host key, written to `path` (PEM, PKCS#1, as ssh2 reads it). */
+export async function writeHostKey(path: string): Promise<string> {
+  const { privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs1", format: "pem" },
+    publicKeyEncoding: { type: "pkcs1", format: "pem" },
+  });
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, privateKey, { mode: 0o600 });
+  return privateKey;
+}
+
+/** The switch's own key if `rekey` gave it one, else the shared key (made on first use), kept between runs. */
+async function hostKey(name: string): Promise<string> {
   try {
-    return await readFile(HOST_KEY_FILE, "utf8");
+    return await readFile(switchHostKeyFile(name), "utf8");
   } catch {
-    const { privateKey } = generateKeyPairSync("rsa", {
-      modulusLength: 2048,
-      privateKeyEncoding: { type: "pkcs1", format: "pem" },
-      publicKeyEncoding: { type: "pkcs1", format: "pem" },
-    });
-    await mkdir(".sim", { recursive: true });
-    await writeFile(HOST_KEY_FILE, privateKey, { mode: 0o600 });
-    return privateKey;
+    try {
+      return await readFile(HOST_KEY_FILE, "utf8");
+    } catch {
+      return writeHostKey(HOST_KEY_FILE);
+    }
   }
 }
 
@@ -79,10 +93,10 @@ export async function startSimulatedSsh({
       sshEnabled: device.sshEnabled,
     })
     .from(device);
-  const key = await hostKey();
   const servers: Server[] = [];
 
   for (const entry of devices.filter((candidate) => candidate.sshEnabled)) {
+    const key = await hostKey(entry.name);
     const server = new ssh2.Server({ hostKeys: [key], algorithms: IOS_ALGORITHMS }, (client, info) => {
       const from = info.ip.replace(/^::ffff:/, "");
       client.on("error", () => {});
@@ -113,9 +127,13 @@ export async function startSimulatedSsh({
           session.on("exec", (acceptExec, _reject, request) => {
             const stream = acceptExec();
             void (async () => {
-              if (/^show running-config( view full)?$/.test(request.command.trim())) {
+              const command = request.command.trim();
+              if (/^show running-config( view full)?$/.test(command)) {
                 const config = await readSimConfig({ name: entry.name, address: entry.address });
                 stream.write(showRunningConfig({ config, user: "admin" }));
+              } else if (command === "show startup-config") {
+                const config = await readSimStartup({ name: entry.name, address: entry.address });
+                stream.write(showStartupConfig({ config }));
               } else {
                 stream.write("                ^\r\n% Invalid input detected at '^' marker.\r\n\r\n");
               }

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, lt, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNotNull, lt, lte, max, or, sql } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
 import { building, configFetch, configVersion, device, event } from "#/db/schema";
@@ -41,6 +41,8 @@ export async function findArchiveDevices({ db }: { db: Database }) {
       attemptedAt: configFetch.attemptedAt,
       succeededAt: configFetch.succeededAt,
       error: configFetch.error,
+      unsaved: configFetch.unsaved,
+      hostKeyChanged: sql<boolean>`${configFetch.offeredHostKey} is not null`,
     })
     .from(device)
     .innerJoin(building, eq(building.id, device.buildingId))
@@ -98,25 +100,62 @@ export async function insertVersion({ db, values }: { db: Database; values: type
   return row.id;
 }
 
-export async function saveFetchOutcome({
+/** A fetch that read the switch: its key is pinned (the same one, once pinned) and its startup-config kept. */
+export async function saveFetchSuccess({
   db,
   deviceId,
   at,
-  error,
+  hostKey,
+  startup,
+  unsaved,
 }: {
   db: Database;
   deviceId: number;
   at: Date;
-  error: string | null;
+  hostKey: string;
+  startup: string | null;
+  unsaved: boolean | null;
 }): Promise<void> {
-  const succeededAt = error === null ? at : undefined;
+  const values = { attemptedAt: at, succeededAt: at, error: null, hostKey, offeredHostKey: null, startup, unsaved };
   await db
     .insert(configFetch)
-    .values({ deviceId, attemptedAt: at, succeededAt: succeededAt ?? null, error })
-    .onConflictDoUpdate({
-      target: configFetch.deviceId,
-      set: { attemptedAt: at, error, ...(succeededAt ? { succeededAt } : {}) },
-    });
+    .values({ deviceId, ...values })
+    .onConflictDoUpdate({ target: configFetch.deviceId, set: values });
+}
+
+/** A fetch that failed. `offeredHostKey`: the key it refused; left as it was when not given. */
+export async function saveFetchFailure({
+  db,
+  deviceId,
+  at,
+  error,
+  offeredHostKey,
+}: {
+  db: Database;
+  deviceId: number;
+  at: Date;
+  error: string;
+  offeredHostKey?: string;
+}): Promise<void> {
+  const values = { attemptedAt: at, error, ...(offeredHostKey ? { offeredHostKey } : {}) };
+  await db
+    .insert(configFetch)
+    .values({ deviceId, ...values })
+    .onConflictDoUpdate({ target: configFetch.deviceId, set: values });
+}
+
+/**
+ * Pins the key the switch offered instead of the pinned one, so the next fetch takes it.
+ *
+ * @returns Whether there was one to trust.
+ */
+export async function trustOfferedHostKey({ db, deviceId }: { db: Database; deviceId: number }): Promise<boolean> {
+  const rows = await db
+    .update(configFetch)
+    .set({ hostKey: configFetch.offeredHostKey, offeredHostKey: null })
+    .where(and(eq(configFetch.deviceId, deviceId), isNotNull(configFetch.offeredHostKey)))
+    .returning({ deviceId: configFetch.deviceId });
+  return rows.length > 0;
 }
 
 /*===== Reading the Archive =====*/

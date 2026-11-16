@@ -93,6 +93,8 @@ pnpm sim syslog change s_413  # a login, three commands on Gi0/5 and the CONFIG_
 pnpm sim syslog fail s_413    # a failed SSH login (two log lines, folded into one event)
 pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-data/syslog/)
 pnpm sim config s_413 'interface GigabitEthernet0/9' 'shutdown'   # a change syslog never hears of
+pnpm sim save s_413           # write memory: until then a change is unsaved (running ≠ startup)
+pnpm sim ssh rekey s_413      # a new SSH host key, as a replaced switch has (restart collector:sim; `off` undoes it)
 ```
 
 A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),
@@ -118,7 +120,9 @@ the Windows relay, map the relay's address with `SYSLOG_DEV_SOURCE_MAP`.
 simulated switch (`src/sim/ssh.server.ts`, 127.0.0.1, port 16400 + the device's id) that offers only the old algorithms
 IOS 15.0 does, logs the archive's login as syslog, and prints `.sim/configs/<name>.cfg` for `show running-config`: the
 redacted s_013 config with the switch's name, address and made-up passwords. `pnpm sim syslog change` edits that file
-as well as logging the commands; `pnpm sim config` edits it silently. The app reads these servers only when it runs as
+as well as logging the commands; `pnpm sim config` edits it silently. `show startup-config` prints
+`<name>.startup.cfg`, which only `pnpm sim save` updates. The switches share one host key (`.sim/ssh_host_rsa_key`)
+unless `pnpm sim ssh rekey` gave one its own. The app reads these servers only when it runs as
 `pnpm dev:sim` (plain `pnpm dev` would try the real addresses). Delete a file in `.sim/configs/` to start that switch
 over.
 
@@ -154,6 +158,13 @@ version is stored only when the config changed (the size header, change stamps a
 downloads one; passwords and the SNMP community are masked unless "Show passwords" is on. A change no syslog told of
 (found by a fetch) is recorded as an unlogged change and alerts like any other. The change notification links to its
 diff.
+
+Each fetch also reads `show startup-config`. A switch whose running-config differs from it has changes a reload would
+lose: `/configs` marks it "Not saved", its page shows those changes as a diff against the startup-config, and the
+nightly fetch sends a reminder for it (`config_unsaved`). The first fetch that works pins the switch's SSH host key
+(trust on first use; shown on its page as `SHA256:…`, as `ssh-keygen -l` prints it). A switch that later offers another
+key isn't read: one `ssh_host_key_changed` alert per new key, and its page shows both keys with a button that trusts the
+new one.
 
 Admins also get `/settings/topology`: where the switches' CDP neighbours disagree with the links (a link on another
 port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change

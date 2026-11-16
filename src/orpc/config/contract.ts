@@ -24,6 +24,10 @@ const archiveDeviceSchema = z.object({
   attemptedAt: z.date().nullable(),
   succeededAt: z.date().nullable(),
   error: z.string().nullable(),
+  /** Its running-config differs from its startup-config; null when that's unknown. */
+  unsaved: z.boolean().nullable(),
+  /** It offered another SSH host key than the pinned one, and isn't read until an admin trusts it. */
+  hostKeyChanged: z.boolean(),
 });
 
 export type ArchiveDevice = z.infer<typeof archiveDeviceSchema>;
@@ -65,7 +69,17 @@ const overviewSchema = z.object({
   device: z.object({ id: z.int(), name: z.string(), mgmtIp: z.string(), sshEnabled: z.boolean() }),
   configured: z.boolean(),
   status: z
-    .object({ attemptedAt: z.date(), succeededAt: z.date().nullable(), error: z.string().nullable() })
+    .object({
+      attemptedAt: z.date(),
+      succeededAt: z.date().nullable(),
+      error: z.string().nullable(),
+      /** The pinned SSH host key (`SHA256:…`); null before the first fetch that worked. */
+      hostKey: z.string().nullable(),
+      /** Another key the switch offered, refused until an admin trusts it. */
+      offeredHostKey: z.string().nullable(),
+      /** What the running-config (version `versionId`, the latest) has that the startup-config lacks; null when saved. */
+      unsaved: z.object({ added: z.int(), removed: z.int(), versionId: z.int() }).nullable(),
+    })
     .nullable(),
   /** Newest first, at most `VERSION_LIST_LIMIT`. */
   versions: z.array(versionSchema),
@@ -90,8 +104,16 @@ export type ConfigDiffLine = z.infer<typeof diffLineSchema>;
 const versionRefSchema = z.object({ id: z.int(), fetchedAt: z.date() });
 
 const diffSchema = z.object({
-  /** Null when `to` is the device's first version: the diff is then its whole text, unchanged. */
-  from: versionRefSchema.nullable(),
+  /**
+   * Null when `to` is the device's first version: the diff is then its whole text, unchanged. `startup`: the
+   * startup-config, read at `fetchedAt`.
+   */
+  from: z
+    .discriminatedUnion("kind", [
+      versionRefSchema.extend({ kind: z.literal("version") }),
+      z.object({ kind: z.literal("startup"), fetchedAt: z.date() }),
+    ])
+    .nullable(),
   to: versionRefSchema,
   added: z.int(),
   removed: z.int(),
@@ -124,8 +146,8 @@ export const configDiffContract = oc
     z.strictObject({
       deviceId: idSchema,
       to: idSchema,
-      /** The older side; the version before `to` when left out. */
-      from: idSchema.optional(),
+      /** The older side; the version before `to` when left out, or the startup-config the last fetch read. */
+      from: z.union([idSchema, z.literal("startup")]).optional(),
       /** Show the passwords and community instead of their fingerprints. */
       reveal: z.boolean().default(false),
       /** Every line, not only the changes and the lines around them. */
@@ -144,6 +166,10 @@ export const configFetchNowContract = oc
   .input(z.strictObject({ deviceId: idSchema }))
   .output(z.object({ outcome: z.enum(["stored", "unchanged"]), versionId: z.int() }));
 
+export const configTrustHostKeyContract = oc
+  .errors({ ...adminErrors, ...notFoundErrors })
+  .input(z.strictObject({ deviceId: idSchema }));
+
 export const configFetchAllContract = oc
   .errors({ ...adminErrors, NOT_CONFIGURED: fetchErrors.NOT_CONFIGURED })
   .output(z.object({ queued: z.int() }));
@@ -154,5 +180,6 @@ export const configContract = {
   diff: configDiffContract,
   text: configTextContract,
   fetchNow: configFetchNowContract,
+  trustHostKey: configTrustHostKeyContract,
   fetchAll: configFetchAllContract,
 };

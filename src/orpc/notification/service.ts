@@ -41,6 +41,10 @@ export const DEFAULT_RULES: Record<EventType, { enabled: boolean; throttleSecond
   logout: { enabled: false, throttleSeconds: 0 },
   config_changed: { enabled: true, throttleSeconds: 0 },
   config_saved: { enabled: false, throttleSeconds: 0 },
+  // Recorded by the nightly fetch only, once per switch per night while its changes stay unsaved.
+  config_unsaved: { enabled: true, throttleSeconds: 0 },
+  // Recorded once per new key, however often the fetch is retried.
+  ssh_host_key_changed: { enabled: true, throttleSeconds: 0 },
   device_down: { enabled: true, throttleSeconds: 0 },
   device_up: { enabled: true, throttleSeconds: 0 },
   // The parent that went down already alerts (PLAN.md 3.3).

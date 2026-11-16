@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 // ssh2 is CommonJS: Node gives an ES module only its default export, not `Client` by name.
 import ssh2 from "ssh2";
 import type { Algorithms } from "ssh2";
@@ -12,6 +14,18 @@ import { looksLikeConfig, normalizeConfig } from "#/orpc/config/config-text";
 export class ConfigFetchError extends Error {
   override name = "ConfigFetchError";
 }
+
+/** The switch offered another host key than the one pinned: maybe a replaced switch, maybe something in between. */
+export class HostKeyMismatchError extends ConfigFetchError {
+  override name = "HostKeyMismatchError";
+  constructor(readonly offered: string) {
+    super("the switch offered a different SSH host key");
+  }
+}
+
+/** A host key as `ssh-keygen -l` and OpenSSH's warnings print it: `SHA256:` and the unpadded base64 of its hash. */
+export const hostKeyFingerprint = (key: Buffer) =>
+  `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 
 export type SshTarget = { host: string; port: number };
 export type SshCredentials = { username: string; password: string };
@@ -32,26 +46,32 @@ const ALGORITHMS: Algorithms = {
   hmac: { append: ["hmac-sha1"], prepend: [], remove: [] },
 };
 
-/** Runs one exec command and returns what it printed. */
+/**
+ * Runs one exec command and returns what it printed, with the key the switch offered. With `hostKey`, a switch that
+ * offers another key is refused before the password is sent.
+ */
 function execOnce({
   target,
   credentials,
   command,
+  hostKey,
 }: {
   target: SshTarget;
   credentials: SshCredentials;
   command: string;
-}): Promise<string> {
+  hostKey: string | null;
+}): Promise<{ output: string; hostKey: string }> {
   return new Promise((resolve, reject) => {
     const client = new ssh2.Client();
     let settled = false;
+    let offered = "";
     const finish = (error: Error | null, output = "") => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       client.end();
       if (error) reject(error);
-      else resolve(output);
+      else resolve({ output, hostKey: offered });
     };
     const timer = setTimeout(
       () => finish(new ConfigFetchError(`no answer within ${COMMAND_TIMEOUT_MS / 1000} s`)),
@@ -68,8 +88,15 @@ function execOnce({
       });
     });
     // Closed before the command's output ended: the switch dropped the session (an ACL, a full vty pool, a reload).
-    client.on("close", () => finish(new ConfigFetchError("the switch closed the connection")));
+    // Refusing the key ends the connection with an error, a close, or both, in an order that isn't promised.
+    const refusedKey = () => hostKey !== null && offered !== "" && offered !== hostKey;
+    client.on("close", () =>
+      finish(
+        refusedKey() ? new HostKeyMismatchError(offered) : new ConfigFetchError("the switch closed the connection"),
+      ),
+    );
     client.on("error", (error: Error & { level?: string }) => {
+      if (refusedKey()) return finish(new HostKeyMismatchError(offered));
       // ssh2's messages name the failing step without echoing credentials ("All configured authentication methods
       // failed", "Timed out while waiting for handshake", "connect ECONNREFUSED 192.0.2.1:22").
       const reason =
@@ -83,31 +110,69 @@ function execOnce({
       password: credentials.password,
       readyTimeout: READY_TIMEOUT_MS,
       algorithms: ALGORITHMS,
-      // The switches' host keys aren't pinned (PLAN.md 8: LAN-only, a read-only account); pinning them is Phase 8 work.
-      hostVerifier: () => true,
+      // The raw key (no `hostHash`). Without a pinned key yet, any is taken: trust on first use.
+      hostVerifier: (key: Buffer) => {
+        offered = hostKeyFingerprint(key);
+        return hostKey === null || offered === hostKey;
+      },
     });
   });
 }
 
+export type SwitchConfig = {
+  running: string;
+  /** Null when the account may not read it (below level 15) or the read failed: whether it's saved is then unknown. */
+  startup: string | null;
+  /** The key the switch offered, for the caller to pin. */
+  hostKey: string;
+};
+
 /**
- * The switch's running-config, normalized (`normalizeConfig`). A user below level 15 sees only part of the config
- * from `show running-config`, so when that doesn't look whole, `show running-config view full` is tried (PLAN.md 3.5).
+ * The switch's running-config and startup-config, normalized (`normalizeConfig`). A user below level 15 sees only part
+ * of the config from `show running-config`, so when that doesn't look whole, `show running-config view full` is tried
+ * (PLAN.md 3.5). IOS ends the session after each exec, so each command signs in again.
  *
- * @throws {ConfigFetchError} When the switch can't be reached, refuses the login, or returns no whole config.
+ * @param hostKey The pinned key (`hostKeyFingerprint`), or null to take the one offered.
+ * @throws {HostKeyMismatchError} When the switch offers another key than `hostKey`.
+ * @throws {ConfigFetchError} When the switch can't be reached, refuses the login, or returns no whole running-config.
  */
-export async function fetchRunningConfig({
+export async function fetchSwitchConfig({
   target,
   credentials,
+  hostKey,
 }: {
   target: SshTarget;
   credentials: SshCredentials;
-}): Promise<string> {
+  hostKey: string | null;
+}): Promise<SwitchConfig> {
   let output = "";
+  let running: string | null = null;
+  let offered = hostKey;
   for (const command of ["show running-config", "show running-config view full"]) {
-    output = await execOnce({ target, credentials, command });
+    const result = await execOnce({ target, credentials, command, hostKey: offered });
+    output = result.output;
+    offered = result.hostKey;
     const config = normalizeConfig(output);
-    if (looksLikeConfig(config)) return config;
+    if (looksLikeConfig(config)) {
+      running = config;
+      break;
+    }
   }
-  const said = output.trim().split("\n")[0]?.trim().slice(0, 120) || "nothing";
-  throw new ConfigFetchError(`the switch didn't return a whole configuration (it said: ${said})`);
+  if (running === null || offered === null) {
+    const said = output.trim().split("\n")[0]?.trim().slice(0, 120) || "nothing";
+    throw new ConfigFetchError(`the switch didn't return a whole configuration (it said: ${said})`);
+  }
+
+  /*------ Startup-Config ------*/
+  // Only compared with the running-config (unsaved changes), so a failure here leaves that unknown instead of failing
+  // the fetch.
+  let startup: string | null = null;
+  try {
+    const result = await execOnce({ target, credentials, command: "show startup-config", hostKey: offered });
+    const config = normalizeConfig(result.output);
+    startup = looksLikeConfig(config) ? config : null;
+  } catch (error) {
+    if (!(error instanceof ConfigFetchError)) throw error;
+  }
+  return { running, startup, hostKey: offered };
 }

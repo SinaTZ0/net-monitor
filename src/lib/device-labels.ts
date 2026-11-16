@@ -23,6 +23,8 @@ export const EVENT_TYPE_LABEL: Record<EventType, () => string> = {
   logout: m.event_type_logout,
   config_changed: m.event_type_config_changed,
   config_saved: m.event_type_config_saved,
+  config_unsaved: m.event_type_config_unsaved,
+  ssh_host_key_changed: m.event_type_ssh_host_key_changed,
   device_down: m.event_type_device_down,
   device_up: m.event_type_device_up,
   device_unreachable: m.event_type_device_unreachable,

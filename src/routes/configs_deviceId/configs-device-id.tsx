@@ -6,7 +6,9 @@ import {
   CircleCheckIcon,
   ClockIcon,
   DownloadIcon,
+  FingerprintIcon,
   RefreshCwIcon,
+  SaveOffIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -35,7 +37,9 @@ import type { ConfigSearch } from "#/routes/configs_deviceId/search-params";
 /*===== Route =====*/
 // One switch's config history (PLAN.md 3.5, 3.7): its versions, the diff of any version against the one before it (or
 // any other), the changes each holds and who made them, a download, and "fetch now". The change notification links
-// here with `?event=`, which opens the version holding that change. Admins only.
+// here with `?event=`, which opens the version holding that change; the unsaved-changes one with `?from=startup`, which
+// compares the latest version with the saved startup-config. A switch whose SSH key changed is trusted again here.
+// Admins only.
 
 function parseDeviceId(value: string): number | null {
   const id = Number(value);
@@ -168,6 +172,14 @@ function ConfigPage() {
             {m.configs_device_page()}
           </Link>
           <FetchStatus overview={overview} />
+          {overview.status?.hostKey && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {m.configs_host_key_label()}
+              <bdi dir="ltr" className="font-mono text-caption break-all">
+                {overview.status.hostKey}
+              </bdi>
+            </span>
+          )}
         </div>
       </div>
 
@@ -193,6 +205,41 @@ function ConfigPage() {
         </Alert>
       )}
 
+      {overview.status?.offeredHostKey && (
+        <HostKeyAlert
+          deviceId={deviceId}
+          pinned={overview.status.hostKey}
+          offered={overview.status.offeredHostKey}
+          onTrusted={() => fetchNow.mutate({ deviceId })}
+        />
+      )}
+      {overview.status?.unsaved && (
+        <Alert variant="warning">
+          <SaveOffIcon />
+          <AlertTitle>{m.configs_unsaved_title()}</AlertTitle>
+          <AlertDescription>
+            <p>
+              {m.configs_unsaved_body({
+                added: formatNumber(overview.status.unsaved.added),
+                removed: formatNumber(overview.status.unsaved.removed),
+              })}
+            </p>
+            {search.from !== "startup" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={() =>
+                  void navigate({ search: (prev) => ({ ...prev, to: undefined, event: undefined, from: "startup" }) })
+                }
+              >
+                {m.configs_unsaved_show()}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {overview.versions.length === 0 ? (
         <p className="rounded-md border border-dashed p-6 text-body text-muted-foreground">{m.configs_no_versions()}</p>
       ) : (
@@ -214,7 +261,9 @@ function ConfigPage() {
                 </h2>
                 <p className="flex flex-wrap items-center gap-x-3 text-body-sm text-muted-foreground">
                   {diff.data?.from
-                    ? m.configs_compared_with({ time: formatDate(diff.data.from.fetchedAt, dateTime) })
+                    ? diff.data.from.kind === "startup"
+                      ? m.configs_compared_with_startup({ time: formatDate(diff.data.from.fetchedAt, dateTime) })
+                      : m.configs_compared_with({ time: formatDate(diff.data.from.fetchedAt, dateTime) })
                     : diff.data && m.configs_whole_first()}
                   {diff.data?.from && <LineCounts added={diff.data.added} removed={diff.data.removed} />}
                 </p>
@@ -272,6 +321,69 @@ function FetchStatus({ overview }: { overview: ConfigOverview }) {
   );
 }
 
+/*===== Host Key =====*/
+/** The switch offered another SSH key than the pinned one: both keys, and the button that trusts the new one. */
+function HostKeyAlert({
+  deviceId,
+  pinned,
+  offered,
+  onTrusted,
+}: {
+  deviceId: number;
+  pinned: string | null;
+  offered: string;
+  onTrusted: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const trust = useMutation(
+    orpc.config.trustHostKey.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({ queryKey: orpc.config.key() });
+        toast.add({ title: m.configs_host_key_trusted(), type: "success" });
+        // Read the switch with its new key at once, so the page shows whether it works.
+        onTrusted();
+      },
+      onError: (error) => toast.add({ title: failureText(error), type: "error" }),
+    }),
+  );
+  const keys = [
+    ...(pinned ? [{ label: m.configs_host_key_pinned(), key: pinned }] : []),
+    { label: m.configs_host_key_offered(), key: offered },
+  ];
+
+  return (
+    <Alert variant="destructive">
+      <FingerprintIcon />
+      <AlertTitle>{m.configs_host_key_title()}</AlertTitle>
+      <AlertDescription>
+        <p>{m.configs_host_key_body()}</p>
+        <dl className="flex flex-col gap-1">
+          {keys.map(({ label, key }) => (
+            <div key={label} className="flex flex-wrap items-baseline gap-x-2">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd>
+                <bdi dir="ltr" className="font-mono text-caption break-all">
+                  {key}
+                </bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          disabled={trust.isPending}
+          onClick={() => trust.mutate({ deviceId })}
+        >
+          {trust.isPending && <Spinner data-icon="inline-start" />}
+          {m.configs_host_key_trust()}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /*===== Changes =====*/
 /** The recorded changes a version is the first to hold: who, when, and the commands they typed. */
 function Changes({ changes }: { changes: ConfigChange[] }) {
@@ -301,6 +413,7 @@ function Changes({ changes }: { changes: ConfigChange[] }) {
 
 /*===== Controls =====*/
 const PREVIOUS = "previous";
+const STARTUP = "startup";
 
 function DiffControls({
   overview,
@@ -321,12 +434,19 @@ function DiffControls({
 }) {
   const navigate = Route.useNavigate();
   const others = overview.versions.filter((version) => version.id !== shown.id);
+  // The startup-config is offered while it differs from the running-config, or when a link asked for it.
+  const withStartup = overview.status?.unsaved != null || search.from === STARTUP;
   const items = [
     { value: PREVIOUS, label: m.configs_compare_previous() },
+    ...(withStartup ? [{ value: STARTUP, label: m.configs_compare_startup() }] : []),
     ...others.map((version) => ({ value: String(version.id), label: formatDate(version.fetchedAt, dateTime) })),
   ];
   const compareValue =
-    search.from !== undefined && others.some((v) => v.id === search.from) ? String(search.from) : PREVIOUS;
+    search.from === STARTUP
+      ? STARTUP
+      : search.from !== undefined && others.some((v) => v.id === search.from)
+        ? String(search.from)
+        : PREVIOUS;
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -342,7 +462,7 @@ function DiffControls({
               search: (prev) => ({
                 ...prev,
                 to: shown.id,
-                from: value === null || value === PREVIOUS ? undefined : Number(value),
+                from: value === null || value === PREVIOUS ? undefined : value === STARTUP ? STARTUP : Number(value),
               }),
               replace: true,
             })

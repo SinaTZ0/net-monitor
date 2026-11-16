@@ -6,6 +6,7 @@ import {
   readConfigDiff,
   readConfigOverview,
   readConfigText,
+  trustHostKey,
 } from "#/orpc/config/service";
 import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware } from "#/orpc/middleware/auth/auth.middleware";
@@ -69,6 +70,14 @@ export const configFetchNowProcedure = base.config.fetchNow
       default:
         return { outcome: outcome.kind, versionId: outcome.versionId };
     }
+  });
+
+/** Pins the SSH host key the switch offered in place of the pinned one (`NOT_FOUND` when it offered none). */
+export const configTrustHostKeyProcedure = base.config.trustHostKey
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    if (!(await trustHostKey({ db: context.db, deviceId: input.deviceId }))) throw errors.NOT_FOUND(noData);
   });
 
 /** Queues every switch's fetch; they run one after another in the background and fill `/configs` as they finish. */

@@ -1,9 +1,12 @@
+import { rm } from "node:fs/promises";
+
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
 import { device, deviceStatus, link } from "#/db/schema";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
-import { changeSimConfig } from "#/sim/config.server";
+import { changeSimConfig, saveSimConfig } from "#/sim/config.server";
+import { switchHostKeyFile, writeHostKey } from "#/sim/ssh.server";
 import {
   capturedLines,
   changeCommands,
@@ -48,6 +51,11 @@ const USAGE = `Usage: pnpm sim [command]
                           change the switch's config without a word in syslog (as when the messages are lost):
                           the nightly fetch or "Fetch now" on /configs finds it as an unlogged change
                           e.g. pnpm sim config s_413 'interface Gi0/9' 'shutdown'
+  save <switch>           write memory: the running-config becomes the startup-config (a change stays unsaved
+                          until then, which the nightly fetch reports)
+  ssh rekey <switch>      give the switch a new SSH host key, as a replaced switch would have; the archive
+                          refuses it until an admin trusts it on /configs. Restart \`pnpm collector:sim\` after.
+  ssh rekey <switch> off  back to the shared key
 
 Switching a device off or on also sends its neighbours' port-down or port-up lines, as real switches log them.
 Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`. The configs live in
@@ -214,6 +222,34 @@ switch (command) {
     }
     await changeSimConfig({ ...deviceOf(target), commands });
     console.info(`Changed the config of ${deviceOf(target).name}; nothing was logged.`);
+    await db.$client.end();
+    process.exit(0);
+    break;
+  }
+  case "save": {
+    const [target] = args;
+    if (!target) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    await saveSimConfig(deviceOf(target));
+    console.info(`Saved the running-config of ${deviceOf(target).name} as its startup-config.`);
+    await db.$client.end();
+    process.exit(0);
+    break;
+  }
+  case "ssh": {
+    const [action, target, off] = args;
+    if (action !== "rekey" || !target) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    const { name } = deviceOf(target);
+    if (off === "off") await rm(switchHostKeyFile(name), { force: true });
+    else await writeHostKey(switchHostKeyFile(name));
+    console.info(
+      `${name} ${off === "off" ? "uses the shared SSH key again" : "has a new SSH key"}; restart \`pnpm collector:sim\`.`,
+    );
     await db.$client.end();
     process.exit(0);
     break;

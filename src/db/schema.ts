@@ -433,6 +433,20 @@ export const configFetch = pgTable("config_fetch", {
   succeededAt: timestamptz("succeeded_at"),
   /** Why the last attempt failed (no secrets in it); null when it worked. */
   error: text("error"),
+  /**
+   * The switch's SSH host key (`SHA256:…`, as `ssh-keygen -l` prints it), pinned by the first fetch that worked. A fetch
+   * offered another key fails until an admin trusts it (PLAN.md 5, Phase 8).
+   */
+  hostKey: text("host_key"),
+  /** The key the switch offered instead of `hostKey`; null while they match. */
+  offeredHostKey: text("offered_host_key"),
+  /**
+   * The normalized `show startup-config` from the last fetch that worked; null when the account may not read it. Kept
+   * once per device, not versioned: it's only compared with the running-config.
+   */
+  startup: text("startup"),
+  /** Whether that running-config differs from the startup-config: changes a reload would lose. Null when unknown. */
+  unsaved: boolean("unsaved"),
 });
 
 /*===== Network: Notifications =====*/

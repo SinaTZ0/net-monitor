@@ -17,10 +17,12 @@ import {
   findVersionList,
   insertVersion,
   lockDeviceArchive,
-  saveFetchOutcome,
+  saveFetchFailure,
+  saveFetchSuccess,
+  trustOfferedHostKey,
 } from "#/orpc/config/repository";
-import { ConfigFetchError, fetchRunningConfig } from "#/orpc/config/ssh.server";
-import type { SshCredentials, SshTarget } from "#/orpc/config/ssh.server";
+import { ConfigFetchError, fetchSwitchConfig, HostKeyMismatchError } from "#/orpc/config/ssh.server";
+import type { SshCredentials, SshTarget, SwitchConfig } from "#/orpc/config/ssh.server";
 import { recordEvents } from "#/orpc/event/record.server";
 import { simSshTarget } from "#/sim/ssh-target";
 
@@ -28,6 +30,11 @@ import { simSshTarget } from "#/sim/ssh-target";
 // Fetching, storing and reading the switches' running-configs (PLAN.md 3.5). A fetch stores a version only when the
 // normalized text changed. A change no syslog told about (found by the nightly fetch or an admin's button) is recorded
 // as a `config_changed` event of its own, marked `unlogged`, so it alerts like any other.
+//
+// Each fetch also reads the startup-config: a running-config that differs from it holds changes a reload would lose,
+// which the nightly fetch reports as `config_unsaved`. And the switch's SSH host key is pinned by the first fetch that
+// works (trust on first use): a switch offering another key isn't read, and `ssh_host_key_changed` is recorded once
+// per new key, until an admin trusts it.
 
 /** How many versions the device page lists; older ones stay stored. */
 export const VERSION_LIST_LIMIT = 200;
@@ -72,14 +79,14 @@ export async function fetchAndStoreConfig({
   deviceId,
   trigger,
   now = () => new Date(),
-  fetch = fetchRunningConfig,
+  fetch = fetchSwitchConfig,
   account = credentials(),
 }: {
   db: Database;
   deviceId: number;
   trigger: ConfigTrigger;
   now?: () => Date;
-  fetch?: typeof fetchRunningConfig;
+  fetch?: typeof fetchSwitchConfig;
   account?: SshCredentials | null;
 }): Promise<FetchOutcome> {
   const target = await findFetchTarget({ db, deviceId });
@@ -87,25 +94,39 @@ export async function fetchAndStoreConfig({
   // A device whose SSH is off is read only when an admin asks: the switch rollout (PLAN.md 4.1) turns it on.
   if (!account || (trigger !== "manual" && !target.sshEnabled)) return { kind: "off" };
 
-  let content: string;
+  const status = await findFetchStatus({ db, deviceId });
+  let fetched: SwitchConfig;
   try {
-    content = await fetch({ target: targetOf(target), credentials: account });
+    fetched = await fetch({ target: targetOf(target), credentials: account, hostKey: status?.hostKey ?? null });
   } catch (error) {
     const reason = error instanceof ConfigFetchError ? error.message : "the fetch failed unexpectedly";
-    await saveFetchOutcome({ db, deviceId, at: now(), error: reason });
+    if (error instanceof HostKeyMismatchError) {
+      await recordHostKeyMismatch({ db, deviceId, at: now(), reason, pinned: status?.hostKey ?? null, error });
+      return { kind: "failed", reason };
+    }
+    await saveFetchFailure({ db, deviceId, at: now(), error: reason });
     if (!(error instanceof ConfigFetchError)) throw error;
     return { kind: "failed", reason };
   }
 
+  const { running: content, startup, hostKey } = fetched;
   const sha256 = createHash("sha256").update(content).digest("hex");
+  const unsaved = startup === null ? null : startup !== content;
   return db.transaction(async (tx) => {
     await lockDeviceArchive({ db: tx, deviceId });
     const at = now();
-    const latest = await findLatestVersion({ db: tx, deviceId });
-    if (latest?.sha256 === sha256) {
-      await saveFetchOutcome({ db: tx, deviceId, at, error: null });
-      return { kind: "unchanged", versionId: latest.id };
+    await saveFetchSuccess({ db: tx, deviceId, at, hostKey, startup, unsaved });
+    // A night's reminder per switch whose changes aren't saved; the fetch after a change finds it unsaved as a rule, so
+    // that one says nothing.
+    if (unsaved && trigger === "scheduled" && startup !== null) {
+      const counts = diffCounts({ older: startup, newer: content });
+      await recordEvents({
+        db: tx,
+        events: [{ type: "config_unsaved", at, deviceId, data: { added: counts.added, removed: counts.removed } }],
+      });
     }
+    const latest = await findLatestVersion({ db: tx, deviceId });
+    if (latest?.sha256 === sha256) return { kind: "unchanged", versionId: latest.id };
 
     /*------ A New Version ------*/
     const counts = latest ? diffCounts({ older: latest.content, newer: content }) : null;
@@ -137,9 +158,47 @@ export async function fetchAndStoreConfig({
         linesRemoved: counts?.removed ?? null,
       },
     });
-    await saveFetchOutcome({ db: tx, deviceId, at, error: null });
     return { kind: "stored", versionId };
   });
+}
+
+/** Records the refused key; a key not seen before is also an event, so a nightly retry doesn't alert again. */
+async function recordHostKeyMismatch({
+  db,
+  deviceId,
+  at,
+  reason,
+  pinned,
+  error,
+}: {
+  db: Database;
+  deviceId: number;
+  at: Date;
+  reason: string;
+  pinned: string | null;
+  error: HostKeyMismatchError;
+}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockDeviceArchive({ db: tx, deviceId });
+    const status = await findFetchStatus({ db: tx, deviceId });
+    const isNew = status?.offeredHostKey !== error.offered;
+    await saveFetchFailure({ db: tx, deviceId, at, error: reason, offeredHostKey: error.offered });
+    if (isNew) {
+      await recordEvents({
+        db: tx,
+        events: [{ type: "ssh_host_key_changed", at, deviceId, data: { pinned, offered: error.offered } }],
+      });
+    }
+  });
+}
+
+/**
+ * Pins the key the device's switch offered in place of the pinned one; the next fetch reads it again.
+ *
+ * @returns Whether there was such a key.
+ */
+export async function trustHostKey({ db, deviceId }: { db: Database; deviceId: number }): Promise<boolean> {
+  return trustOfferedHostKey({ db, deviceId });
 }
 
 /*===== Reading =====*/
@@ -208,10 +267,22 @@ export async function readConfigOverview({
   }
 
   const status = await findFetchStatus({ db, deviceId });
+  // What a reload would lose: the latest version (the running-config the startup-config was read with) against it.
+  const latest = status?.unsaved && status.startup !== null ? await findLatestVersion({ db, deviceId }) : undefined;
+  const unsaved = latest && status?.startup ? diffCounts({ older: status.startup, newer: latest.content }) : null;
   return {
     device: { id: target.id, name: target.name, mgmtIp: target.mgmtIp, sshEnabled: target.sshEnabled },
     configured: archiveConfigured(),
-    status: status ? { attemptedAt: status.attemptedAt, succeededAt: status.succeededAt, error: status.error } : null,
+    status: status
+      ? {
+          attemptedAt: status.attemptedAt,
+          succeededAt: status.succeededAt,
+          error: status.error,
+          hostKey: status.hostKey,
+          offeredHostKey: status.offeredHostKey,
+          unsaved: unsaved && latest ? { ...unsaved, versionId: latest.id } : null,
+        }
+      : null,
     versions: versions.map((version) => ({
       ...version,
       trigger: version.trigger as ConfigTrigger,
@@ -224,7 +295,8 @@ export async function readConfigOverview({
 
 /**
  * Two versions of one device compared, secrets hidden unless `reveal`. Without `fromId`, the version before `toId`;
- * with none before it, `toId`'s whole text as unchanged lines. `full` keeps every unchanged line.
+ * with none before it, `toId`'s whole text as unchanged lines. `"startup"`: the startup-config the last fetch read.
+ * `full` keeps every unchanged line.
  */
 export async function readConfigDiff({
   db,
@@ -237,12 +309,28 @@ export async function readConfigDiff({
   db: Database;
   deviceId: number;
   toId: number;
-  fromId?: number;
+  fromId?: number | "startup";
   reveal: boolean;
   full: boolean;
 }) {
   const to = await findVersion({ db, versionId: toId });
   if (!to || to.deviceId !== deviceId) return null;
+
+  if (fromId === "startup") {
+    const status = await findFetchStatus({ db, deviceId });
+    if (!status?.startup || !status.succeededAt) return null;
+    const diff = diffConfigs({
+      older: shown({ text: status.startup, reveal }),
+      newer: shown({ text: to.content, reveal }),
+      context: full ? Infinity : undefined,
+    });
+    return {
+      from: { kind: "startup" as const, fetchedAt: status.succeededAt },
+      to: { id: to.id, fetchedAt: to.fetchedAt },
+      ...diff,
+    };
+  }
+
   const previousId = fromId ?? (await findPreviousVersion({ db, deviceId, before: to }));
   const from = previousId === null ? null : await findVersion({ db, versionId: previousId });
   if (from === undefined || (from && from.deviceId !== deviceId)) return null;
@@ -251,7 +339,7 @@ export async function readConfigDiff({
   const older = from ? shown({ text: from.content, reveal }) : newer;
   const diff = diffConfigs({ older, newer, context: full || !from ? Infinity : undefined });
   return {
-    from: from ? { id: from.id, fetchedAt: from.fetchedAt } : null,
+    from: from ? { kind: "version" as const, id: from.id, fetchedAt: from.fetchedAt } : null,
     to: { id: to.id, fetchedAt: to.fetchedAt },
     ...diff,
   };

@@ -1,8 +1,16 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CircleAlertIcon, CircleCheckIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  FingerprintIcon,
+  RefreshCwIcon,
+  SaveOffIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
+import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
@@ -15,7 +23,8 @@ import { m } from "#/paraglide/messages";
 
 /*===== Route =====*/
 // The config archive's switches (PLAN.md 3.5): when each one's config last changed, and whether the last fetch worked,
-// so a switch the archive can't read stands out. Admins only.
+// so a switch the archive can't read stands out, and which switches have unsaved changes or a changed SSH key. Admins
+// only.
 
 /** Fetches run in the background (after a change, nightly): read again while the page is open. */
 const devicesQuery = () => orpc.config.devices.queryOptions({ refetchInterval: 30_000 });
@@ -32,6 +41,7 @@ const dateTime = { dateStyle: "short", timeStyle: "short" } as const;
 function ConfigsPage() {
   const { data } = useSuspenseQuery(devicesQuery());
   const failing = data.devices.filter((entry) => entry.error !== null).length;
+  const unsaved = data.devices.filter((entry) => entry.unsaved === true).length;
   const queryClient = useQueryClient();
   const fetchAll = useMutation(
     orpc.config.fetchAll.mutationOptions({
@@ -65,6 +75,12 @@ function ConfigsPage() {
         <p className="flex items-center gap-2 text-body-sm text-destructive">
           <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
           {m.configs_failing({ count: formatNumber(failing) })}
+        </p>
+      )}
+      {unsaved > 0 && (
+        <p className="flex items-center gap-2 text-body-sm text-warning">
+          <SaveOffIcon aria-hidden className="size-4 shrink-0" />
+          {m.configs_unsaved_count({ count: formatNumber(unsaved) })}
         </p>
       )}
 
@@ -116,6 +132,22 @@ function DeviceRow({ entry }: { entry: ArchiveDevice }) {
         <div className="text-caption text-muted-foreground">
           {entry.buildingName} · <bdi dir="ltr">{entry.mgmtIp}</bdi>
         </div>
+        {(entry.unsaved || entry.hostKeyChanged) && (
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {entry.hostKeyChanged && (
+              <Badge variant="destructive">
+                <FingerprintIcon aria-hidden />
+                {m.configs_badge_host_key()}
+              </Badge>
+            )}
+            {entry.unsaved && (
+              <Badge variant="warning">
+                <SaveOffIcon aria-hidden />
+                {m.configs_badge_unsaved()}
+              </Badge>
+            )}
+          </div>
+        )}
       </th>
       <td className="px-4 py-2 whitespace-nowrap">{formatNumber(entry.versionCount ?? 0)}</td>
       <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">

@@ -9,13 +9,15 @@ import { normalizeConfig } from "#/orpc/config/config-text";
 // What a simulated switch answers to `show running-config` (PLAN.md 6): the redacted s_013 config from
 // `field-data/configs/` with the switch's own name and address, kept in `.sim/configs/<name>.cfg` and edited by the
 // commands `pnpm sim syslog change` logs, so the archive sees each change as a new version with that diff. Delete the
-// folder to start every switch over from the template.
+// folder to start every switch over from the template. `<name>.startup.cfg` is what `show startup-config` prints: a
+// copy of the running-config made by `pnpm sim save` (`write memory`), so changes stay unsaved until then.
 
 const TEMPLATE = "field-data/configs/s_013_2960g-confg.redacted.txt";
 const TEMPLATE_NAME = "s_013_2960g";
 const TEMPLATE_ADDRESS = "192.168.0.21";
 
 const pathOf = (name: string) => `.sim/configs/${name}.cfg`;
+const startupPathOf = (name: string) => `.sim/configs/${name}.startup.cfg`;
 
 /** Made-up hex, the same for the same seed: a stand-in for a type-7 password or an MD5 secret. */
 const fakeHex = (seed: string, length: number) =>
@@ -51,10 +53,30 @@ export async function readSimConfig({ name, address }: SimSwitchRef): Promise<st
   return config;
 }
 
+/** The saved config; a switch never saved yet saves its running-config first, as one that booted from it would be. */
+export async function readSimStartup(ref: SimSwitchRef): Promise<string> {
+  try {
+    return await readFile(startupPathOf(ref.name), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return saveSimConfig(ref);
+}
+
+/** `write memory`: the running-config becomes the startup-config. */
+export async function saveSimConfig(ref: SimSwitchRef): Promise<string> {
+  const config = await readSimConfig(ref);
+  await writeFileAtomic({ path: startupPathOf(ref.name), text: config });
+  return config;
+}
+
 async function writeSimConfig({ name, config }: { name: string; config: string }): Promise<void> {
-  const path = pathOf(name);
+  await writeFileAtomic({ path: pathOf(name), text: config });
+}
+
+async function writeFileAtomic({ path, text }: { path: string; text: string }): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(`${path}.tmp`, config);
+  await writeFile(`${path}.tmp`, text);
   await rename(`${path}.tmp`, path);
 }
 
@@ -137,8 +159,10 @@ export function applyCommands({ config, commands }: { config: string; commands: 
   return lines.join("\n");
 }
 
-/** Applies the commands to the switch's stored config. */
+/** Applies the commands to the switch's running-config; the startup-config keeps what it had. */
 export async function changeSimConfig({ commands, ...ref }: SimSwitchRef & { commands: string[] }): Promise<void> {
+  // Made before the change if it doesn't exist yet, so the change shows as unsaved.
+  await readSimStartup(ref);
   const config = await readSimConfig(ref);
   await writeSimConfig({ name: ref.name, config: applyCommands({ config, commands }) });
 }
@@ -149,17 +173,6 @@ export async function changeSimConfig({ commands, ...ref }: SimSwitchRef & { com
  * drifts, which the archive's normalization has to drop for an unchanged config to read as unchanged.
  */
 export function showRunningConfig({ config, user }: { config: string; user: string }): string {
-  const stamp = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tehran",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date());
   const body = config.replace(
     /\nntp server/,
     `\nntp clock-period ${36_028_000 + Math.floor(Math.random() * 2000)}\nntp server`,
@@ -170,10 +183,39 @@ export function showRunningConfig({ config, user }: { config: string; user: stri
     "",
     `Current configuration : ${body.length} bytes`,
     "!",
-    `! Last configuration change at ${stamp} Tehran by ${user}`,
+    `! Last configuration change at ${iosStamp()} Tehran by ${user}`,
     "!",
     body,
     "",
   ].join("\n");
   return text.replaceAll("\n", "\r\n");
+}
+
+/** What `show startup-config` prints: its own size header and stamps over the saved text. */
+export function showStartupConfig({ config }: { config: string }): string {
+  const text = [
+    `Using ${config.length} out of 524288 bytes`,
+    "!",
+    `! Last configuration change at ${iosStamp()} Tehran by admin`,
+    `! NVRAM config last updated at ${iosStamp()} Tehran by admin`,
+    "!",
+    config,
+    "",
+  ].join("\n");
+  return text.replaceAll("\n", "\r\n");
+}
+
+/** Now in Tehran, for the stamps above (the archive drops those lines, so the exact IOS format doesn't matter). */
+function iosStamp(): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tehran",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date());
 }

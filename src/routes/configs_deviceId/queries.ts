@@ -10,7 +10,7 @@ export const configOverviewQuery = ({ deviceId, eventId }: { deviceId: number; e
 export const configDiffQuery = (input: {
   deviceId: number;
   to: number;
-  from?: number;
+  from?: number | "startup";
   full: boolean;
   reveal: boolean;
 }) => orpc.config.diff.queryOptions({ input, staleTime: Infinity });

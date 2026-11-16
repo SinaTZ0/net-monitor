@@ -48,6 +48,13 @@ export function eventDetails(event: DescribableEvent): string {
         count > 0 ? m.event_detail_commands({ count: formatNumber(count) }) : m.event_detail_no_commands();
       return data.incomplete === true ? `${commands} · ${m.event_detail_incomplete()}` : commands;
     }
+    case "config_unsaved":
+      return m.event_detail_unsaved({
+        added: formatNumber(asNumber(data.added)),
+        removed: formatNumber(asNumber(data.removed)),
+      });
+    case "ssh_host_key_changed":
+      return m.event_detail_host_key({ key: asString(data.offered) });
     case "port_down":
     case "port_up": {
       const parts = [m.event_detail_port({ port: asString(data.port) })];
