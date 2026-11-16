@@ -218,7 +218,7 @@ func (s *Settings) syncDSN(keyGenerated bool) error {
 		ui.Warn("SENTRY_DSN is empty, so error reporting is off.")
 		return nil
 	}
-	ui.Warn("SENTRY_DSN doesn't point at this server's error viewer (https://<ERROR_VIEWER_PUBLIC_KEY>@<ERRORS_DOMAIN>/1).")
+	ui.Warn("SENTRY_DSN doesn't point at this server's error viewer (%s).", expected)
 	if !ui.Interactive {
 		return nil
 	}

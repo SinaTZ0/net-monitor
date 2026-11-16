@@ -7,8 +7,8 @@
 #   docker compose -f compose.prod.yaml up -d --build
 # Needs Docker Compose 2.23.1 or later (inline `configs`).
 
-# Pinned so the volumes keep their names even when the folder is renamed. Rename per project.
-name: template
+# Pinned so the volumes keep their names even when the folder is renamed.
+name: net-monitor
 
 # ===== Shared =====
 x-logging: &logging # Docker keeps container logs forever by default; rotate them.
@@ -20,7 +20,7 @@ x-logging: &logging # Docker keeps container logs forever by default; rotate the
 x-app-image: &app-image
   # The same image runs the app and the `migrate` job. Only `app` builds it: with a `build` each, Compose builds the
   # image twice and unpacks each copy, which can fill a small disk; the job uses the image `app` built.
-  image: template-app
+  image: net-monitor-app
   init: true
   logging: *logging
 
@@ -35,7 +35,9 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
       ERRORS_DOMAIN: ${ERRORS_DOMAIN:?set ERRORS_DOMAIN in .env}
-      # `auto` (Let's Encrypt) or `files` (the certificate in `certs/`), see `deploy/Caddyfile`.
+      # `https`, or `http` for plain HTTP on the LAN (no certificate). With `https`, `TLS_MODE` is `auto` (Let's
+      # Encrypt) or `files` (the certificate in `certs/`), see `deploy/Caddyfile`.
+      SITE_SCHEME: ${SITE_SCHEME:-https}
       TLS_MODE: ${TLS_MODE:-auto}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -75,7 +77,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/app
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
-      BETTER_AUTH_URL: https://${DOMAIN}
+      BETTER_AUTH_URL: ${SITE_SCHEME:-https}://${DOMAIN}
       # Seconds the server gives open requests to finish after SIGTERM, before it closes them (srvx; 5 by default,
       # which cuts a slow request off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
       SERVER_SHUTDOWN_TIMEOUT: 25
@@ -99,7 +101,7 @@ services:
   # ------ One-time Jobs ------
   migrate:
     <<: *app-image
-    # Never from Docker Hub: a missing `template-app` means `app` hasn't been built yet.
+    # Never from Docker Hub: a missing `net-monitor-app` means `app` hasn't been built yet.
     pull_policy: never
     command: ["node", "deploy/migrate.mjs"]
     restart: "no"
@@ -130,22 +132,23 @@ services:
     logging: *logging
 
   # ------ Error Tracking ------
-  # The error viewer (tools/error-viewer, docs/backend/logging.md), reached through Caddy at https://$ERRORS_DOMAIN by
-  # both the app and browsers. Its SQLite file lives in its own volume, apart from the app's data and backups.
+  # The error viewer (tools/error-viewer, docs/backend/logging.md), reached through Caddy at
+  # $SITE_SCHEME://$ERRORS_DOMAIN by both the app and browsers. Its SQLite file lives in its own volume, apart from the
+  # app's data and backups.
   error-viewer:
     build:
       context: tools/error-viewer
       args:
         GOPROXY: ${GOPROXY:-}
-    image: template-error-viewer
+    image: net-monitor-error-viewer
     restart: unless-stopped
     environment:
       PUBLIC_KEY: ${ERROR_VIEWER_PUBLIC_KEY:?set ERROR_VIEWER_PUBLIC_KEY in .env}
       ADMIN_PASSWORD: ${ERROR_VIEWER_ADMIN_PASSWORD:?set ERROR_VIEWER_ADMIN_PASSWORD in .env}
       SESSION_SECRET: ${ERROR_VIEWER_SESSION_SECRET:?set ERROR_VIEWER_SESSION_SECRET in .env}
       # Browsers post their errors from the app's pages.
-      ALLOWED_ORIGIN: https://${DOMAIN}
-      BASE_URL: https://${ERRORS_DOMAIN}
+      ALLOWED_ORIGIN: ${SITE_SCHEME:-https}://${DOMAIN}
+      BASE_URL: ${SITE_SCHEME:-https}://${ERRORS_DOMAIN}
       # Where the viewer reads the app's client source maps, to show browser stacks as source. Inside the stack only:
       # Caddy refuses `*.map` to the outside (`deploy/Caddyfile`).
       SOURCEMAP_ORIGIN: http://app:3000

@@ -1,5 +1,5 @@
 {
-  "name": "template-start",
+  "name": "net-monitor",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.10.1",

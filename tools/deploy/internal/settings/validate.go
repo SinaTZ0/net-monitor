@@ -62,11 +62,19 @@ type Checker struct {
 	PgdataExists func() bool
 }
 
-// ExpectedDSN is https://<ERROR_VIEWER_PUBLIC_KEY>@<ERRORS_DOMAIN>/1, or empty while either isn't set yet.
+// Scheme is how both sites are served: `http` only when SITE_SCHEME says so (plain HTTP on the LAN), `https` otherwise.
+func Scheme(values map[string]string) string {
+	if values["SITE_SCHEME"] == "http" {
+		return "http"
+	}
+	return "https"
+}
+
+// ExpectedDSN is <scheme>://<ERROR_VIEWER_PUBLIC_KEY>@<ERRORS_DOMAIN>/1, or empty while either isn't set yet.
 func ExpectedDSN(values map[string]string) string {
 	key, domain := values["ERROR_VIEWER_PUBLIC_KEY"], values["ERRORS_DOMAIN"]
 	if keyChars.MatchString(key) && DomainRE.MatchString(domain) && !IsPlaceholderDomain(domain) {
-		return fmt.Sprintf("https://%s@%s/1", key, domain)
+		return fmt.Sprintf("%s://%s@%s/1", Scheme(values), key, domain)
 	}
 	return ""
 }

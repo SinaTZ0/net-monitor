@@ -9,6 +9,7 @@ import (
 	"deploy/internal/gitrepo"
 	"deploy/internal/ports"
 	"deploy/internal/project"
+	"deploy/internal/settings"
 	"deploy/internal/stack"
 	"deploy/internal/ui"
 )
@@ -51,11 +52,15 @@ func (t *Tool) Setup(args []string) error {
 	choice, err := ui.Choose("Which certificate?", []string{
 		"Automatic   Let's Encrypt via Caddy (needs ports 80 and 443 open to the internet)",
 		"My own      certificate files you already have",
+		"None        plain HTTP on port 80, for testing on the LAN (passwords cross the network unencrypted)",
 	})
 	if err != nil {
 		return err
 	}
-	tlsMode := "auto"
+	tlsMode, scheme := "auto", "https"
+	if choice == 2 {
+		scheme = "http"
+	}
 	if choice == 1 {
 		folder, err := ui.Ask("Folder with your certificate files", "", "")
 		if err != nil {
@@ -86,7 +91,8 @@ func (t *Tool) Setup(args []string) error {
 		return err
 	}
 	for _, kv := range [][2]string{
-		{"DOMAIN", domain}, {"ERRORS_DOMAIN", errorsDomain}, {"TLS_MODE", tlsMode}, {"BACKUP_DIR", dir},
+		{"DOMAIN", domain}, {"ERRORS_DOMAIN", errorsDomain}, {"TLS_MODE", tlsMode}, {"SITE_SCHEME", scheme},
+		{"BACKUP_DIR", dir},
 	} {
 		if err := envfile.Set(t.P.EnvFile(), kv[0], kv[1]); err != nil {
 			return err
@@ -129,8 +135,9 @@ func (t *Tool) Setup(args []string) error {
 	/*------ Done ------*/
 	env := t.P.EnvFile()
 	ui.Step("Done")
-	ui.Info("  Site          https://%s", envfile.Get(env, "DOMAIN"))
-	ui.Info("  Error viewer  https://%s   password: %s (also in .env)", envfile.Get(env, "ERRORS_DOMAIN"),
+	scheme = settings.Scheme(map[string]string{"SITE_SCHEME": envfile.Get(env, "SITE_SCHEME")})
+	ui.Info("  Site          %s://%s", scheme, envfile.Get(env, "DOMAIN"))
+	ui.Info("  Error viewer  %s://%s   password: %s (also in .env)", scheme, envfile.Get(env, "ERRORS_DOMAIN"),
 		envfile.Get(env, "ERROR_VIEWER_ADMIN_PASSWORD"))
 	ui.Info("")
 	ui.Info("  The first admin: sign-up is off, so choose Make admin (or: deploy/deploy.sh admin <email>).")

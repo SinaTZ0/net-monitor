@@ -16,6 +16,7 @@ import (
 	"deploy/internal/offsite"
 	"deploy/internal/ports"
 	"deploy/internal/project"
+	"deploy/internal/settings"
 	"deploy/internal/stack"
 	"deploy/internal/ui"
 )
@@ -195,11 +196,12 @@ func (t *Tool) Recover(args []string) error {
 	/*------ Done ------*/
 	domain, errorsDomain := envfile.Get(env, "DOMAIN"), envfile.Get(env, "ERRORS_DOMAIN")
 	ui.Step("Done")
-	ui.Info("  Site          https://%s", domain)
-	ui.Info("  Error viewer  https://%s   (its reports stayed on the old server)", errorsDomain)
+	scheme := settings.Scheme(map[string]string{"SITE_SCHEME": envfile.Get(env, "SITE_SCHEME")})
+	ui.Info("  Site          %s://%s", scheme, domain)
+	ui.Info("  Error viewer  %s://%s   (its reports stayed on the old server)", scheme, errorsDomain)
 	ui.Info("")
 	ui.Info("  Point the DNS records of both domains at this server, if they aren't yet.")
-	if envfile.Get(env, "TLS_MODE") != "files" {
+	if scheme == "https" && envfile.Get(env, "TLS_MODE") != "files" {
 		ui.Info("  The certificates are issued once they do: until then browsers warn.")
 	}
 	ui.Warn("If the old server still runs, stop it (docker compose -f compose.prod.yaml down, in its checkout) and " +
@@ -299,7 +301,7 @@ func (t *Tool) recoverEnv(config *offsite.Config) ([]byte, error) {
 // files are asked for again, or Caddy gets one from Let's Encrypt instead.
 func (t *Tool) recoverCertificate() error {
 	env := t.P.EnvFile()
-	if envfile.Get(env, "TLS_MODE") != "files" {
+	if envfile.Get(env, "TLS_MODE") != "files" || envfile.Get(env, "SITE_SCHEME") == "http" {
 		return nil
 	}
 	if _, err := certs.Expiry(t.P.Path("certs", "fullchain.pem")); err == nil {

@@ -136,7 +136,7 @@ and apply the edit. Set up, Update and Apply run the same check before every bui
   exists: Postgres only reads it when it creates the database, so a new one would lock the app out. The tool asks for
   the original instead.
 - **Ask.** What it can't generate it asks for: a domain still set to the example's `example.com`, a value that isn't
-  allowed (`TLS_MODE`, `LOG_LEVEL`, `BACKUP_KEEP`), a secret with characters that would break the database URL, the
+  allowed (`TLS_MODE`, `SITE_SCHEME`, `LOG_LEVEL`, `BACKUP_KEEP`), a secret with characters that would break the database URL, the
   same domain for the site and the error viewer, a line that isn't `KEY=value`. Answer in the
   terminal or in the editor. Without a terminal it stops instead, naming each variable.
 

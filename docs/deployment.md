@@ -131,6 +131,16 @@ and `.pfx` files are gitignored as a safety net, but a private key that reaches 
 Replacing an expiring certificate is the same step with the new folder. `deploy/deploy.sh cert auto` goes back to
 Let's Encrypt.
 
+### Plain HTTP on the LAN
+
+For a test install on the internal network, `SITE_SCHEME=http` in `.env` (Set up's "None" choice) serves both domains
+over plain HTTP on port 80, with no certificate, and `TLS_MODE` is ignored. The same variable gives the app its
+`BETTER_AUTH_URL` (so the session cookie isn't marked `Secure`, which a browser would drop over HTTP), the error viewer
+its addresses, and `SENTRY_DSN` its scheme. Sign-in passwords and session cookies then cross the network unencrypted:
+go back to `https` (with `TLS_MODE=files` and the internal CA's certificate) before real use. Changing it is a setting
+like any other (Settings, then Apply), and since the browser bundle bakes `SENTRY_DSN` in, Apply rebuilds the app.
+Both domains still need DNS names on the LAN: Caddy picks the site by the `Host` the browser sends.
+
 ## Error Tracking
 
 The error viewer (`tools/error-viewer`, [logging.md](./backend/logging.md)) runs at `https://<ERRORS_DOMAIN>`. It has
@@ -260,7 +270,7 @@ steps: the data they loaded stays.
 
 ## Rolling Back
 
-Every build tags the app's image with the commit it was built from (`template-app:381286c`), and the newest three are
+Every build tags the app's image with the commit it was built from (`net-monitor-app:381286c`), and the newest three are
 kept (`KeepVersions` in `tools/deploy/internal/stack`); older tags are removed after each deploy, never the running one.
 The build cache is trimmed then too, to its 3 GB most recently used (`BuildCacheKeep`), so repeated builds don't fill
 the disk. Only `app` builds the image; `migrate` runs the one it built. Choose Roll back

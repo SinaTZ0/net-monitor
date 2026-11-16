@@ -73,8 +73,8 @@ func Lines(p *project.Project, s *stack.Stack, env *envfile.Settings) []string {
 			}
 			return Steps(p, s)
 		},
-		func() *Line { return URL("Site", envfile.Get(p.EnvFile(), "DOMAIN")) },
-		func() *Line { return URL("Errors", envfile.Get(p.EnvFile(), "ERRORS_DOMAIN")) },
+		func() *Line { return URL("Site", siteScheme(p), envfile.Get(p.EnvFile(), "DOMAIN")) },
+		func() *Line { return URL("Errors", siteScheme(p), envfile.Get(p.EnvFile(), "ERRORS_DOMAIN")) },
 		func() *Line { return Ports(s) },
 		func() *Line { return SSL(p) },
 		func() *Line { return Backup(p) },
@@ -241,12 +241,17 @@ func Steps(p *project.Project, s *stack.Stack) *Line {
 		len(pending))}
 }
 
+// siteScheme is `http` or `https`, as .env's SITE_SCHEME serves both sites.
+func siteScheme(p *project.Project) string {
+	return settings.Scheme(map[string]string{"SITE_SCHEME": envfile.Get(p.EnvFile(), "SITE_SCHEME")})
+}
+
 // URL requests the domain's /healthz from outside, through Caddy, the way a visitor would.
-func URL(label, domain string) *Line {
+func URL(label, scheme, domain string) *Line {
 	if domain == "" {
 		return &Line{Red, label, "not configured"}
 	}
-	url := "https://" + domain
+	url := scheme + "://" + domain
 	text := func(result string) string { return fmt.Sprintf("%-30s %s", url, result) }
 	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Get(url + "/healthz")
@@ -308,6 +313,9 @@ func Ports(s *stack.Stack) *Line {
 func SSL(p *project.Project) *Line {
 	if _, err := os.Stat(p.EnvFile()); err != nil {
 		return &Line{Red, "SSL", "not configured"}
+	}
+	if siteScheme(p) == "http" {
+		return &Line{Yellow, "SSL", "none: plain HTTP (SITE_SCHEME=http), for the LAN only"}
 	}
 	if envfile.Get(p.EnvFile(), "TLS_MODE") != "files" {
 		return &Line{Green, "SSL", "automatic (Let's Encrypt)"}

@@ -2,19 +2,26 @@
 # `{$VAR}` is read from Caddy's environment when the file loads (set in `compose.prod.yaml`).
 
 # ===== Certificates =====
-# `TLS_MODE` picks one of these for both sites (docs/deployment.md → HTTPS Certificates). `auto`: Caddy gets and renews
-# Let's Encrypt certificates for $DOMAIN and $ERRORS_DOMAIN. `files`: the certificate `deploy/deploy.sh` copied into
-# `certs/`, which Caddy can't renew.
-(tls-auto) {
+# `SITE_SCHEME` and `TLS_MODE` pick one of these for both sites (docs/deployment.md → HTTPS Certificates). `https-auto`:
+# Caddy gets and renews Let's Encrypt certificates for $DOMAIN and $ERRORS_DOMAIN. `https-files`: the certificate
+# `deploy/deploy.sh` copied into `certs/`, which Caddy can't renew. `http-*`: no certificate, plain HTTP on port 80 only,
+# for testing on the LAN; a `tls` line on an `http://` site would stop Caddy from starting, so both are empty.
+(tls-https-auto) {
 }
 
-(tls-files) {
+(tls-https-files) {
 	tls /certs/fullchain.pem /certs/key.pem
 }
 
+(tls-http-auto) {
+}
+
+(tls-http-files) {
+}
+
 # ===== App =====
-{$DOMAIN} {
-	import tls-{$TLS_MODE:auto}
+{$SITE_SCHEME:https}://{$DOMAIN} {
+	import tls-{$SITE_SCHEME:https}-{$TLS_MODE:auto}
 	encode zstd gzip
 
 	# Above the app's own 1 MB cap on a procedure's input (`src/orpc/handler.server.ts`); no route takes a file.
@@ -22,7 +29,8 @@
 		max_size 2MB
 	}
 
-	# CSP stays in the app, which knows its inline scripts. `-Server` hides the proxy's name and version.
+	# CSP stays in the app, which knows its inline scripts. `-Server` hides the proxy's name and version. Browsers
+	# ignore Strict-Transport-Security on a plain-HTTP site, so it's harmless there.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -54,8 +62,8 @@
 # ===== Error Viewer =====
 # The error viewer (tools/error-viewer). Public because browsers send their errors here; everything but the event
 # intake and /healthz needs a sign-in. It sets its own CSP and framing headers.
-{$ERRORS_DOMAIN} {
-	import tls-{$TLS_MODE:auto}
+{$SITE_SCHEME:https}://{$ERRORS_DOMAIN} {
+	import tls-{$SITE_SCHEME:https}-{$TLS_MODE:auto}
 	encode zstd gzip
 
 	header {

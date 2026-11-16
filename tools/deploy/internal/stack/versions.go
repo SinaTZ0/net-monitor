@@ -6,7 +6,7 @@ import (
 )
 
 /*===== Versions =====*/
-// Every build tags the app's image with the commit it was built from (`template-app:381286c`), next to the `latest`
+// Every build tags the app's image with the commit it was built from (`net-monitor-app:381286c`), next to the `latest`
 // tag Compose runs. Roll back points `latest` at an older tag and replaces the app with it; the newest KeepVersions
 // stay.
 

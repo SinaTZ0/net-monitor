@@ -20,6 +20,11 @@ func (t *Tool) Cert(args []string) error {
 		source = args[0]
 	}
 	old := or(envfile.Get(env, "TLS_MODE"), "auto")
+	if envfile.Get(env, "SITE_SCHEME") == "http" {
+		// Caddy serves plain HTTP then and reads no certificate; the one set here applies once SITE_SCHEME is https.
+		ui.Warn("SITE_SCHEME=http: both sites are plain HTTP, so this certificate is used only after SITE_SCHEME=https " +
+			"(Settings, then Apply).")
+	}
 	domain, errorsDomain := envfile.Get(env, "DOMAIN"), envfile.Get(env, "ERRORS_DOMAIN")
 
 	if source == "" {

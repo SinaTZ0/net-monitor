@@ -47,3 +47,15 @@ func TestGenerateMakesHexOfTheKindsLength(t *testing.T) {
 		t.Errorf("default kind gave %q", got)
 	}
 }
+
+// The browser bundle bakes the DSN in: on a plain-HTTP site an https:// DSN would point at a port nothing serves.
+func TestExpectedDSNFollowsTheSiteScheme(t *testing.T) {
+	values := map[string]string{"ERROR_VIEWER_PUBLIC_KEY": "abc123", "ERRORS_DOMAIN": "errors.lan.test"}
+	if got := ExpectedDSN(values); got != "https://abc123@errors.lan.test/1" {
+		t.Errorf("default scheme: got %q", got)
+	}
+	values["SITE_SCHEME"] = "http"
+	if got := ExpectedDSN(values); got != "http://abc123@errors.lan.test/1" {
+		t.Errorf("SITE_SCHEME=http: got %q", got)
+	}
+}

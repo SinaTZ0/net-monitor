@@ -572,8 +572,8 @@ plaintext / hidekeys`. Rollback: `no logging host 192.168.94.253`, `service time
 | `enqueue` send options                                        | Done (`c6434f7`), plus a per-job queue `policy`                                       |
 | `@xyflow/react`, `net-snmp`, `ssh2`, `diff`, `fping` in image | Done (ssh2's optional native builds denied in `pnpm-workspace.yaml`)                  |
 | Drizzle schema (3.8)                                          | Done (`c8193f3`, migration `0001_network`). Admin seed: `pnpm db:seed`                |
-| Rename Compose project, images, app identity                  | **Waiting on the app's name** (Persian + English) and the short name (`net-monitor`?) |
-| Caddy for the LAN (`TLS_MODE=files` or HTTP)                  | Open, decide with the monitor server                                                  |
+| Rename Compose project, images, app identity                  | Done: `net-monitor`, images `net-monitor-app`; «پایش شبکه» / "Network Monitor"        |
+| Caddy for the LAN (`TLS_MODE=files` or HTTP)                  | Done: `SITE_SCHEME=http` for testing, then `files` with the internal CA's certificate |
 | Discovery/merge scripts, `db:seed:topology`                   | Waits for Phase 0 discovery                                                           |
 
 Dev database: a `net_monitor` role and database on the developer's own Postgres container (localhost:5432), not
@@ -584,7 +584,8 @@ Dev database: a `net_monitor` role and database on the developer's own Postgres 
   (last two bullets) needs the discovery output, so the Phase 1 exit waits for that part.
 - Remove what this app doesn't need: the `note` feature, media/S3/SeaweedFS (`storage-init`, Caddy `/media`), Altcha
   and public sign-up. Keep: auth (sign-in only), pg-boss, error viewer, deploy tool, i18n.
-- Caddy: LAN deployment. `TLS_MODE=files` with an internal certificate, or HTTP only on the LAN (decide in Phase 0).
+- Caddy: LAN deployment. Plain HTTP first (`SITE_SCHEME=http`, docs/deployment.md → Plain HTTP on the LAN) while
+  testing; then `TLS_MODE=files` with the university's internal certificate, which covers `DOMAIN` and `ERRORS_DOMAIN`.
 - Add `@xyflow/react`, `net-snmp`, `ssh2`, `diff`. Add `fping` to the runtime image.
 - Extend `defineJob(...).enqueue` in `src/lib/jobs.server.ts` to accept pg-boss send options (`singletonKey`,
   `startAfter`), needed by `config.fetch` and notification throttling.

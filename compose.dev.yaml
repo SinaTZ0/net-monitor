@@ -2,8 +2,8 @@
 # (tools/error-viewer, docs/backend/logging.md) with `pnpm errors`. Start with `pnpm services`; the values match
 # `.env.example`.
 
-# Pinned so the volumes keep their names even when the folder is renamed. Rename per project.
-name: template-dev
+# Pinned so the volumes keep their names even when the folder is renamed.
+name: net-monitor-dev
 
 services:
   db:
