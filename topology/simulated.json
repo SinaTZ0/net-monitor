@@ -1,0 +1,1410 @@
+{
+  "buildings": [
+    {
+      "name": "ساختمان اصلی",
+      "sort": 0,
+      "map": {
+        "x": 0,
+        "y": 0
+      },
+      "areas": [
+        {
+          "name": "طبقه چهارم",
+          "kind": "floor",
+          "sort": 4,
+          "box": {
+            "x": 251,
+            "y": 10,
+            "width": 820,
+            "height": 469
+          }
+        },
+        {
+          "name": "طبقه سوم",
+          "kind": "floor",
+          "sort": 3,
+          "box": {
+            "x": 251,
+            "y": 479,
+            "width": 820,
+            "height": 440
+          }
+        },
+        {
+          "name": "طبقه دوم",
+          "kind": "floor",
+          "sort": 2,
+          "box": {
+            "x": 251,
+            "y": 919,
+            "width": 820,
+            "height": 371
+          }
+        },
+        {
+          "name": "طبقه اول",
+          "kind": "floor",
+          "sort": 1,
+          "box": {
+            "x": 251,
+            "y": 1290,
+            "width": 820,
+            "height": 389
+          }
+        },
+        {
+          "name": "همکف",
+          "kind": "floor",
+          "sort": 0,
+          "box": {
+            "x": 251,
+            "y": 1679,
+            "width": 820,
+            "height": 371
+          }
+        },
+        {
+          "name": "بیرون",
+          "kind": "outside",
+          "sort": -1,
+          "box": {
+            "x": 1170,
+            "y": 1750,
+            "width": 390,
+            "height": 300
+          }
+        }
+      ]
+    },
+    {
+      "name": "ساختمان دوم (شبیه‌سازی)",
+      "sort": 1,
+      "map": {
+        "x": 480,
+        "y": 0
+      },
+      "areas": [
+        {
+          "name": "طبقه چهارم",
+          "kind": "floor",
+          "sort": 4
+        },
+        {
+          "name": "طبقه سوم",
+          "kind": "floor",
+          "sort": 3
+        },
+        {
+          "name": "طبقه دوم",
+          "kind": "floor",
+          "sort": 2
+        },
+        {
+          "name": "طبقه اول",
+          "kind": "floor",
+          "sort": 1
+        },
+        {
+          "name": "همکف",
+          "kind": "floor",
+          "sort": 0
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "name": "core_512-3_3750stack",
+      "kind": "core",
+      "mgmtIp": "192.168.0.250",
+      "building": "ساختمان اصلی",
+      "parent": null,
+      "model": "WS-C3750X-48",
+      "snmpEnabled": true,
+      "source": "manual",
+      "notes": "Simulated: the core stack is not on the diagram and its address is made up."
+    },
+    {
+      "name": "s_411_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.29",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "side": "south",
+      "parent": "s_412_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 55
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_412_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.30",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "side": "south",
+      "parent": "s_413_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 190
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_413_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.31",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 330
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_411_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.38",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "side": "north",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 135
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_412_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.39",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "side": "north",
+      "parent": "n_411_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 275
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_311_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.27",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 41
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_312_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.28",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "south",
+      "parent": "s_311_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 176
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_314_2960",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.44",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "south",
+      "parent": "s_312_2960g",
+      "model": "WS-C2960-24TT-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 316
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_311_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.36",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "north",
+      "parent": "n_313_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 36
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_312_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.37",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "north",
+      "parent": "n_313_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 171
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_313_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.40",
+      "building": "ساختمان اصلی",
+      "area": "طبقه سوم",
+      "side": "north",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 311
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_212_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.25",
+      "building": "ساختمان اصلی",
+      "area": "طبقه دوم",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 46
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_213_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.26",
+      "building": "ساختمان اصلی",
+      "area": "طبقه دوم",
+      "side": "south",
+      "parent": "s_212_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 186
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_211_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.35",
+      "building": "ساختمان اصلی",
+      "area": "طبقه دوم",
+      "side": "north",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 126
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_111_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.24",
+      "building": "ساختمان اصلی",
+      "area": "طبقه اول",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 150
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_111_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.34",
+      "building": "ساختمان اصلی",
+      "area": "طبقه اول",
+      "side": "north",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 150
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_012_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.22",
+      "building": "ساختمان اصلی",
+      "area": "همکف",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 21
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_013_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.21",
+      "building": "ساختمان اصلی",
+      "area": "همکف",
+      "side": "south",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 156
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s_021_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.23",
+      "building": "ساختمان اصلی",
+      "area": "همکف",
+      "side": "south",
+      "parent": "s_013_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 29,
+        "y": 296
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "n_011_2960g",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.33",
+      "building": "ساختمان اصلی",
+      "area": "همکف",
+      "side": "north",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 509,
+        "y": 21
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "firestation49",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.49",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "side": null,
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 14,
+        "y": 20
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "firestation41",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.41",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "side": null,
+      "parent": "firestation49",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 20,
+        "y": 115
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "firestation42",
+      "kind": "switch",
+      "mgmtIp": "192.168.0.42",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "side": null,
+      "parent": "n_011_2960g",
+      "model": "WS-C2960G-24TC-L",
+      "osVersion": "15.0(2)SE2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "position": {
+        "x": 20,
+        "y": 215
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "Floor5-Site-Girls",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.50",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "parent": "s_413_2960g",
+      "position": {
+        "x": -177,
+        "y": 178
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "Amphi Floor3",
+      "kind": "ap",
+      "mgmtIp": "192.168.49.171",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "parent": "s_413_2960g",
+      "position": {
+        "x": -176,
+        "y": 296
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "s-Floor4-temp",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.31",
+      "building": "ساختمان اصلی",
+      "area": "طبقه چهارم",
+      "parent": "s_413_2960g",
+      "position": {
+        "x": -241,
+        "y": 370
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "N-Floor4(Manager)",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.154",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "parent": "n_412_2960g",
+      "position": {
+        "x": 44,
+        "y": -1507
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "N-Floor3",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.236",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "parent": "n_313_2960g",
+      "position": {
+        "x": 40,
+        "y": -971
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "Session Room Floor3",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.234",
+      "building": "ساختمان اصلی",
+      "area": "بیرون",
+      "parent": "n_313_2960g",
+      "position": {
+        "x": 44,
+        "y": -875
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "Library",
+      "kind": "ap",
+      "mgmtIp": "192.168.48.32",
+      "building": "ساختمان اصلی",
+      "area": "همکف",
+      "parent": "s_021_2960g",
+      "position": {
+        "x": -178,
+        "y": 285
+      },
+      "source": "diagram"
+    },
+    {
+      "name": "b2_core_3850",
+      "kind": "core",
+      "mgmtIp": "10.20.0.1",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "parent": "core_512-3_3750stack",
+      "model": "WS-C3850-24XS",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_411_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.10",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه چهارم",
+      "side": "south",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_412_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.11",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه چهارم",
+      "side": "south",
+      "parent": "b2_s_411_2960x",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-4S",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.10",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه چهارم",
+      "parent": "b2_s_412_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_411_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.12",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه چهارم",
+      "side": "north",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-4N",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.11",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه چهارم",
+      "parent": "b2_n_411_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_311_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.13",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه سوم",
+      "side": "south",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-3S",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.12",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه سوم",
+      "parent": "b2_s_311_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_311_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.14",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه سوم",
+      "side": "north",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_312_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.15",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه سوم",
+      "side": "north",
+      "parent": "b2_n_311_2960x",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-3N",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.13",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه سوم",
+      "parent": "b2_n_312_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_211_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.16",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه دوم",
+      "side": "south",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_212_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.17",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه دوم",
+      "side": "south",
+      "parent": "b2_s_211_2960x",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-2S",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.14",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه دوم",
+      "parent": "b2_s_212_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_211_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.18",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه دوم",
+      "side": "north",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-2N",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.15",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه دوم",
+      "parent": "b2_n_211_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_111_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.19",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه اول",
+      "side": "south",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-1S",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.16",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه اول",
+      "parent": "b2_s_111_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_111_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.20",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه اول",
+      "side": "north",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_112_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.21",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه اول",
+      "side": "north",
+      "parent": "b2_n_111_2960x",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-1N",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.17",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "طبقه اول",
+      "parent": "b2_n_112_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_011_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.22",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "side": "south",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_s_012_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.23",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "side": "south",
+      "parent": "b2_s_011_2960x",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-0S",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.18",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "parent": "b2_s_012_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2_n_011_2960x",
+      "kind": "switch",
+      "mgmtIp": "10.20.0.24",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "side": "north",
+      "parent": "b2_core_3850",
+      "model": "WS-C2960X-24TS-L",
+      "osVersion": "15.2(7)E2",
+      "snmpEnabled": true,
+      "sshEnabled": true,
+      "source": "manual",
+      "notes": "Simulated."
+    },
+    {
+      "name": "b2-AP-0N",
+      "kind": "ap",
+      "mgmtIp": "10.20.48.19",
+      "building": "ساختمان دوم (شبیه‌سازی)",
+      "area": "همکف",
+      "parent": "b2_n_011_2960x",
+      "source": "manual",
+      "notes": "Simulated."
+    }
+  ],
+  "links": [
+    {
+      "a": "s_411_2960g",
+      "aPort": "Gi0/24",
+      "b": "s_412_2960g",
+      "bPort": "Gi0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "s_412_2960g",
+      "aPort": "Gi0/24",
+      "b": "s_413_2960g",
+      "bPort": "Gi0/22",
+      "kind": "chain"
+    },
+    {
+      "a": "s_413_2960g",
+      "aPort": "Gi0/23",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/19",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "Floor5-Site-Girls",
+      "aPort": "eth0",
+      "b": "s_413_2960g",
+      "bPort": "Gi0/16",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "Amphi Floor3",
+      "aPort": "eth0",
+      "b": "s_413_2960g",
+      "bPort": "Gi0/21",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "s-Floor4-temp",
+      "aPort": "eth0",
+      "b": "s_413_2960g",
+      "bPort": "Gi0/21",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "n_411_2960g",
+      "aPort": "Po1",
+      "b": "core_512-3_3750stack",
+      "bPort": "Po17",
+      "kind": "uplink",
+      "members": {
+        "a": ["Gi0/23", "Gi0/24"],
+        "b": ["Gi1/0/17", "Gi1/0/18"]
+      }
+    },
+    {
+      "a": "n_412_2960g",
+      "aPort": "Gi0/23",
+      "b": "n_411_2960g",
+      "bPort": "Gi0/22",
+      "kind": "chain"
+    },
+    {
+      "a": "N-Floor4(Manager)",
+      "aPort": "eth0",
+      "b": "n_412_2960g",
+      "bPort": "Gi0/24",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "s_311_2960g",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/15",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "s_312_2960g",
+      "aPort": "Gi0/24",
+      "b": "s_311_2960g",
+      "bPort": "Gi0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "s_314_2960",
+      "aPort": "Fa0/1",
+      "b": "s_312_2960g",
+      "bPort": "Gi0/21",
+      "kind": "chain"
+    },
+    {
+      "a": "n_311_2960g",
+      "aPort": "Gi0/24",
+      "b": "n_313_2960g",
+      "bPort": "Gi0/22",
+      "kind": "chain"
+    },
+    {
+      "a": "n_312_2960g",
+      "aPort": "Gi0/24",
+      "b": "n_313_2960g",
+      "bPort": "Gi0/21",
+      "kind": "chain"
+    },
+    {
+      "a": "n_313_2960g",
+      "aPort": "Po1",
+      "b": "core_512-3_3750stack",
+      "bPort": "Po13",
+      "kind": "uplink",
+      "members": {
+        "a": ["Gi0/23", "Gi0/24"],
+        "b": ["Gi1/0/13", "Gi1/0/14"]
+      }
+    },
+    {
+      "a": "N-Floor3",
+      "aPort": "eth0",
+      "b": "n_313_2960g",
+      "bPort": null,
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "Session Room Floor3",
+      "aPort": "eth0",
+      "b": "n_313_2960g",
+      "bPort": null,
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "s_212_2960g",
+      "aPort": "Po1",
+      "b": "core_512-3_3750stack",
+      "bPort": "Po11",
+      "kind": "uplink",
+      "members": {
+        "a": ["Gi0/23", "Gi0/24"],
+        "b": ["Gi1/0/11", "Gi1/0/12"]
+      }
+    },
+    {
+      "a": "s_213_2960g",
+      "aPort": "Gi0/24",
+      "b": "s_212_2960g",
+      "bPort": "Gi0/22",
+      "kind": "chain"
+    },
+    {
+      "a": "n_211_2960g",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/7",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "s_111_2960g",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/15",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "n_111_2960g",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/5",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "s_012_2960g",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/21",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "s_013_2960g",
+      "aPort": "Po1",
+      "b": "core_512-3_3750stack",
+      "bPort": "Po6",
+      "kind": "uplink",
+      "members": {
+        "a": ["Gi0/23", "Gi0/24"],
+        "b": ["Gi1/0/3", "Gi1/0/4"]
+      }
+    },
+    {
+      "a": "s_021_2960g",
+      "aPort": "Gi0/24",
+      "b": "s_013_2960g",
+      "bPort": "Gi0/22",
+      "kind": "chain"
+    },
+    {
+      "a": "Library",
+      "aPort": "eth0",
+      "b": "s_021_2960g",
+      "bPort": "Gi0/11",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "n_011_2960g",
+      "aPort": "Gi0/23",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/1",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "firestation42",
+      "aPort": "Gi0/24",
+      "b": "n_011_2960g",
+      "bPort": "Gi0/24",
+      "kind": "chain"
+    },
+    {
+      "a": "firestation49",
+      "aPort": "Gi0/24",
+      "b": "core_512-3_3750stack",
+      "bPort": "Gi1/0/22",
+      "kind": "uplink",
+      "members": null
+    },
+    {
+      "a": "firestation41",
+      "aPort": "Gi0/24",
+      "b": "firestation49",
+      "bPort": "Gi0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2_core_3850",
+      "aPort": "Po10",
+      "b": "core_512-3_3750stack",
+      "bPort": "Po10",
+      "kind": "uplink",
+      "members": {
+        "a": ["Te1/1/1", "Te1/1/2"],
+        "b": ["Te1/1/1", "Te2/1/1"]
+      }
+    },
+    {
+      "a": "b2_s_411_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/1",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2_s_412_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_s_411_2960x",
+      "bPort": "Gi1/0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2-AP-4S",
+      "aPort": "eth0",
+      "b": "b2_s_412_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_n_411_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/2",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2-AP-4N",
+      "aPort": "eth0",
+      "b": "b2_n_411_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_s_311_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/3",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2-AP-3S",
+      "aPort": "eth0",
+      "b": "b2_s_311_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_n_311_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/4",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2_n_312_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_n_311_2960x",
+      "bPort": "Gi1/0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2-AP-3N",
+      "aPort": "eth0",
+      "b": "b2_n_312_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_s_211_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/5",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2_s_212_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_s_211_2960x",
+      "bPort": "Gi1/0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2-AP-2S",
+      "aPort": "eth0",
+      "b": "b2_s_212_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_n_211_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/6",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2-AP-2N",
+      "aPort": "eth0",
+      "b": "b2_n_211_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_s_111_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/7",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2-AP-1S",
+      "aPort": "eth0",
+      "b": "b2_s_111_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_n_111_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/8",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2_n_112_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_n_111_2960x",
+      "bPort": "Gi1/0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2-AP-1N",
+      "aPort": "eth0",
+      "b": "b2_n_112_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_s_011_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/9",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2_s_012_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_s_011_2960x",
+      "bPort": "Gi1/0/23",
+      "kind": "chain"
+    },
+    {
+      "a": "b2-AP-0S",
+      "aPort": "eth0",
+      "b": "b2_s_012_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    },
+    {
+      "a": "b2_n_011_2960x",
+      "aPort": "Gi1/0/24",
+      "b": "b2_core_3850",
+      "bPort": "Gi1/0/10",
+      "kind": "uplink"
+    },
+    {
+      "a": "b2-AP-0N",
+      "aPort": "eth0",
+      "b": "b2_n_011_2960x",
+      "bPort": "Gi1/0/1",
+      "kind": "ap",
+      "measureSide": "b"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ pnpm db:migrate               # create the tables
 pnpm db:seed                  # the admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
 pnpm dev                      # http://localhost:5173
 pnpm collector                # optional, in a second terminal: pings the devices (needs fping: sudo apt install fping)
+                              # away from the switches, use the simulated network instead (below)
 pnpm errors                   # optional, in a second terminal: error viewer on http://localhost:8000
 ```
 
@@ -38,6 +39,10 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
   (restart `pnpm dev` after setting it). The viewer's password is `admin`.
 - **Git hooks.** Staged files are linted and formatted before each commit, and commit messages must follow
   [Conventional Commits](https://www.conventionalcommits.org) (`feat(map): …`, `fix(syslog): …`).
+- **Simulated network.** Away from the university LAN, `pnpm db:seed:sim` loads a made-up network
+  (`topology/simulated.json`: the main building from the diagram, a simulated second building, a core) and
+  `pnpm collector:sim` runs the collector against it instead of pinging; no fping needed. `pnpm sim` drives it, see
+  [Simulated Network](#simulated-network).
 - **Browser tests.** `pnpm test:e2e` needs Playwright's browser once: `pnpm exec playwright install chromium`.
 
 ## Scripts
@@ -58,10 +63,35 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 | `pnpm db:check` / `db:studio`          | Checks the migrations for conflicts; Drizzle Studio                   |
 | `pnpm db:reset`                        | Empties the dev database and applies the migrations                   |
 | `pnpm db:seed`                         | Creates (or promotes) the admin from `SEED_ADMIN_*`                   |
+| `pnpm db:seed:topology [file]`         | Loads a topology file (`topology/topology.json` by default)           |
+| `pnpm db:seed:sim`                     | Loads the simulated network, `topology/simulated.json`                |
 | `pnpm db:push`                         | Schema straight into a throwaway database, never one `db:migrate` ran |
 | `pnpm collector`                       | The collector (pings, heartbeat; PLAN.md 3.1), with `tsx`             |
+| `pnpm collector:sim`                   | The collector against the simulated network (`SIM_NETWORK=true`)      |
+| `pnpm sim`                             | Switches simulated devices off and on, loss, chaos (below)            |
 | `pnpm errors`                          | The error viewer on port 8000, with `go run`                          |
 | `pnpm deploy:build`                    | Rebuilds the deploy tool's binary after a change in `tools/deploy/`   |
+
+## Simulated Network
+
+For work away from the switches (PLAN.md 6). It never runs in production: the app refuses to start there with
+`SIM_NETWORK` set.
+
+```bash
+pnpm db:seed:sim              # once: the simulated buildings, devices and links (re-run after editing the file)
+pnpm collector:sim            # a second terminal; LOG_LEVEL=info pnpm collector:sim shows each change
+pnpm sim                      # every device: switched on or off, and its state in the database
+pnpm sim off s_413            # s_413 goes down after 3 rounds (~30 s); s_411, s_412 and its APs go unreachable
+pnpm sim on all               # back up after 2 rounds
+pnpm sim loss 30              # 30% of pings unanswered: flaps the state machine has to ride out
+pnpm sim chaos on             # now and then a random device goes off by itself for 30 s to 5 min
+pnpm sim reset                # everything on, no loss, no chaos
+```
+
+A device is named by its name, a unique start of it (`s_413`), or its address. Settings live in `.sim/` (gitignored),
+which the collector reads every round. The seed only adds and updates: devices from an earlier topology stay, so empty
+the database first (`pnpm db:reset`, then `pnpm db:seed`) to start from the simulated network alone. SNMP, syslog and
+the config fetch get their simulation in the phases that add them (PLAN.md 6).
 
 ## Layout
 
@@ -76,9 +106,10 @@ src/
   components/shared/               app-made components used by several routes
   components/ui/                   untouched shadcn source, reference only
   collector.server.ts, collector/  the collector process: pinger and device states, heartbeat (PLAN.md 3.1)
+  sim/                             the simulated network for development (README → Simulated Network)
   orpc/                            the API, one folder per feature (docs/backend/architecture.md)
   lib/                             auth, viewer query, jobs, logger, helpers
-  db/                              Drizzle schema, client, seeds
+  db/                              Drizzle schema, client, seeds (admin, topology file)
   paraglide/                       generated message functions (gitignored, docs/frontend/i18n.md)
 messages/, project.inlang/         the text per locale; Paraglide settings and config
 drizzle/                           SQL migrations (generated, committed)

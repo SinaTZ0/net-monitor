@@ -575,7 +575,8 @@ plaintext / hidekeys`. Rollback: `no logging host 192.168.94.253`, `service time
 | Drizzle schema (3.8)                                          | Done (`c8193f3`, migration `0001_network`). Admin seed: `pnpm db:seed`                |
 | Rename Compose project, images, app identity                  | Done: `net-monitor`, images `net-monitor-app`; «پایش شبکه» / "Network Monitor"        |
 | Caddy for the LAN (`TLS_MODE=files` or HTTP)                  | Done: `SITE_SCHEME=http` for testing, then `files` with the internal CA's certificate |
-| Discovery/merge scripts, `db:seed:topology`                   | Waits for Phase 0 discovery                                                           |
+| `db:seed:topology` and its file format                        | Done (`src/db/seed-topology.ts`); dev data in `topology/simulated.json` (PLAN.md 6)   |
+| Discovery/merge scripts, reviewed `topology.json`             | Waits for Phase 0 discovery                                                           |
 
 Dev database: a `net_monitor` role and database on the developer's own Postgres container (localhost:5432), not
 `compose.dev.yaml`'s.
@@ -683,15 +684,34 @@ with `fping` installed), like the app. `collector.status` is ready for the stale
 
 ## 6. Development without the real network
 
-- **SNMP**: [snmpsim](https://github.com/lextudio/snmpsim) in `compose.dev.yaml`, serving the `.snmprec` files recorded in
-  Phase 0. A small script bumps the counters so rates move.
-- **Syslog**: `scripts/syslog-replay.ts` sends the fixture lines over UDP with chosen source IPs (from inside the dev
-  network) or a `--as <device-ip>` override honoured only in development.
+**Status (2026-11-16):** the developer is away from the LAN, so work goes on against a simulated network. Done:
+the topology file format and its seed, the simulated topology and simulated ping (below, README.md → Simulated
+Network). Phase 0 recorded no SNMP walks (SNMPv3 was never set up, and v2c answers only the two admin hosts), so the
+SNMP simulation has to be synthesized rather than replayed.
+
+- **Topology**: `topology/simulated.json`, loaded by `pnpm db:seed:sim` through the real topology seed
+  (`src/db/seed-topology.ts`, the file format in `src/db/topology-file.ts`). The main building is the diagram's: names,
+  addresses, floors, sides, positions and the links of section 1, with the "core NN" ports on a core stack whose
+  address is made up (`core_512-3_3750stack`, 192.168.0.250) and the "23-24" uplinks as port-channels. The second
+  building is made up (`b2_…`, 10.20.0.0/24, a 3850 core with a 2×10G port-channel to the main core, no positions, so
+  the map has to lay it out). Generated once from the draw.io file; edit the JSON by hand from now on.
+- **Ping**: `pnpm collector:sim` (`SIM_NETWORK=true`, refused in production) asks `src/sim/` instead of fping. A device
+  answers unless it, or a device between it and the core, is switched off with `pnpm sim off <device>`. `pnpm sim loss`
+  drops a share of pings, `pnpm sim chaos on` takes random devices off for 30 s–5 min.
+- **SNMP** (Phase 4): no recordings exist, so the agent is synthesized: an in-process `net-snmp` agent (it has an
+  agent mode) or [snmpsim](https://github.com/lextudio/snmpsim) with generated `.snmprec` files, serving `sysDescr`,
+  `sysUpTime`, the IF-MIB names and 64-bit counters that grow with a daily traffic curve, and CDP neighbours that
+  match `topology/simulated.json`. A device switched off in `pnpm sim` stops answering SNMP too. Decide in Phase 4.
+- **Syslog** (Phase 5): `scripts/syslog-replay.ts` sends the fixture lines over UDP with chosen source IPs (from inside
+  the dev network) or a `--as <device-ip>` override honoured only in development; a generator for logins and config
+  changes on simulated devices.
 - **Live syslog from the test switch in dev** arrives through the Windows relay, so its source is the relay
   (`172.31.192.1`) or, behind Docker Desktop's port proxy, `172.17.0.1`. A dev-only env map
   (`SYSLOG_DEV_SOURCE_MAP=172.17.0.1=192.168.0.24`) assigns those to the test switch. It is ignored in production.
-- **Ping**: dev config maps device IPs to containers or `127.0.0.x`. Toggling a dev flag makes a host "down".
-- **SSH config fetch**: a fake SSH server (ssh2 server mode) returning fixture configs, or the real test switch.
+- **SSH config fetch** (Phase 6): a fake SSH server (ssh2 server mode) returning the redacted fixture configs, edited
+  per change, or the real test switch.
+- **Still needs the real network**: everything the simulation can only imitate. Each phase's status lists its own
+  real-network check.
 
 ## 7. Testing
 

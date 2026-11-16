@@ -1,9 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 
 import { writeHeartbeat } from "#/collector/heartbeat.server";
+import { pingHosts } from "#/collector/ping.server";
 import { runPingRound } from "#/collector/reachability.server";
 import type { HitCounts, RoundSummary } from "#/collector/reachability.server";
 import { db } from "#/db/client.server";
+import { env } from "#/env.server";
 import { createLogger } from "#/lib/logger.server";
 
 /*===== Collector =====*/
@@ -55,6 +57,10 @@ async function every({
 }
 
 /*===== Start =====*/
+// In development without the switches, the simulated network answers instead of fping (PLAN.md 6, `src/sim/`). Loaded
+// only then; `SIM_NETWORK` is refused in production.
+const ping = env.SIM_NETWORK ? (await import("#/sim/ping.server")).createSimulatedPing({ db }) : pingHosts;
+
 const stop = new AbortController();
 const hits: HitCounts = new Map();
 let lastRound: (RoundSummary & { at: string; ms: number }) | null = null;
@@ -67,7 +73,7 @@ const loops = [
     signal: stop.signal,
     task: async () => {
       const started = performance.now();
-      const summary = await runPingRound({ db, hits });
+      const summary = await runPingRound({ db, hits, ping });
       const ms = Math.round(performance.now() - started);
       // A change of the counts is worth a line; the same counts every 10 s are not.
       const counts = JSON.stringify(summary);
@@ -84,7 +90,7 @@ const loops = [
   }),
 ];
 
-log.info({ version: VERSION || "development" }, "collector started");
+log.info({ version: VERSION || "development", simulated: env.SIM_NETWORK }, "collector started");
 
 /*===== Shutdown =====*/
 // Docker sends SIGTERM on stop and deploy; Ctrl+C sends SIGINT. The rounds in progress finish (a ping round takes about

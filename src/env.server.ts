@@ -35,6 +35,9 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: isCollector ? z.string().default("") : z.string().min(32),
   // Public origin of the app. Better-Auth uses it for callbacks and trusted-origin checks.
   BETTER_AUTH_URL: isCollector ? z.string().default("") : z.url(),
+  // Development without the switches (PLAN.md 6): the collector asks the simulated network (`src/sim/`) instead of
+  // pinging. Refused in production, where it would show a made-up network as the real one.
+  SIM_NETWORK: z.stringbool().default(false),
 });
 
 /*===== Validation =====*/
@@ -43,6 +46,9 @@ const parsed = envSchema.safeParse(process.env);
 // Fail fast at startup instead of crashing later on first use of a missing variable.
 if (!parsed.success) {
   throw new Error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
+}
+if (parsed.data.NODE_ENV === "production" && parsed.data.SIM_NETWORK) {
+  throw new Error("SIM_NETWORK is for development only: unset it in production.");
 }
 
 /**

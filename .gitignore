@@ -43,3 +43,6 @@
 
 # net-monitor: unredacted switch configs (passwords, SNMP community). Never commit.
 field-data/raw/
+
+# The simulated network's switches (`pnpm sim`, README.md → Simulated Network).
+/.sim/

@@ -1,0 +1,48 @@
+import { z } from "zod";
+
+/*===== Simulated Network =====*/
+// Development without the switches (PLAN.md 6): a made-up network that answers in place of the real one. Its devices
+// are the ones in the database (`pnpm db:seed:sim` loads `topology/simulated.json`), and what is "switched off" comes
+// from `pnpm sim` (`src/sim/cli.ts`). Never used in production: `SIM_NETWORK` is refused there (`src/env.server.ts`).
+
+/** What `pnpm sim` sets, kept in `.sim/state.json`. Devices by name. */
+export const simStateSchema = z.object({
+  /** Switched off: they don't answer, and neither does anything behind them. */
+  off: z.array(z.string()).default([]),
+  /** The chance, in percent, that any one ping goes unanswered: flaps the state machine must ride out. */
+  lossPercent: z.number().min(0).max(100).default(0),
+  /** Now and then a random device goes off by itself for 30 s to 5 min. */
+  chaos: z.boolean().default(false),
+});
+export type SimState = z.infer<typeof simStateSchema>;
+
+/** The outages chaos started, written by the collector for `pnpm sim` to show: device name → when it ends. */
+export const simOutagesSchema = z.record(z.string(), z.iso.datetime());
+export type SimOutages = z.infer<typeof simOutagesSchema>;
+
+export type SimDevice = { id: number; name: string; parentId: number | null };
+
+/**
+ * Which devices can answer, and how many hops each is from the top of its tree: a device answers when neither it nor
+ * any device between it and the core is off, the way a dead switch also cuts off the switches chained behind it.
+ */
+export function reachableDevices({ devices, off }: { devices: SimDevice[]; off: Set<string> }): Map<number, number> {
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  const reachable = new Map<number, number>();
+  for (const device of devices) {
+    let hops = 0;
+    let blocked = false;
+    const seen = new Set<number>();
+    // A loop in the parents (a typo in a topology file) ends the walk instead of hanging it.
+    for (let current: SimDevice | undefined = device; current && !seen.has(current.id); hops++) {
+      seen.add(current.id);
+      if (off.has(current.name)) {
+        blocked = true;
+        break;
+      }
+      current = current.parentId === null ? undefined : byId.get(current.parentId);
+    }
+    if (!blocked) reachable.set(device.id, hops);
+  }
+  return reachable;
+}
