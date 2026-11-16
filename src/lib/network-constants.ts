@@ -1,0 +1,71 @@
+/*===== Network Constants =====*/
+// Browser-safe allowed values for the network tables (`src/db/schema.ts`, PLAN.md 3.8). Stored as plain text, like
+// `user.role`, so adding a value is a code change, not a migration. The API's input schemas validate against these.
+
+/*------ Places ------*/
+/** A floor of a building, or the "Outside" group for what sits beside it. */
+export const AREA_KINDS = ["floor", "outside"] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+
+/** Which column of a floor a device is drawn in, as on the diagram. */
+export const DEVICE_SIDES = ["south", "north"] as const;
+export type DeviceSide = (typeof DEVICE_SIDES)[number];
+
+/*------ Devices ------*/
+export const DEVICE_KINDS = ["switch", "ap", "core", "other"] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
+/** Where a device row came from: CDP discovery, the draw.io diagram, or typed in (PLAN.md 3.9). */
+export const DEVICE_SOURCES = ["discovery", "diagram", "manual"] as const;
+export type DeviceSource = (typeof DEVICE_SOURCES)[number];
+
+/**
+ * A device's state (PLAN.md 3.3). `unreachable`: its parent is down, so its own state is unknown. `degraded`: it
+ * answers ping, but SNMP has failed for several polls. `unknown`: not polled yet.
+ */
+export const DEVICE_STATES = ["unknown", "up", "down", "unreachable", "degraded"] as const;
+export type DeviceState = (typeof DEVICE_STATES)[number];
+
+/*------ Links ------*/
+/** `uplink`: toward the core. `chain`: switch to switch on the same path. `ap`: to an access point. */
+export const LINK_KINDS = ["uplink", "chain", "ap"] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+
+/** Which end of a link its traffic is read from (PLAN.md 3.4): normally the polled switch end. */
+export const LINK_SIDES = ["a", "b"] as const;
+export type LinkSide = (typeof LINK_SIDES)[number];
+
+/*------ Events ------*/
+/**
+ * What an event records (PLAN.md 3.8). `logout` is kept for switches that log it, though IOS 15.0(2)SE2 doesn't for
+ * SSH sessions (PLAN.md 3.2).
+ */
+export const EVENT_TYPES = [
+  "login_success",
+  "login_failed",
+  "logout",
+  "config_changed",
+  "config_saved",
+  "device_down",
+  "device_up",
+  "device_unreachable",
+  "port_down",
+  "port_up",
+  "port_errdisabled",
+  "syslog_gap",
+  "collector_stale",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+/*------ Config Archive ------*/
+/** What made a config fetch run: a `CONFIG_I` message, the nightly fetch-all, or an admin's button. */
+export const CONFIG_TRIGGERS = ["syslog", "scheduled", "manual"] as const;
+export type ConfigTrigger = (typeof CONFIG_TRIGGERS)[number];
+
+/*------ Notifications ------*/
+export const NOTIFICATION_CHANNEL_KINDS = ["bale", "telegram", "email", "webhook"] as const;
+export type NotificationChannelKind = (typeof NOTIFICATION_CHANNEL_KINDS)[number];
+
+/** One delivery of one event to one channel. `throttled`: a rule's `throttle_seconds` held it back. */
+export const NOTIFICATION_STATUSES = ["pending", "sent", "failed", "throttled"] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];

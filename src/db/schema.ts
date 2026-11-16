@@ -1,4 +1,22 @@
-import { boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  inet,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  smallint,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 /*===== Database Schema =====*/
 // Single source of truth for tables, read by Drizzle Kit (`drizzle.config.ts`) and the
@@ -93,6 +111,379 @@ export const verification = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+/*===== Network: Places =====*/
+// PLAN.md 3.8. Network tables use integer identity keys, not UUIDs: `traffic_sample` holds millions of rows keyed by
+// `interface_id`, and an integer key keeps that table and its index small. Allowed values of the plain-text kind and
+// state columns live in `src/lib/network-constants.ts`.
+
+export const building = pgTable("building", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  sort: integer("sort").notNull().default(0),
+  /** Where the building's box sits on the campus view. Null until placed. */
+  mapX: doublePrecision("map_x"),
+  mapY: doublePrecision("map_y"),
+});
+
+export const area = pgTable(
+  "area",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    buildingId: integer("building_id")
+      .notNull()
+      .references(() => building.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** `floor` or `outside` (`AREA_KINDS`). */
+    kind: text("kind").notNull().default("floor"),
+    sort: integer("sort").notNull().default(0),
+    /** The floor's group box on the building map (React Flow), in canvas units. Null until laid out. */
+    positionX: doublePrecision("position_x"),
+    positionY: doublePrecision("position_y"),
+    width: doublePrecision("width"),
+    height: doublePrecision("height"),
+  },
+  (table) => [unique("area_building_id_name_unique").on(table.buildingId, table.name)],
+);
+
+/*===== Network: Devices =====*/
+
+export const device = pgTable(
+  "device",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** The switch's hostname (`s_111_2960g`), or a name given by hand for an AP. */
+    name: text("name").notNull(),
+    /** `switch`, `ap`, `core` or `other` (`DEVICE_KINDS`). */
+    kind: text("kind").notNull(),
+    /** Syslog is matched to a device by this address (PLAN.md 3.2), so one device per address. */
+    mgmtIp: inet("mgmt_ip").notNull().unique(),
+    // `restrict`: removing a building or floor must not silently delete its devices and their history.
+    buildingId: integer("building_id")
+      .notNull()
+      .references(() => building.id, { onDelete: "restrict" }),
+    areaId: integer("area_id").references(() => area.id, { onDelete: "set null" }),
+    /** `south` or `north` (`DEVICE_SIDES`); null outside the floors' two columns. */
+    side: text("side"),
+    /**
+     * The next device toward the core. While it is down, this one is `unreachable` instead of `down`, and only the
+     * parent alerts (PLAN.md 3.3).
+     */
+    parentDeviceId: integer("parent_device_id").references((): AnyPgColumn => device.id, { onDelete: "set null" }),
+    model: text("model"),
+    osVersion: text("os_version"),
+    serial: text("serial"),
+    snmpEnabled: boolean("snmp_enabled").notNull().default(false),
+    sshEnabled: boolean("ssh_enabled").notNull().default(false),
+    /** On the building map, relative to its area's box. Null until laid out. */
+    positionX: doublePrecision("position_x"),
+    positionY: doublePrecision("position_y"),
+    /** `discovery`, `diagram` or `manual` (`DEVICE_SOURCES`). */
+    source: text("source").notNull().default("manual"),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("device_building_id_idx").on(table.buildingId),
+    index("device_area_id_idx").on(table.areaId),
+    index("device_parent_device_id_idx").on(table.parentDeviceId),
+  ],
+);
+
+// `interface` is a reserved word in TypeScript strict mode, hence the longer name; the table is still `interface`.
+export const networkInterface = pgTable(
+  "interface",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    ifIndex: integer("if_index").notNull(),
+    /** `Gi0/24`, `Po1`: what links name their ports by. */
+    ifName: text("if_name").notNull(),
+    /** The port's description (`Uplink_s_013_port22`). */
+    ifAlias: text("if_alias").notNull().default(""),
+    /** `ifHighSpeed`: 1000 for a gigabit port, 2000 for a two-port channel. */
+    speedMbps: integer("speed_mbps"),
+    /** `ifOperStatus` as its name (`up`, `down`, `notPresent`, ...). */
+    operStatus: text("oper_status"),
+    lastSeenAt: timestamptz("last_seen_at").notNull().defaultNow(),
+  },
+  (table) => [
+    // An ifIndex can move to another name after a reload; discovery rewrites the row (PLAN.md 3.4).
+    unique("interface_device_id_if_index_unique").on(table.deviceId, table.ifIndex),
+    index("interface_device_id_if_name_idx").on(table.deviceId, table.ifName),
+  ],
+);
+
+/** A neighbour a switch reports over CDP (discovery, then hourly over SNMP), to check links against (PLAN.md 3.9). */
+export const cdpNeighbor = pgTable(
+  "cdp_neighbor",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    localPort: text("local_port").notNull(),
+    /** CDP's device ID as sent (a hostname, sometimes with a domain), not a key of `device`. */
+    remoteDeviceId: text("remote_device_id").notNull(),
+    remoteIp: inet("remote_ip"),
+    remotePort: text("remote_port"),
+    remotePlatform: text("remote_platform"),
+    firstSeenAt: timestamptz("first_seen_at").notNull().defaultNow(),
+    lastSeenAt: timestamptz("last_seen_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("cdp_neighbor_device_port_remote_unique").on(table.deviceId, table.localPort, table.remoteDeviceId),
+  ],
+);
+
+/** A cable (or LACP bundle) on the map. Ports are interface names, so a link survives an ifIndex renumbering. */
+export const link = pgTable(
+  "link",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    aDeviceId: integer("a_device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    aPort: text("a_port").notNull(),
+    /** Null for a link that leaves what is monitored (the other building, an unmanaged box): `bLabel` names it. */
+    bDeviceId: integer("b_device_id").references(() => device.id, { onDelete: "cascade" }),
+    bLabel: text("b_label"),
+    bPort: text("b_port"),
+    /** `uplink`, `chain` or `ap` (`LINK_KINDS`). */
+    kind: text("kind").notNull(),
+    /** `a` or `b` (`LINK_SIDES`): the end whose counters give the link's traffic. */
+    measureSide: text("measure_side").notNull().default("a"),
+    /** For a port that reports the wrong speed; utilisation is measured against this instead. */
+    speedOverrideMbps: integer("speed_override_mbps"),
+    /** The member ports of a port-channel per end (`{ a: ["Gi0/23", "Gi0/24"], b: [...] }`); null for one port. */
+    members: jsonb("members").$type<{ a: string[]; b: string[] }>(),
+  },
+  (table) => [
+    check("link_b_named", sql`${table.bDeviceId} is not null or ${table.bLabel} is not null`),
+    unique("link_a_end_unique").on(table.aDeviceId, table.aPort),
+    index("link_b_device_id_idx").on(table.bDeviceId),
+  ],
+);
+
+/*===== Network: State and Traffic =====*/
+
+/** One row per device: its state now (PLAN.md 3.3). History is in `event`. */
+export const deviceStatus = pgTable("device_status", {
+  deviceId: integer("device_id")
+    .primaryKey()
+    .references(() => device.id, { onDelete: "cascade" }),
+  /** `DEVICE_STATES`. */
+  state: text("state").notNull().default("unknown"),
+  since: timestamptz("since").notNull().defaultNow(),
+  lastPingAt: timestamptz("last_ping_at"),
+  rttMs: real("rtt_ms"),
+  consecutiveFail: integer("consecutive_fail").notNull().default(0),
+  lastSnmpAt: timestamptz("last_snmp_at"),
+  /** `sysUpTime` in seconds at `last_snmp_at`. A smaller value than the last one means the switch rebooted. */
+  sysUptimeSeconds: bigint("sys_uptime_seconds", { mode: "number" }),
+});
+
+/**
+ * One poll's rates for one port (PLAN.md 3.4), kept 7 days. Bits per second fit a JavaScript number exactly (a 10G
+ * port is 1e10); errors are the count since the previous poll.
+ */
+export const trafficSample = pgTable(
+  "traffic_sample",
+  {
+    interfaceId: integer("interface_id")
+      .notNull()
+      .references(() => networkInterface.id, { onDelete: "cascade" }),
+    ts: timestamptz("ts").notNull(),
+    inBps: bigint("in_bps", { mode: "number" }).notNull(),
+    outBps: bigint("out_bps", { mode: "number" }).notNull(),
+    inErr: integer("in_err"),
+    outErr: integer("out_err"),
+  },
+  (table) => [primaryKey({ columns: [table.interfaceId, table.ts] }), index("traffic_sample_ts_idx").on(table.ts)],
+);
+
+/** Five-minute rollup of `traffic_sample`, kept 400 days: what charts read beyond 24 hours. */
+export const traffic5m = pgTable(
+  "traffic_5m",
+  {
+    interfaceId: integer("interface_id")
+      .notNull()
+      .references(() => networkInterface.id, { onDelete: "cascade" }),
+    bucket: timestamptz("bucket").notNull(),
+    inAvg: bigint("in_avg", { mode: "number" }).notNull(),
+    inMax: bigint("in_max", { mode: "number" }).notNull(),
+    outAvg: bigint("out_avg", { mode: "number" }).notNull(),
+    outMax: bigint("out_max", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.interfaceId, table.bucket] }),
+    index("traffic_5m_bucket_idx").on(table.bucket),
+  ],
+);
+
+/*===== Network: Syslog and Events =====*/
+
+/**
+ * Every syslog message as received (PLAN.md 3.2), kept 90 days. The receive time is the one that counts: the
+ * switches' clocks can't be trusted (s_111's reads 1994), so their timestamp is kept as text for reference only.
+ */
+export const syslogMessage = pgTable(
+  "syslog_message",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    receivedAt: timestamptz("received_at").notNull().defaultNow(),
+    /** Null for a sender that matches no device (the "unknown senders" list). */
+    deviceId: integer("device_id").references(() => device.id, { onDelete: "set null" }),
+    sourceIp: inet("source_ip").notNull(),
+    /** 0–7, from the `%FACILITY-SEVERITY-MNEMONIC` tag (or the PRI when there is no tag). */
+    severity: smallint("severity"),
+    /** The IOS facility of the tag (`SYS`, `SEC_LOGIN`), not the syslog PRI facility. */
+    facility: text("facility"),
+    mnemonic: text("mnemonic"),
+    /** `service sequence-numbers`: the second leading number, used to detect lost messages. */
+    seq: integer("seq"),
+    deviceTimeText: text("device_time_text"),
+    /** The whole line as received, PRI included. */
+    message: text("message").notNull(),
+  },
+  (table) => [
+    index("syslog_message_received_at_idx").on(table.receivedAt),
+    index("syslog_message_device_id_received_at_idx").on(table.deviceId, table.receivedAt),
+  ],
+);
+
+/** What happened, for the audit log and notifications (PLAN.md 3.8), kept 2 years. */
+export const event = pgTable(
+  "event",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamptz("at").notNull().defaultNow(),
+    deviceId: integer("device_id").references(() => device.id, { onDelete: "set null" }),
+    /** `EVENT_TYPES`. */
+    type: text("type").notNull(),
+    /** The switch user a login or change was made by. */
+    actorUser: text("actor_user"),
+    actorIp: inet("actor_ip"),
+    /** Per type: the commands of a config change, the port of a port event, a count of grouped failures, ... */
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    // Set null: the syslog row is pruned after 90 days, the event lives on.
+    syslogMessageId: bigint("syslog_message_id", { mode: "number" }).references(() => syslogMessage.id, {
+      onDelete: "set null",
+    }),
+    /** The monitor's own doing (its config fetcher's logins): shown, never alerted on. */
+    isSystem: boolean("is_system").notNull().default(false),
+  },
+  (table) => [
+    index("event_at_idx").on(table.at),
+    index("event_device_id_at_idx").on(table.deviceId, table.at),
+    index("event_type_at_idx").on(table.type, table.at),
+    index("event_syslog_message_id_idx").on(table.syslogMessageId),
+  ],
+);
+
+/*===== Network: Config Archive =====*/
+
+/**
+ * One fetched running-config that differed from the one before (PLAN.md 3.5). Kept forever. The same text can come
+ * back later (a change undone), so `sha256` is not unique.
+ */
+export const configVersion = pgTable(
+  "config_version",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    fetchedAt: timestamptz("fetched_at").notNull().defaultNow(),
+    /** Of the normalized, unmasked text. */
+    sha256: text("sha256").notNull(),
+    /** Unmasked: it holds type-7 passwords and the SNMP community, so only admins read it, masked (PLAN.md 3.5). */
+    content: text("content").notNull(),
+    /** `CONFIG_TRIGGERS`. */
+    trigger: text("trigger").notNull(),
+    /** The config-change event that caused the fetch, when there was one. */
+    eventId: bigint("event_id", { mode: "number" }).references(() => event.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    index("config_version_device_id_fetched_at_idx").on(table.deviceId, table.fetchedAt),
+    index("config_version_event_id_idx").on(table.eventId),
+  ],
+);
+
+/*===== Network: Notifications =====*/
+
+export const notificationChannel = pgTable("notification_channel", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  /** `NOTIFICATION_CHANNEL_KINDS`. */
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  /** The channel's settings as JSON, encrypted with a key from the environment: it holds bot tokens and passwords. */
+  configEncrypted: text("config_encrypted").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamptz("created_at").notNull().defaultNow(),
+});
+
+export const notificationRule = pgTable(
+  "notification_rule",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** `EVENT_TYPES`. */
+    eventType: text("event_type").notNull(),
+    channelId: integer("channel_id")
+      .notNull()
+      .references(() => notificationChannel.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(true),
+    /** At most one message per device and source in this window; 0 sends every event. */
+    throttleSeconds: integer("throttle_seconds").notNull().default(0),
+  },
+  (table) => [unique("notification_rule_event_type_channel_id_unique").on(table.eventType, table.channelId)],
+);
+
+/** One delivery of one event to one channel, with its attempts (PLAN.md 3.6). Kept 90 days. */
+export const notification = pgTable(
+  "notification",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    eventId: bigint("event_id", { mode: "number" })
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    channelId: integer("channel_id")
+      .notNull()
+      .references(() => notificationChannel.id, { onDelete: "cascade" }),
+    /** `NOTIFICATION_STATUSES`. */
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    sentAt: timestamptz("sent_at"),
+    error: text("error"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("notification_event_id_idx").on(table.eventId),
+    index("notification_channel_id_created_at_idx").on(table.channelId, table.createdAt),
+  ],
+);
+
+/*===== Collector =====*/
+
+/** The collector's single row, rewritten every 10 s: older than 60 s means it is down (PLAN.md 3.1). */
+export const collectorHeartbeat = pgTable(
+  "collector_heartbeat",
+  {
+    id: smallint("id").primaryKey().default(1),
+    at: timestamptz("at").notNull().defaultNow(),
+    /** The release it runs (`APP_RELEASE`). */
+    version: text("version").notNull().default(""),
+    /** Counters for the status page: messages received, polls done, last errors. */
+    stats: jsonb("stats").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (table) => [check("collector_heartbeat_single_row", sql`${table.id} = 1`)],
 );
 
 /*===== Deploy Steps =====*/
