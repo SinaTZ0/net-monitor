@@ -5,8 +5,8 @@ import { composeStyles, defineStyles, joinStyles } from "../styles";
 
 const twSharedStyles = defineStyles({
   layout: "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1",
-  // A pill of three words at most, so it never wraps or grows.
-  geometry: "h-6 overflow-hidden rounded-full border border-transparent px-3 py-0.5",
+  // A tag of three words at most, so it never wraps or grows.
+  geometry: "h-6 overflow-hidden rounded-sm border border-transparent px-2 py-0.5",
   geometryIcon: "has-data-[icon=inline-end]:pe-2 has-data-[icon=inline-start]:ps-2",
   typography: "text-caption whitespace-nowrap",
   interaction: "transition-colors duration-150",
@@ -18,28 +18,25 @@ const twSharedStyles = defineStyles({
 
 /*===== Appearance =====*/
 
-// `default` is the quiet wash; `gold` marks one featured item per card. Status tones always pair with an icon.
+// `default` is the mint tag (the reference's "KEYBOARD" label); `secondary` and `outline` are quiet chips. Status tones
+// are a tinted ground with an edge in the tone, and always pair with an icon.
 const twVariant = defineStyles({
   default: {
-    appearance: "bg-accent text-brand-text",
-    hover: "[a]:hover:bg-accent/70",
-  },
-  gold: {
-    appearance: "bg-gold text-gold-foreground",
-    hover: "[a]:hover:bg-gold-hover",
+    appearance: "border-primary/35 bg-primary/10 text-brand-text",
+    hover: "[a]:hover:bg-primary/20",
   },
   secondary: {
-    appearance: "bg-secondary text-secondary-foreground",
+    appearance: "border-border bg-muted text-muted-foreground",
     hover: "[a]:hover:bg-accent",
   },
   outline: {
     appearance: "border-border text-foreground",
     hover: "[a]:hover:bg-accent",
   },
-  success: { appearance: "bg-success-surface text-success" },
-  warning: { appearance: "bg-warning-surface text-warning" },
-  info: { appearance: "bg-info-surface text-info" },
-  destructive: { appearance: "bg-destructive-surface text-destructive" },
+  success: { appearance: "border-success/35 bg-success-surface text-success" },
+  warning: { appearance: "border-warning/35 bg-warning-surface text-warning" },
+  info: { appearance: "border-info/35 bg-info-surface text-info" },
+  destructive: { appearance: "border-destructive/35 bg-destructive-surface text-destructive" },
 });
 
 /*===== Class Composition =====*/

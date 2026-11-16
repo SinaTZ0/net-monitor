@@ -22,3 +22,16 @@ export const MapActionsContext = createContext<MapActions>({
 export function useMapActions(): MapActions {
   return use(MapActionsContext);
 }
+
+/*===== Device Fit =====*/
+// A device box reports the width it needs when its name or address doesn't fit, and the map is laid out again with it:
+// the text's width is only known once drawn in the page's fonts. The box only ever grows, so this settles in one round.
+
+/** Called with a device's id and the width its box needs to show its text whole. */
+export type FitDevice = (deviceId: number, width: number) => void;
+
+export const DeviceFitContext = createContext<FitDevice>(() => {});
+
+export function useFitDevice(): FitDevice {
+  return use(DeviceFitContext);
+}

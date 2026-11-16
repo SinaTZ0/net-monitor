@@ -2,7 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/primitive/card/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
+import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
+import { Kicker } from "#/components/shared/page-header/page-header";
 import { localizedPath } from "#/lib/locale";
 import { redirectToParam } from "#/lib/search-params";
 import { pageMeta } from "#/lib/seo";
@@ -45,12 +47,18 @@ function AuthPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
+    <div className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
+      {/* The app's mark over the form, so the page says where it signs in to before the header is read. */}
+      <div className="flex items-center gap-3">
+        <BrandMark size="lg" />
+        <Kicker>{m.site_name()}</Kicker>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>
             <h1 className="text-h2">{m.auth_heading()}</h1>
           </CardTitle>
+          <CardDescription>{m.auth_intro()}</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Sign-in only: an admin creates the accounts (`src/lib/auth.server.ts`). */}

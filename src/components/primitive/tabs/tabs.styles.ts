@@ -12,14 +12,15 @@ const twTabsStyles = defineStyles({
 const twListStyles = defineStyles({
   layout: "group/tabs-list inline-flex w-fit items-center justify-center group-data-vertical/tabs:flex-col",
   geometry:
-    "rounded-md p-1 group-data-horizontal/tabs:h-12 group-data-vertical/tabs:h-fit data-[variant=line]:rounded-none",
+    "rounded-lg p-1 group-data-horizontal/tabs:h-12 group-data-vertical/tabs:h-fit data-[variant=line]:rounded-none",
   appearance: "text-muted-foreground",
 });
 
-// `data-variant` stays on the list as well, because TabsTrigger styles itself from it.
+// `data-variant` stays on the list as well, because TabsTrigger styles itself from it. `default` is the segmented
+// tray: a recessed well whose current tab is a raised tile.
 const twVariant = defineStyles({
   default: {
-    appearance: "bg-muted",
+    appearance: "bg-muted ring-1 ring-border",
   },
   line: {
     layout: "gap-1",
@@ -37,18 +38,19 @@ const twTriggerStyles = defineStyles({
   typography: "text-nav whitespace-nowrap",
   appearance: "border-transparent text-muted-foreground",
   interaction: "transition-colors duration-150",
-  hover: "hover:text-brand-text",
+  hover: "hover:text-foreground",
   focus:
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
   disabled:
     "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",
-  state: "data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm",
-  // The line variant drops the active fill and shows the current-nav marker instead: `brand-text` over a gold
+  state:
+    "data-active:bg-accent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm",
+  // The line variant drops the active fill and shows the current-nav marker instead: `brand-text` over a mint
   // underline (`after:`).
   stateLine:
     "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent group-data-[variant=line]/tabs-list:data-active:text-brand-text group-data-[variant=line]/tabs-list:data-active:shadow-none group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
   stateIndicator:
-    "after:bg-gold after:absolute after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-1.25 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-inset-e-1 group-data-vertical/tabs:after:w-0.5",
+    "after:absolute after:bg-primary after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-1.25 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-inset-e-1 group-data-vertical/tabs:after:w-0.5",
   icon: "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 });
 

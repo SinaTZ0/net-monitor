@@ -63,12 +63,18 @@
   --text-nav: 0.8125rem;
   --text-nav--line-height: 1.375rem;
   --text-nav--font-weight: 500;
+  /* A live value under a small label, like a transport bar's readout (`ReadoutStrip`): bold and tabular. */
+  --text-readout: 1.125rem;
+  --text-readout--line-height: 1.75rem;
+  --text-readout--font-weight: 600;
 
   /* Layout: `max-w-site` is the 1200px content width */
   --container-site: 75rem;
-  /* The building map's canvas: the window's height below the page's header and tools, never shorter than 32rem */
-  --spacing-map-canvas: calc(100svh - 16rem);
-  --spacing-map-canvas-min: 32rem;
+  /* The top bar beside the sidebar (`SiteHeader`), level with the sidebar's header */
+  --spacing-topbar: 4rem;
+  /* The building map fills the window below the top bar; its canvas takes what the tools leave, never under 24rem */
+  --spacing-map-page: calc(100svh - var(--spacing-topbar));
+  --spacing-map-canvas-min: 24rem;
 }
 
 /* Under 600px the three largest styles drop one step. Overriding the variables here, instead of pairing breakpoint
@@ -89,6 +95,8 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Vazirmatn Variable", "Segoe UI", Tahoma, system-ui, sans-serif;
+  /* Addresses, port names and config text. Persian digits have no monospace face, so they fall back to Vazirmatn. */
+  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Vazirmatn Variable", monospace;
 
   /*------ shadcn semantic colors ------*/
   --color-background: var(--background);
@@ -108,6 +116,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-surface: var(--destructive-surface);
+  --color-overlay: var(--overlay);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -138,11 +147,11 @@
   --color-info-surface: var(--info-surface);
 
   /*------ Radius ------*/
-  /* sm 8 (inputs, thumbnails), md 12 (buttons, notices, tiles), lg 18 (feature cards, media). xl and up stay at
-     least lg so the scale never shrinks. */
-  --radius-sm: 0.5rem;
+  /* sm 7 (chips, tiles inside a tray), md 10 (buttons, inputs, notices), lg 14 (panels, cards), xl 18 (the header
+     bar and other outer shells). 2xl and up stay at least xl so the scale never shrinks. */
+  --radius-sm: 0.4375rem;
   --radius-md: var(--radius);
-  --radius-lg: 1.125rem;
+  --radius-lg: 0.875rem;
   --radius-xl: 1.125rem;
   --radius-2xl: 2rem;
   --radius-3xl: 2.5rem;
@@ -152,119 +161,144 @@
   /* Cards rest on sm and lift to md on hover */
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
+  /* The mint glow under the one lit control (the main action, the current tab): `shadow-glow` */
+  --shadow-glow: var(--elevation-glow);
+}
+
+/* A drawing surface: a faint square grid, like graph paper under the building map and empty panels. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
 }
 
 /*===== Light Theme =====*/
 
-/* Placeholder palette: neutral grays and one primary. Replace these per project (docs/frontend/app-identity.md). */
+/* The instrument panel by day: cool paper-grey ground, white panels, recessed wells for inputs and trays, and the same
+   mint as the dark theme for the lit control. Mint text darkens to stay readable on white
+   (docs/frontend/app-identity.md). */
 :root {
   --radius: 0.625rem;
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0.008 326);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.008 326);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.008 326);
-  --primary: oklch(0.52 0.105 223.128);
-  --primary-hover: #1d4ed8;
-  --primary-foreground: oklch(0.984 0.019 200.873);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.96 0.003 325.6);
-  --muted-foreground: oklch(0.542 0.034 322.5);
-  --accent: oklch(0.96 0.003 325.6);
-  --accent-foreground: oklch(0.212 0.019 322.12);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-surface: #fde8e8;
-  --border: oklch(0.922 0.005 325.62);
-  --input: oklch(0.922 0.005 325.62);
-  --ring: oklch(0.711 0.019 323.02);
+  --background: #f2f4f6;
+  --foreground: #14171b;
+  --card: #ffffff;
+  --card-foreground: #14171b;
+  --popover: #ffffff;
+  --popover-foreground: #14171b;
+  --primary: #2fc4a2;
+  --primary-hover: #25b493;
+  --primary-foreground: #032a21;
+  --secondary: #e8ebee;
+  --secondary-foreground: #14171b;
+  /* The recessed well: trays, inputs, readout strips */
+  --muted: #edf0f2;
+  --muted-foreground: #59616c;
+  --accent: #e6eaed;
+  --accent-foreground: #14171b;
+  --destructive: #c62f2f;
+  --destructive-surface: #fdecec;
+  --border: #dfe3e7;
+  /* Control edges: 3:1 on white and on the well */
+  --input: #8a929c;
+  --ring: #0f9a80;
 
-  --brand-text: #1d4ed8;
-  --highlight: #f59e0b;
-  --highlight-hover: #d97706;
-  --highlight-foreground: #18181b;
+  --brand-text: #0b7a65;
+  --highlight: #2fc4a2;
+  --highlight-hover: #25b493;
+  --highlight-foreground: #032a21;
 
   --success: #15803d;
-  --success-surface: #e3f5e9;
+  --success-surface: #e5f5eb;
   --warning: #92400e;
   --warning-surface: #fdf3dc;
-  --info: #1e40af;
-  --info-surface: #e3ecfb;
+  --info: #1d4ed8;
+  --info-surface: #e6eefc;
 
-  --elevation-sm: 0 1px 2px #0000000a, 0 2px 8px -2px #0000000d;
-  --elevation-md: 0 1px 2px #0000000a, 0 12px 28px -12px #00000029;
+  --grid-line: #14171b0d;
+  /* Behind a sheet or dialog */
+  --overlay: #0f172a52;
 
-  --chart-1: oklch(0.811 0.111 293.571);
-  --chart-2: oklch(0.606 0.25 292.717);
-  --chart-3: oklch(0.541 0.281 293.009);
-  --chart-4: oklch(0.491 0.27 292.581);
-  --chart-5: oklch(0.432 0.232 292.759);
+  --elevation-sm: 0 1px 2px #0f172a0a, 0 2px 8px -2px #0f172a0f;
+  --elevation-md: 0 1px 2px #0f172a0a, 0 12px 28px -12px #0f172a2e;
+  --elevation-glow: 0 0 0 1px #2fc4a24d, 0 6px 20px -6px #2fc4a28c;
 
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0.008 326);
-  --sidebar-primary: oklch(0.609 0.126 221.723);
-  --sidebar-primary-foreground: oklch(0.984 0.019 200.873);
-  --sidebar-accent: oklch(0.96 0.003 325.6);
-  --sidebar-accent-foreground: oklch(0.212 0.019 322.12);
-  --sidebar-border: oklch(0.922 0.005 325.62);
-  --sidebar-ring: oklch(0.711 0.019 323.02);
+  --chart-1: #2fc4a2;
+  --chart-2: #2a78d6;
+  --chart-3: #d9487f;
+  --chart-4: #eb6834;
+  --chart-5: #8b5cf6;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14171b;
+  --sidebar-primary: #2fc4a2;
+  --sidebar-primary-foreground: #032a21;
+  --sidebar-accent: #e6eaed;
+  --sidebar-accent-foreground: #14171b;
+  --sidebar-border: #dfe3e7;
+  --sidebar-ring: #0f9a80;
 }
 
 /*===== Dark Theme =====*/
 
+/* The reference look (docs/frontend/reference/): a graphite ground, panels one step lighter, wells one step darker,
+   hairline borders, and mint for what is lit or live. */
 .dark {
-  --background: oklch(0.145 0.008 326);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.212 0.019 322.12);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.212 0.019 322.12);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.45 0.085 224.283);
-  --primary-hover: #93c5fd;
-  --primary-foreground: oklch(0.984 0.019 200.873);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.263 0.024 320.12);
-  --muted-foreground: oklch(0.711 0.019 323.02);
-  --accent: oklch(0.263 0.024 320.12);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-surface: #3b1717;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.542 0.034 322.5);
+  --background: #0f1114;
+  --foreground: #e6e8eb;
+  --card: #171a1e;
+  --card-foreground: #e6e8eb;
+  --popover: #1c2025;
+  --popover-foreground: #e6e8eb;
+  --primary: #3ecfae;
+  --primary-hover: #66dcc2;
+  --primary-foreground: #03241d;
+  --secondary: #22262c;
+  --secondary-foreground: #e6e8eb;
+  --muted: #0c0e11;
+  --muted-foreground: #8b939e;
+  --accent: #252a31;
+  --accent-foreground: #e6e8eb;
+  --destructive: #f47272;
+  --destructive-surface: #2b1517;
+  --border: #262b31;
+  --input: #5f6670;
+  --ring: #3ecfae;
 
-  --brand-text: #93c5fd;
-  --highlight: #fbbf24;
-  --highlight-hover: #fcd34d;
-  --highlight-foreground: #18181b;
+  --brand-text: #5fe0c3;
+  --highlight: #3ecfae;
+  --highlight-hover: #66dcc2;
+  --highlight-foreground: #03241d;
 
-  --success: #86efac;
-  --success-surface: #12301d;
-  --warning: #fcd34d;
-  --warning-surface: #33280e;
-  --info: #93c5fd;
-  --info-surface: #142238;
+  --success: #4fd68a;
+  --success-surface: #10291b;
+  --warning: #f6c060;
+  --warning-surface: #2d2410;
+  --info: #72a9fb;
+  --info-surface: #13223a;
 
-  --elevation-sm: 0 1px 2px #00000059, 0 2px 8px -2px #00000040;
-  --elevation-md: 0 1px 2px #00000059, 0 14px 30px -12px #00000080;
+  --grid-line: #ffffff0a;
+  --overlay: #000000a3;
 
-  --chart-1: oklch(0.811 0.111 293.571);
-  --chart-2: oklch(0.606 0.25 292.717);
-  --chart-3: oklch(0.541 0.281 293.009);
-  --chart-4: oklch(0.491 0.27 292.581);
-  --chart-5: oklch(0.432 0.232 292.759);
+  --elevation-sm: 0 1px 0 #ffffff08 inset, 0 2px 8px -2px #00000066;
+  --elevation-md: 0 1px 0 #ffffff0a inset, 0 14px 30px -12px #000000a6;
+  --elevation-glow: 0 0 0 1px #3ecfae59, 0 6px 22px -6px #3ecfae8c;
 
-  --sidebar: oklch(0.212 0.019 322.12);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.715 0.143 215.221);
-  --sidebar-primary-foreground: oklch(0.302 0.056 229.695);
-  --sidebar-accent: oklch(0.263 0.024 320.12);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.542 0.034 322.5);
+  --chart-1: #3ecfae;
+  --chart-2: #5b9cf6;
+  --chart-3: #e2669a;
+  --chart-4: #f0894f;
+  --chart-5: #a78bfa;
+
+  --sidebar: #171a1e;
+  --sidebar-foreground: #e6e8eb;
+  --sidebar-primary: #3ecfae;
+  --sidebar-primary-foreground: #03241d;
+  --sidebar-accent: #252a31;
+  --sidebar-accent-foreground: #e6e8eb;
+  --sidebar-border: #262b31;
+  --sidebar-ring: #3ecfae;
 }
 
 /*===== Building Map =====*/
@@ -289,8 +323,8 @@
 }
 
 .react-flow {
-  --xy-background-color: var(--background);
-  --xy-background-pattern-color: var(--border);
+  --xy-background-color: var(--muted);
+  --xy-background-pattern-color: var(--grid-line);
   --xy-edge-stroke: var(--muted-foreground);
   --xy-edge-stroke-width: 2;
   --xy-controls-button-background-color: var(--card);

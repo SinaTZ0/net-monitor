@@ -15,16 +15,18 @@ export function FloorNode({ data }: NodeProps<FloorNodeType>) {
   const isFloor = data.kind === "floor";
 
   return (
-    <div className="map-floor relative size-full rounded-sm border border-foreground/25 bg-muted/40">
+    <div className="map-floor relative size-full rounded-md border border-foreground/20 bg-card/70">
       <NodeResizer isVisible={editing} minWidth={300} minHeight={120} color="var(--ring)" />
       {/*===== Name =====*/}
       <div className="absolute inset-x-0 top-0 flex -translate-y-1/2 justify-center">
-        <span className="rounded-sm border border-foreground/25 bg-card px-4 text-h4 text-foreground">{data.name}</span>
+        <span className="rounded-sm border border-foreground/20 bg-card px-4 text-h4 text-foreground ltr:tracking-wide">
+          {data.name}
+        </span>
       </div>
       {/*===== Halves =====*/}
       {isFloor && (
         <>
-          <div aria-hidden className="absolute inset-y-6 inset-s-1/2 border-s border-dashed border-foreground/25" />
+          <div aria-hidden className="absolute inset-y-6 inset-s-1/2 border-s border-dashed border-foreground/20" />
           <span className="absolute inset-s-3 top-2 text-caption text-muted-foreground">{m.map_side_south()}</span>
           <span className="absolute inset-e-3 top-2 text-caption text-muted-foreground">{m.map_side_north()}</span>
         </>

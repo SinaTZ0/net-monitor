@@ -35,10 +35,10 @@ export function PortsTable({
 }) {
   const cell = "px-3 py-2";
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
       <table className="w-full text-body-sm">
         <caption className="sr-only">{m.device_ports_title()}</caption>
-        <thead className="bg-muted text-start text-muted-foreground">
+        <thead className="bg-muted text-start text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
           <tr>
             <th scope="col" className={`${cell} text-start font-medium`}>
               {m.device_port()}

@@ -17,10 +17,14 @@ const LINE_LOOK: Record<ConfigDiffLine["kind"], { row: string; sign: string; sr:
 
 export function DiffView({ diff }: { diff: ConfigDiffResult }) {
   if (diff.from && diff.hunks.length === 0) {
-    return <p className="rounded-md border border-dashed p-6 text-body-sm text-muted-foreground">{m.configs_same()}</p>;
+    return (
+      <p className="rounded-lg border border-dashed bg-grid p-6 text-body-sm text-muted-foreground">
+        {m.configs_same()}
+      </p>
+    );
   }
   return (
-    <div dir="ltr" className="overflow-x-auto rounded-md border">
+    <div dir="ltr" className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
       <table className="w-full font-mono text-caption">
         <caption className="sr-only">{m.configs_diff_caption()}</caption>
         <tbody>

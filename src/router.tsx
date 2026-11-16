@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { type AnyRouter, createRouter, type ParsedLocation } from "@tanstack/react-router";
+import type { ComponentType } from "react";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { orpc } from "#/orpc/client";
@@ -162,5 +163,13 @@ export function getRouter() {
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof getRouter>;
+  }
+
+  interface StaticDataRouteOption {
+    /**
+     * The page's own tools, shown in the site's top bar beside the settings (`SiteHeader`) once the page has loaded.
+     * The building map's title, filters and building switcher live there, so the map gets the window's height.
+     */
+    topBar?: ComponentType;
   }
 }

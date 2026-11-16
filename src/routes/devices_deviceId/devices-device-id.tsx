@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, stripSearchParams } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRightIcon, FileClockIcon } from "lucide-react";
 
+import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
+import { PageHeader } from "#/components/shared/page-header/page-header";
+import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
 import { EventTypeLabel } from "#/components/shared/event-type/event-type";
 import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
@@ -61,15 +63,6 @@ export const Route = createFileRoute("/_site-layout/_app-layout/devices/$deviceI
 /*===== Page =====*/
 const dateTime = { dateStyle: "medium", timeStyle: "short" } as const;
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className="text-body-sm text-foreground">{children}</dd>
-    </div>
-  );
-}
-
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3600);
@@ -113,53 +106,73 @@ function DevicePage() {
           <ArrowRightIcon className="size-4 ltr:rotate-180" />
           {m.device_back_to_map({ building: device.buildingName })}
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 dir="ltr" className="text-h2">
-            {device.name}
-          </h1>
-          <DeviceStateBadge state={device.state} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
-          <span>{DEVICE_KIND_LABEL[device.kind]()}</span>
-          {place && <span>{place}</span>}
-          <LastUpdated status={status} />
-          {/* The archive holds the switch's passwords: only admins open it. */}
-          {isAdmin && (
-            <Link
-              to="/configs/$deviceId"
-              params={{ deviceId: String(device.id) }}
-              className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {m.device_config_history()}
-            </Link>
-          )}
-        </div>
+        <PageHeader
+          kicker={DEVICE_KIND_LABEL[device.kind]()}
+          title={<span dir="ltr">{device.name}</span>}
+          actions={
+            // The archive holds the switch's passwords: only admins open it. A link styled as a button.
+            isAdmin && (
+              <Link
+                to="/configs/$deviceId"
+                params={{ deviceId: String(device.id) }}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <FileClockIcon data-icon="inline-start" />
+                {m.device_config_history()}
+              </Link>
+            )
+          }
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
+            <DeviceStateBadge state={device.state} />
+            {place && <span>{place}</span>}
+            <LastUpdated status={status} />
+          </div>
+        </PageHeader>
       </div>
       <StaleBanner status={status} />
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-4 sm:grid-cols-3 lg:grid-cols-4">
-        <Field label={m.device_field_address()}>
-          <span dir="ltr">{device.mgmtIp}</span>
-        </Field>
-        <Field label={m.device_field_model()}>
-          <span dir="ltr">{device.model ?? "—"}</span>
-        </Field>
-        <Field label={m.device_field_os()}>
-          <span dir="ltr">{device.osVersion ?? "—"}</span>
-        </Field>
-        <Field label={m.device_field_uptime()}>
-          {device.uptimeSeconds === null ? "—" : formatUptime(device.uptimeSeconds)}
-        </Field>
-        <Field label={m.device_field_since()}>{device.since ? formatDate(device.since, dateTime) : "—"}</Field>
-        <Field label={m.device_field_rtt()}>
-          {device.rttMs === null
-            ? "—"
-            : m.device_rtt_ms({ ms: formatNumber(device.rttMs, { maximumFractionDigits: 2 }) })}
-        </Field>
-        <Field label={m.device_field_last_snmp()}>
-          {device.lastSnmpAt ? formatDate(device.lastSnmpAt, dateTime) : device.snmpEnabled ? "—" : m.device_snmp_off()}
-        </Field>
-      </dl>
+      {/*===== Facts =====*/}
+      <ReadoutStrip layout="grid">
+        <Readout
+          size="compact"
+          label={m.device_field_address()}
+          value={
+            <span dir="ltr" className="font-mono">
+              {device.mgmtIp}
+            </span>
+          }
+          tone="live"
+        />
+        <Readout size="compact" label={m.device_field_model()} value={<span dir="ltr">{device.model ?? "—"}</span>} />
+        <Readout size="compact" label={m.device_field_os()} value={<span dir="ltr">{device.osVersion ?? "—"}</span>} />
+        <Readout
+          size="compact"
+          label={m.device_field_uptime()}
+          value={device.uptimeSeconds === null ? "—" : formatUptime(device.uptimeSeconds)}
+        />
+        <Readout
+          size="compact"
+          label={m.device_field_since()}
+          value={device.since ? formatDate(device.since, dateTime) : "—"}
+        />
+        <Readout
+          size="compact"
+          label={m.device_field_rtt()}
+          value={
+            device.rttMs === null
+              ? "—"
+              : m.device_rtt_ms({ ms: formatNumber(device.rttMs, { maximumFractionDigits: 2 }) })
+          }
+        />
+        <Readout
+          size="compact"
+          label={m.device_field_last_snmp()}
+          value={
+            device.lastSnmpAt ? formatDate(device.lastSnmpAt, dateTime) : device.snmpEnabled ? "—" : m.device_snmp_off()
+          }
+        />
+      </ReadoutStrip>
 
       {/*===== Traffic =====*/}
       {detail.ports.length > 0 && (
@@ -236,7 +249,7 @@ function DevicePage() {
           <Link
             to="/events"
             search={{ device: detail.device.id }}
-            className="rounded-sm text-body-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-body-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             {m.device_events_all()}
           </Link>
@@ -244,7 +257,7 @@ function DevicePage() {
         {detail.events.length === 0 ? (
           <p className="text-body-sm text-muted-foreground">{m.device_events_empty()}</p>
         ) : (
-          <ol className="flex flex-col rounded-md border">
+          <ol className="flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
             {detail.events.map((entry) => (
               <li
                 key={entry.id}

@@ -15,7 +15,7 @@ const twOverlayStyles = defineStyles({
 // flip the horizontal offset so a `start` sheet always travels from its own edge.
 const twContentStyles = defineStyles({
   layout: "fixed z-50 flex flex-col gap-4",
-  appearance: "bg-popover bg-clip-padding text-popover-foreground shadow-md",
+  appearance: "border-border bg-card bg-clip-padding text-popover-foreground shadow-md",
   typography: "text-body-sm",
   interaction: "transition duration-200 ease-in-out",
   state: "data-ending-style:opacity-0 data-starting-style:opacity-0",

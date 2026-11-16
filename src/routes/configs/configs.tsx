@@ -14,6 +14,7 @@ import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
+import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { pageMeta } from "#/lib/seo";
@@ -59,16 +60,18 @@ function ConfigsPage() {
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-h1">{m.configs_title()}</h1>
-          <p className="max-w-prose text-body-lg text-muted-foreground">{m.configs_intro()}</p>
-        </div>
-        <Button variant="outline" disabled={!data.configured || fetchAll.isPending} onClick={() => fetchAll.mutate()}>
-          {fetchAll.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-          {m.configs_fetch_all()}
-        </Button>
-      </div>
+      <PageHeader
+        kicker={m.section_admin()}
+        title={m.configs_title()}
+        intro={m.configs_intro()}
+        hint={m.configs_hint()}
+        actions={
+          <Button variant="outline" disabled={!data.configured || fetchAll.isPending} onClick={() => fetchAll.mutate()}>
+            {fetchAll.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
+            {m.configs_fetch_all()}
+          </Button>
+        }
+      />
 
       {!data.configured && <NotConfigured />}
       {failing > 0 && (
@@ -85,12 +88,14 @@ function ConfigsPage() {
       )}
 
       {data.devices.length === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-body text-muted-foreground">{m.configs_no_devices()}</p>
+        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
+          {m.configs_no_devices()}
+        </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
           <table className="w-full min-w-2xl text-body-sm">
             <caption className="sr-only">{m.configs_title()}</caption>
-            <thead className="bg-muted/50 text-caption text-muted-foreground">
+            <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
               <tr>
                 <th scope="col" className="px-4 py-2 text-start font-medium">
                   {m.configs_col_device()}

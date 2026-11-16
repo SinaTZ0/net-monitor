@@ -11,7 +11,7 @@ const twSharedStyles = defineStyles({
   appearance: "border-transparent bg-clip-padding",
   typography: "text-button whitespace-nowrap",
   interaction:
-    "transition-[color,background-color,border-color,translate] duration-150 ease-out outline-none select-none",
+    "transition-[color,background-color,border-color,box-shadow,translate] duration-150 ease-out outline-none select-none",
   focus:
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
   // The press: a 1px drop while held. Transforms only run with motion allowed.
@@ -27,34 +27,40 @@ const twSharedStyles = defineStyles({
 
 /*===== Appearance =====*/
 
-// One `highlight` button per view: the page's main call to action. `default` (primary) is for in-app actions.
-// Hover tints by one step; the movement is the shared press and arrow nudge above.
+// One `highlight` button per view: the page's main call to action, lit mint with a soft glow, like a transport bar's
+// play button. `default` is the same mint without the glow, for a form's submit. Everything else is a quiet tile:
+// `outline` a raised panel tile, `secondary` a recessed one, `ghost` bare until hovered, and `dashed` an empty slot
+// for "add" actions. Hover tints by one step; the movement is the shared press and arrow nudge above.
 const twVariant = defineStyles({
   default: {
     appearance: "bg-primary text-primary-foreground",
     hover: "hover:bg-primary-hover",
   },
   highlight: {
-    appearance: "bg-highlight text-highlight-foreground",
+    appearance: "bg-highlight text-highlight-foreground shadow-glow",
     hover: "hover:bg-highlight-hover",
   },
   outline: {
-    appearance: "border-input bg-transparent text-foreground",
-    hover: "hover:bg-accent",
-    state: "aria-expanded:bg-accent",
+    appearance: "border-border bg-card text-foreground shadow-sm",
+    hover: "hover:border-input hover:bg-accent",
+    state: "aria-expanded:bg-accent aria-pressed:border-primary aria-pressed:text-brand-text",
   },
   secondary: {
-    appearance: "bg-secondary text-secondary-foreground",
+    appearance: "border-border bg-muted text-foreground",
     hover: "hover:bg-accent",
-    state: "aria-expanded:bg-accent",
+    state: "aria-expanded:bg-accent aria-pressed:border-primary aria-pressed:text-brand-text",
   },
   ghost: {
-    appearance: "text-brand-text",
-    hover: "hover:bg-accent",
-    state: "aria-expanded:bg-accent",
+    appearance: "text-muted-foreground",
+    hover: "hover:bg-accent hover:text-foreground",
+    state: "aria-expanded:bg-accent aria-expanded:text-foreground",
+  },
+  dashed: {
+    appearance: "border-dashed border-input bg-transparent text-muted-foreground",
+    hover: "hover:border-primary hover:text-brand-text",
   },
   destructive: {
-    appearance: "bg-destructive-surface text-destructive",
+    appearance: "border-destructive/40 bg-destructive-surface text-destructive",
     hover: "hover:border-destructive",
   },
   link: {

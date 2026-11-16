@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { LogOutIcon, MenuIcon, UserIcon } from "lucide-react";
+import { LogOutIcon, UserIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
@@ -12,54 +13,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/primitive/dropdown-menu/dropdown-menu";
+import { SidebarTrigger } from "#/components/primitive/sidebar/sidebar";
+import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
 import { LocaleSwitcher } from "#/components/shared/locale-switcher/locale-switcher";
 import { ThemeToggle } from "#/components/shared/theme-toggle/theme-toggle";
 import { useLocaleLinks } from "#/hooks/use-locale-links";
 import { useSignOut } from "#/hooks/use-sign-out";
+import { cn } from "#/lib/utils";
 import type { Viewer } from "#/orpc/session/contract";
 import { m } from "#/paraglide/messages";
-
-/*===== Navigation =====*/
-
-// Message functions, not their text: called in render, so each request gets its own locale's labels.
-// `admin`: shown to admins only (the page itself is guarded by `admin_layout` and its procedures).
-const NAV_ITEMS = [
-  { label: m.nav_home, to: "/", admin: false },
-  { label: m.nav_events, to: "/events", admin: false },
-  { label: m.nav_availability, to: "/availability", admin: false },
-  { label: m.nav_configs, to: "/configs", admin: true },
-  { label: m.nav_topology, to: "/settings/topology", admin: true },
-  { label: m.nav_notifications, to: "/settings/notifications", admin: true },
-] as const;
-
-// The current page gets the primary underline; hover and focus tint the text.
-const navItemClasses =
-  "relative inline-flex h-16 items-center px-3 text-nav text-muted-foreground outline-none transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100 motion-reduce:transition-none";
-
-/*===== Narrow Screens =====*/
-
-/**
- * Below `lg` the links don't fit beside the brand and the controls: they move into a menu. Each item is the router's
- * link, so it navigates (and marks the current page) exactly like the inline one.
- */
-function NavMenu({ items }: { items: readonly (typeof NAV_ITEMS)[number][] }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label={m.nav_main()} />}
-      >
-        <MenuIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
-        {items.map((item) => (
-          <DropdownMenuItem key={item.to} render={<Link to={item.to} activeOptions={{ exact: true }} />}>
-            {item.label()}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 /*===== Account =====*/
 
@@ -92,44 +54,54 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
 
 /*===== Site Header =====*/
 
-/** Brand, main navigation, language switcher, theme toggle and the account menu (or a sign-in button for visitors). */
-export function SiteHeader({ viewer }: { viewer: Viewer | null }) {
+/**
+ * The top bar beside the sidebar: the page's own tools when it has some (`tools`, from the route's `staticData.topBar`),
+ * then the settings (language, theme, account, or a sign-in button for visitors). The navigation lives in the sidebar
+ * (`SiteSidebar`). On phones the bar also holds the sidebar's toggle, and the brand unless the page's tools need the
+ * room; a visitor has no sidebar, so the brand always shows for them.
+ */
+export function SiteHeader({ viewer, tools }: { viewer: Viewer | null; tools?: ReactNode }) {
   const localeLinks = useLocaleLinks();
-  const items = NAV_ITEMS.filter((item) => !item.admin || viewer?.role === "admin");
 
   return (
-    <header className="border-b bg-card">
-      <div className="mx-auto flex h-16 max-w-site items-center gap-4 px-4 sm:px-6">
-        <Link
-          to="/"
-          className="rounded-sm text-h4 text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid"
-        >
-          {m.site_name()}
-        </Link>
+    <header className="sticky top-0 z-20 flex h-topbar shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur-sm sm:px-4">
+      {/*===== Phone Navigation =====*/}
+      {viewer && <SidebarTrigger className="md:hidden" />}
+      <Link
+        to="/"
+        className={cn(
+          "flex shrink-0 items-center gap-2.5 rounded-md text-h4 text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid",
+          viewer && (tools ? "hidden" : "md:hidden"),
+        )}
+      >
+        <BrandMark />
+        {/* Below `sm` the mark stands alone, so the controls fit a 360px phone; the name stays for screen readers. */}
+        <span className="max-sm:sr-only">{m.site_name()}</span>
+      </Link>
 
-        <nav aria-label={m.nav_main()} className="hidden items-center lg:flex">
-          {items.map((item) => (
-            // The active link gets `aria-current="page"`, which the classes style. `exact` keeps "/" from matching
-            // every page.
-            <Link key={item.to} to={item.to} activeOptions={{ exact: true }} className={navItemClasses}>
-              {item.label()}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="ms-auto flex shrink-0 items-center gap-1">
-          {viewer && <NavMenu items={items} />}
-          <LocaleSwitcher links={localeLinks} />
-          <ThemeToggle />
-          {viewer ? (
-            <AccountMenu viewer={viewer} />
-          ) : (
-            // A link styled as a button: `<Button render={<Link />}>` would announce it as a button (`role="button"`).
-            <Link to="/auth" className={buttonVariants({ size: "sm" })}>
-              {m.nav_sign_in()}
-            </Link>
-          )}
+      {/*===== Page Tools =====*/}
+      {/* Scrolls sideways when a narrow window can't hold them; the padding keeps focus outlines inside the scroll box.
+          `relative`: the tools' `sr-only` texts are absolutely placed, and would otherwise widen the page on phones. A
+          container (`@container/tools`): the room left depends on the sidebar too, so the tools size to it, not to the
+          window. */}
+      {tools && (
+        <div className="@container/tools relative flex min-w-0 flex-1 items-center gap-3 overflow-x-auto p-1">
+          {tools}
         </div>
+      )}
+
+      {/*===== Settings =====*/}
+      <div className={cn("ms-auto flex shrink-0 items-center gap-1", tools && "border-s ps-2")}>
+        <LocaleSwitcher links={localeLinks} />
+        <ThemeToggle />
+        {viewer ? (
+          <AccountMenu viewer={viewer} />
+        ) : (
+          // A link styled as a button: `<Button render={<Link />}>` would announce it as a button (`role="button"`).
+          <Link to="/auth" className={buttonVariants({ size: "sm" })}>
+            {m.nav_sign_in()}
+          </Link>
+        )}
       </div>
     </header>
   );

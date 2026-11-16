@@ -10,6 +10,7 @@ import { BuildingMap } from "#/components/shared/building-map/building-map";
 import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
 import { DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { PageMessage } from "#/components/shared/page-message/page-message";
+import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
 import { LIVE_REFETCH_MS } from "#/lib/live-queries";
 import { formatNumber } from "#/lib/locale";
 import { DEVICE_STATES } from "#/lib/network-constants";
@@ -86,8 +87,11 @@ function TvScreen({ token, rotate }: { token: string; rotate: number }) {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b px-6 py-2">
-        <h1 className="text-h3">{m.site_name()}</h1>
+      <header className="flex items-center justify-between gap-4 border-b bg-card px-6 py-2">
+        <h1 className="flex items-center gap-2.5 text-h3">
+          <BrandMark />
+          {m.site_name()}
+        </h1>
         <LastUpdated status={data.collector} />
       </header>
       {(isError || data.collector.stale) && (
@@ -119,12 +123,15 @@ function BuildingPanel({ snapshot }: { snapshot: MapSnapshot }) {
   })).filter((entry) => entry.count > 0);
 
   return (
-    <section className="flex min-h-0 flex-col overflow-hidden rounded-md border">
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
       <div className="flex items-center justify-between gap-4 border-b px-4 py-2">
         <h2 className="text-h4">{snapshot.building.name}</h2>
-        <ul className="flex items-center gap-3" aria-label={m.map_summary()}>
+        <ul className="flex items-center gap-1.5" aria-label={m.map_summary()}>
           {counts.map(({ state, count }) => (
-            <li key={state} className="flex items-center gap-1 text-body-sm">
+            <li
+              key={state}
+              className="flex h-7 items-center gap-1.5 rounded-full bg-muted ps-2 pe-2.5 text-body-sm ring-1 ring-border"
+            >
               <DeviceStateIcon state={state} />
               <span className="tabular-nums">{formatNumber(count)}</span>
             </li>

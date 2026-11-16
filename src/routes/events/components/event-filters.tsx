@@ -48,7 +48,7 @@ export function EventFiltersBar({ search, devices, onChange }: Props) {
     !!search.hideSystem;
 
   return (
-    <fieldset className="grid gap-3 rounded-md border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <fieldset className="grid gap-3 rounded-lg bg-card p-4 shadow-sm ring-1 ring-border sm:grid-cols-2 lg:grid-cols-4">
       <legend className="sr-only">{m.events_filters()}</legend>
 
       {/*------ Type and Device ------*/}

@@ -4,6 +4,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
+import { PageHeader } from "#/components/shared/page-header/page-header";
+import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { tehranToday } from "#/lib/calendar-month";
 import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
 import { formatDate, formatDuration, formatNumber } from "#/lib/locale";
@@ -43,10 +45,12 @@ function AvailabilityPage() {
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-h1">{m.availability_title()}</h1>
-        <p className="max-w-prose text-body-lg text-muted-foreground">{m.availability_intro()}</p>
-      </div>
+      <PageHeader
+        kicker={m.section_monitor()}
+        title={m.availability_title()}
+        intro={m.availability_intro()}
+        hint={m.availability_hint()}
+      />
 
       {/*===== Month =====*/}
       <div className="flex flex-wrap items-center gap-3">
@@ -77,24 +81,28 @@ function AvailabilityPage() {
       </div>
 
       {/*===== Summary =====*/}
-      <dl className="grid gap-4 sm:grid-cols-3">
-        <Stat label={m.availability_overall()} value={data.overall === null ? "—" : formatShare(data.overall)} />
-        <Stat label={m.availability_downtime()} value={formatDuration(data.downMs)} />
-        <Stat label={m.availability_outages()} value={formatNumber(data.outages)} />
-      </dl>
+      <ReadoutStrip>
+        <Readout
+          label={m.availability_overall()}
+          value={data.overall === null ? "—" : formatShare(data.overall)}
+          tone="live"
+        />
+        <Readout label={m.availability_downtime()} value={formatDuration(data.downMs)} />
+        <Readout label={m.availability_outages()} value={formatNumber(data.outages)} />
+      </ReadoutStrip>
 
       {/*===== Devices =====*/}
       {data.devices.length === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-body text-muted-foreground">
+        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
           {m.availability_no_devices()}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
           <DayLegend />
-          <div className="overflow-x-auto rounded-md border">
+          <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
             <table className="w-full min-w-3xl text-body-sm">
               <caption className="sr-only">{m.availability_caption({ month: name })}</caption>
-              <thead className="bg-muted/50 text-caption text-muted-foreground">
+              <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
                 <tr>
                   <th scope="col" className="px-4 py-2 text-start font-medium">
                     {m.availability_col_device()}
@@ -126,15 +134,6 @@ function AvailabilityPage() {
         </div>
       )}
     </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-md border p-4">
-      <dt className="text-body-sm text-muted-foreground">{label}</dt>
-      <dd className="text-h2 tabular-nums">{value}</dd>
-    </div>
   );
 }
 

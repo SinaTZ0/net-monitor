@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { toast } from "#/components/primitive/toast/toast";
+import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatNumber } from "#/lib/locale";
 import { downloadText } from "#/lib/download";
@@ -84,16 +85,18 @@ function EventsPage() {
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
       {/*===== Header =====*/}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-h1">{m.events_title()}</h1>
-          <p className="max-w-prose text-body-lg text-muted-foreground">{m.events_intro()}</p>
-        </div>
-        <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
-          <DownloadIcon data-icon="inline-start" />
-          {m.events_export()}
-        </Button>
-      </div>
+      <PageHeader
+        kicker={m.section_monitor()}
+        title={m.events_title()}
+        intro={m.events_intro()}
+        hint={m.events_hint()}
+        actions={
+          <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
+            <DownloadIcon data-icon="inline-start" />
+            {m.events_export()}
+          </Button>
+        }
+      />
 
       <EventFiltersBar search={search} devices={devices} onChange={setFilters} />
 

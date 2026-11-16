@@ -1,16 +1,20 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, ArrowLeftRightIcon, WifiIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowLeftRightIcon, CircleCheckIcon, TriangleAlertIcon, WifiIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
-import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
-import { DeviceStateIcon } from "#/components/shared/device-state/device-state";
+import { StaleBanner } from "#/components/shared/collector-status/collector-status";
+import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
+import { PageHeader } from "#/components/shared/page-header/page-header";
+import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { campusQuery, collectorStatusQuery } from "#/lib/live-queries";
-import { formatNumber } from "#/lib/locale";
+import { formatDate, formatNumber } from "#/lib/locale";
+import { cn } from "#/lib/utils";
 import { DEVICE_STATES } from "#/lib/network-constants";
 import type { DeviceState } from "#/lib/network-constants";
 import { pageMeta } from "#/lib/seo";
+import type { CollectorStatus } from "#/orpc/collector/contract";
 import type { Campus, StateCounts } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
 
@@ -54,11 +58,9 @@ function CampusPage() {
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-h1">{m.campus_title()}</h1>
-        <LastUpdated status={status} />
-      </div>
+      <PageHeader kicker={m.section_monitor()} title={m.campus_title()} hint={m.campus_hint()} />
       <StaleBanner status={status} />
+      <CampusReadouts campus={campus} status={status} />
 
       {campus.buildings.length === 0 ? (
         <p className="text-body-lg text-muted-foreground">{m.campus_empty()}</p>
@@ -77,19 +79,60 @@ function CampusPage() {
   );
 }
 
-/*===== Building Card =====*/
-function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
-  const state = worst([...DEVICE_STATES].filter((entry) => building.switches[entry] + building.aps[entry] > 0));
+/*===== Readouts =====*/
+
+/** The whole campus in one strip, like a transport bar: buildings, devices up, devices in trouble, the last check. */
+function CampusReadouts({ campus, status }: { campus: Campus; status: CollectorStatus }) {
+  const sum = (state: DeviceState) =>
+    campus.buildings.reduce((count, building) => count + building.switches[state] + building.aps[state], 0);
+  const devices = DEVICE_STATES.reduce((count, state) => count + sum(state), 0);
+  const problems = PROBLEMS.reduce((count, state) => count + sum(state), 0);
 
   return (
-    <Card render={<Link to="/map/$buildingId" params={{ buildingId: String(building.id) }} />} className="h-full">
+    <ReadoutStrip label={m.campus_readouts()}>
+      <Readout label={m.campus_readout_buildings()} value={formatNumber(campus.buildings.length)} />
+      <Readout
+        label={m.campus_readout_up()}
+        value={formatNumber(sum("up"))}
+        detail={m.campus_readout_of_total({ total: devices })}
+        tone={sum("up") > 0 ? "success" : "default"}
+        icon={<CircleCheckIcon aria-hidden className="size-4" />}
+      />
+      <Readout
+        label={m.campus_readout_problems()}
+        value={formatNumber(problems)}
+        detail={sum("unknown") > 0 ? m.campus_readout_waiting_count({ count: sum("unknown") }) : undefined}
+        tone={problems > 0 ? "destructive" : "default"}
+        icon={problems > 0 ? <TriangleAlertIcon aria-hidden className="size-4" /> : undefined}
+      />
+      <Readout
+        label={m.campus_readout_last_round()}
+        value={status.lastHeartbeatAt ? formatDate(status.lastHeartbeatAt, { timeStyle: "medium" }) : "—"}
+        detail={status.stale ? m.campus_readout_stale() : m.campus_readout_fresh()}
+        tone={status.stale ? "warning" : "live"}
+      />
+    </ReadoutStrip>
+  );
+}
+
+/*===== Building Card =====*/
+function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
+  const empty = total(building.switches) + total(building.aps) === 0;
+  const state = empty
+    ? "unknown"
+    : worst([...DEVICE_STATES].filter((entry) => building.switches[entry] + building.aps[entry] > 0));
+
+  return (
+    <Card
+      render={<Link to="/map/$buildingId" params={{ buildingId: String(building.id) }} />}
+      className="relative h-full"
+    >
+      {/* The lane stripe: the building's worst state down its start edge, like a track's colour in the reference. */}
+      <span aria-hidden className={cn("absolute inset-y-0 start-0 w-1", DEVICE_STATE_LOOK[state].fill)} />
       <CardHeader>
         <CardTitle>
           <span className="flex items-center gap-2">
-            <DeviceStateIcon
-              state={total(building.switches) + total(building.aps) === 0 ? "unknown" : state}
-              className="size-5"
-            />
+            <DeviceStateIcon state={state} className="size-5" />
             {building.name}
             <ArrowLeftIcon aria-hidden className="ms-auto size-5 text-muted-foreground ltr:rotate-180" />
           </span>
@@ -106,7 +149,7 @@ function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
   );
 }
 
-/** A kind of device and how many are in each state, leaving out the states nobody is in. */
+/** A kind of device and how many are in each state as chips, leaving out the states nobody is in. */
 function CountsRow({ icon: Icon, label, counts }: { icon: LucideIcon; label: string; counts: StateCounts }) {
   const present = DEVICE_STATES.filter((state) => counts[state] > 0);
   return (
@@ -118,9 +161,12 @@ function CountsRow({ icon: Icon, label, counts }: { icon: LucideIcon; label: str
       {present.length === 0 ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <ul className="flex flex-wrap items-center gap-3">
+        <ul className="flex flex-wrap items-center gap-1.5">
           {present.map((state) => (
-            <li key={state} className="flex items-center gap-1">
+            <li
+              key={state}
+              className="flex h-7 items-center gap-1.5 rounded-full bg-muted ps-2 pe-2.5 ring-1 ring-border"
+            >
               <DeviceStateIcon state={state} />
               <span className="tabular-nums">{formatNumber(counts[state])}</span>
             </li>
@@ -138,7 +184,7 @@ function BuildingLinks({ campus }: { campus: Campus }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-h3">{m.campus_links_title()}</h2>
-      <ul className="flex flex-col rounded-md border bg-card">
+      <ul className="flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
         {campus.links.map((link) => (
           <li key={link.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3 last:border-b-0">
             <DeviceStateIcon state={worst([link.a.state, link.b.state])} />

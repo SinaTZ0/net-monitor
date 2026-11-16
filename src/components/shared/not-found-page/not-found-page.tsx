@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { PageMessage } from "#/components/shared/page-message/page-message";
+import { formatNumber } from "#/lib/locale";
 import { m } from "#/paraglide/messages";
 
 /*===== Not Found Page =====*/
@@ -14,8 +15,12 @@ import { m } from "#/paraglide/messages";
  */
 export function NotFoundPage() {
   return (
-    <PageMessage title={m.root_not_found_title()} details={m.root_not_found_details()}>
-      <Link to="/" className={buttonVariants({ size: "lg" })}>
+    <PageMessage
+      code={formatNumber(404, { useGrouping: false })}
+      title={m.root_not_found_title()}
+      details={m.root_not_found_details()}
+    >
+      <Link to="/" className={buttonVariants({ variant: "highlight", size: "lg" })}>
         {m.root_go_home()}
       </Link>
     </PageMessage>

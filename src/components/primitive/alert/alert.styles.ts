@@ -7,7 +7,7 @@ const twAlertStyles = defineStyles({
   // A leading icon gets its own column and spans the title and description rows.
   layout:
     "group/alert relative grid w-full gap-0.5 has-data-[slot=alert-action]:relative has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-3",
-  geometry: "rounded-md border px-5 py-4",
+  geometry: "rounded-lg border px-5 py-4",
   // Leaves room at the end for the absolutely positioned AlertAction.
   geometryAction: "has-data-[slot=alert-action]:pe-24",
   typography: "text-start text-body-sm",
@@ -23,16 +23,16 @@ const twVariant = defineStyles({
     appearance: "border-border bg-card text-card-foreground [--tone:var(--brand-text)]",
   },
   info: {
-    appearance: "border-info bg-info-surface text-foreground [--tone:var(--info)]",
+    appearance: "border-info/40 bg-info-surface text-foreground [--tone:var(--info)]",
   },
   success: {
-    appearance: "border-success bg-success-surface text-foreground [--tone:var(--success)]",
+    appearance: "border-success/40 bg-success-surface text-foreground [--tone:var(--success)]",
   },
   warning: {
-    appearance: "border-warning bg-warning-surface text-foreground [--tone:var(--warning)]",
+    appearance: "border-warning/40 bg-warning-surface text-foreground [--tone:var(--warning)]",
   },
   destructive: {
-    appearance: "border-destructive bg-destructive-surface text-foreground [--tone:var(--destructive)]",
+    appearance: "border-destructive/40 bg-destructive-surface text-foreground [--tone:var(--destructive)]",
   },
 });
 

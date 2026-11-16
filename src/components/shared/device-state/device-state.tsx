@@ -16,20 +16,41 @@ type StateLook = {
   icon: LucideIcon;
   /** The state's text colour. */
   text: string;
+  /** The state's fill, for a lane stripe or a dot beside the icon. */
+  fill: string;
   badge: "success" | "destructive" | "secondary" | "warning" | "outline";
 };
 
 export const DEVICE_STATE_LOOK: Record<DeviceState, StateLook> = {
-  up: { label: m.device_state_up, icon: CircleCheckIcon, text: "text-success", badge: "success" },
-  down: { label: m.device_state_down, icon: CircleXIcon, text: "text-destructive", badge: "destructive" },
+  up: { label: m.device_state_up, icon: CircleCheckIcon, text: "text-success", fill: "bg-success", badge: "success" },
+  down: {
+    label: m.device_state_down,
+    icon: CircleXIcon,
+    text: "text-destructive",
+    fill: "bg-destructive",
+    badge: "destructive",
+  },
   unreachable: {
     label: m.device_state_unreachable,
     icon: CircleSlashIcon,
     text: "text-muted-foreground",
+    fill: "bg-muted-foreground",
     badge: "secondary",
   },
-  degraded: { label: m.device_state_degraded, icon: TriangleAlertIcon, text: "text-warning", badge: "warning" },
-  unknown: { label: m.device_state_unknown, icon: CircleDashedIcon, text: "text-muted-foreground", badge: "outline" },
+  degraded: {
+    label: m.device_state_degraded,
+    icon: TriangleAlertIcon,
+    text: "text-warning",
+    fill: "bg-warning",
+    badge: "warning",
+  },
+  unknown: {
+    label: m.device_state_unknown,
+    icon: CircleDashedIcon,
+    text: "text-muted-foreground",
+    fill: "bg-muted-foreground",
+    badge: "outline",
+  },
 };
 
 /** The state as a pill: icon and word in its colour. */

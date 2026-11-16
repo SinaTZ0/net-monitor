@@ -15,10 +15,10 @@ const dateTime = { dateStyle: "short", timeStyle: "medium" } as const;
 
 export function EventTable({ events, isAdmin }: { events: EventRow[]; isAdmin: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
       <table className="w-full min-w-3xl text-body-sm">
         <caption className="sr-only">{m.events_title()}</caption>
-        <thead className="bg-muted/50 text-start text-caption text-muted-foreground">
+        <thead className="bg-muted text-start text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
           <tr>
             <th scope="col" className="px-4 py-2 text-start font-medium">
               {m.events_col_time()}

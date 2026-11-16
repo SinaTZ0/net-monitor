@@ -42,7 +42,7 @@ export const WithIcon: Story = {
         <CircleCheckIcon data-icon="inline-start" />
         ثبت شد
       </Badge>
-      <Badge variant="gold">
+      <Badge variant="secondary">
         <StarIcon data-icon="inline-start" />
         ویژه
       </Badge>

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/primitive
 import { Switch } from "#/components/primitive/switch/switch";
 import { toast } from "#/components/primitive/toast/toast";
 import { EventTypeLabel } from "#/components/shared/event-type/event-type";
+import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { pageMeta } from "#/lib/seo";
@@ -58,10 +59,7 @@ function NotificationsPage() {
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-10 px-4 py-10 sm:px-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-h1">{m.notify_title()}</h1>
-        <p className="max-w-prose text-body-lg text-muted-foreground">{m.notify_intro()}</p>
-      </div>
+      <PageHeader kicker={m.section_admin()} title={m.notify_title()} intro={m.notify_intro()} />
 
       {/*===== Channels =====*/}
       <section className="flex flex-col gap-4" aria-labelledby="channels-title">
@@ -69,7 +67,7 @@ function NotificationsPage() {
           {m.notify_channels_title()}
         </h2>
         {data.channels.length === 0 ? (
-          <p className="flex items-center gap-3 rounded-md border border-dashed p-6 text-body text-muted-foreground">
+          <p className="flex items-center gap-3 rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
             <BellOffIcon aria-hidden className="size-5 shrink-0" />
             {m.notify_no_channels()}
           </p>
@@ -126,7 +124,7 @@ function NotificationsPage() {
         {data.deliveries.length === 0 ? (
           <p className="text-body-sm text-muted-foreground">{m.notify_no_deliveries()}</p>
         ) : (
-          <ol className="flex flex-col rounded-md border">
+          <ol className="flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
             {data.deliveries.map((delivery) => (
               <li
                 key={delivery.id}

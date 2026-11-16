@@ -13,15 +13,14 @@ const twCardStyles = defineStyles({
   geometryMedia:
     "has-[>[data-slot=card-media]:first-child]:pt-0 has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg",
   typography: "text-body-sm",
-  // Cards rest on a hairline plus `shadow-sm`.
+  // A panel: a hairline edge on the graphite ground plus `shadow-sm`.
   appearance: "bg-card text-card-foreground shadow-sm ring-1 ring-border",
-  // The card lift, for a card rendered as a link (`render={<SiteLink … />}`): `shadow-md` and a faint `accent` wash.
-  // The wash mixes `accent` into `card` instead of using `bg-accent/40`, which would show the darker page through
-  // the card in dark mode.
+  // The card lift, for a card rendered as a link (`render={<SiteLink … />}`): the edge turns mint and the card lifts
+  // to `shadow-md`, the way a selected chip lights up in the reference.
   interaction: "transition-[background-color,box-shadow] duration-200 ease-out outline-none",
-  hover: "[a&]:hover:bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))] [a&]:hover:shadow-md",
+  hover: "[a&]:hover:shadow-md [a&]:hover:ring-primary/50",
   focus:
-    "focus-visible:bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))] focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+    "focus-visible:shadow-md focus-visible:ring-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
   motion: "motion-reduce:transition-none",
 });
 
@@ -68,7 +67,7 @@ const twContentStyles = defineStyles({
 const twFooterStyles = defineStyles({
   layout: "flex items-center",
   geometry: "rounded-b-lg border-t p-(--card-spacing)",
-  appearance: "bg-muted",
+  appearance: "bg-muted/60",
 });
 
 /*===== Media Styles =====*/

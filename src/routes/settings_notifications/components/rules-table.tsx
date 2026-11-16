@@ -30,10 +30,10 @@ type Props = {
 export function RulesTable({ overview, busy, onToggle, onThrottle }: Props) {
   const throttleItems = THROTTLE_CHOICES.map((seconds) => ({ value: String(seconds), label: throttleLabel(seconds) }));
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
       <table className="w-full text-body-sm">
         <caption className="sr-only">{m.notify_rules_title()}</caption>
-        <thead className="bg-muted/50 text-caption text-muted-foreground">
+        <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
           <tr>
             <th scope="col" className="px-4 py-2 text-start font-medium">
               {m.notify_rules_type()}
