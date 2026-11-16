@@ -1,14 +1,23 @@
 import type { Database } from "#/db/client.server";
+import { issuesToErrorData } from "#/lib/schema-issues";
 import { DEVICE_KINDS } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
-import type { DeviceDetail, DevicePort } from "#/orpc/device/contract";
+import type { DeviceCreateInput, DeviceDetail, DeviceFormOptions, DevicePort } from "#/orpc/device/contract";
 import {
+  areaInBuilding,
+  buildingExists,
+  deviceExists,
+  findDeviceByIp,
   findDeviceLinks,
   findDeviceNames,
   findDeviceSummary,
+  findFormOptions,
   findPorts,
   findRecentEvents,
+  insertDevice,
 } from "#/orpc/device/repository";
+import { deviceFieldsSchema } from "#/orpc/device/validation";
+import { m } from "#/paraglide/messages";
 
 /*===== Device Detail =====*/
 const RECENT_EVENTS = 20;
@@ -79,11 +88,91 @@ export async function readDeviceDetail({
   };
 }
 
+/** A stored kind as one the app knows; a value written by hand into the database counts as `other`. */
+const knownKind = (kind: string): DeviceKind =>
+  DEVICE_KINDS.includes(kind as DeviceKind) ? (kind as DeviceKind) : "other";
+
 /** Every device's ID, name and kind, by name. */
 export async function listDevices({ db }: { db: Database }) {
   const rows = await findDeviceNames({ db });
-  return rows.map((row) => ({
-    ...row,
-    kind: DEVICE_KINDS.includes(row.kind as DeviceKind) ? (row.kind as DeviceKind) : "other",
-  }));
+  return rows.map((row) => ({ ...row, kind: knownKind(row.kind) }));
+}
+
+/*===== Adding a Device =====*/
+/** The add form's choices: buildings with their floors, and every device as a possible parent. */
+export async function readDeviceFormOptions({ db }: { db: Database }): Promise<DeviceFormOptions> {
+  const { buildings, areas, devices } = await findFormOptions({ db });
+  return {
+    buildings: buildings.map((row) => ({
+      ...row,
+      areas: areas.filter((entry) => entry.buildingId === row.id).map(({ id, name }) => ({ id, name })),
+    })),
+    devices: devices.map((row) => ({ ...row, kind: knownKind(row.kind) })),
+  };
+}
+
+type CreateDeviceResult = { kind: "success"; id: number } | { kind: "invalid"; fields: Record<string, string> };
+
+/** Postgres's unique violation: the address was taken between the check and the insert. */
+const isUniqueViolation = (error: unknown) =>
+  typeof error === "object" && error !== null && "cause" in error
+    ? (error.cause as { code?: string } | undefined)?.code === "23505"
+    : (error as { code?: string } | null)?.code === "23505";
+
+/**
+ * Stores a device an admin typed in (`source` `manual`). The collector picks it up on its next round: pinged always,
+ * polled over SNMP and fetched over SSH only when those are on. Without a floor it waits in the map's devices panel.
+ *
+ * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, a
+ * building, floor or parent that doesn't exist or doesn't fit.
+ */
+export async function createDevice({
+  db,
+  input,
+}: {
+  db: Database;
+  input: DeviceCreateInput;
+}): Promise<CreateDeviceResult> {
+  const parsed = deviceFieldsSchema.safeParse(input);
+  if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
+  const { name, mgmtIp, model } = parsed.data;
+
+  /*------ References ------*/
+  const [building, area, parent, taken] = await Promise.all([
+    buildingExists({ db, buildingId: input.buildingId }),
+    input.areaId === null ? true : areaInBuilding({ db, areaId: input.areaId, buildingId: input.buildingId }),
+    input.parentDeviceId === null ? true : deviceExists({ db, deviceId: input.parentDeviceId }),
+    findDeviceByIp({ db, mgmtIp }),
+  ]);
+  const fields: Record<string, string> = {};
+  if (!building) fields.buildingId = m.device_error_building();
+  else if (!area) fields.areaId = m.device_error_area();
+  if (!parent) fields.parentDeviceId = m.device_error_parent();
+  if (taken) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
+  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
+
+  /*------ Row ------*/
+  try {
+    const row = await insertDevice({
+      db,
+      values: {
+        name,
+        mgmtIp,
+        model,
+        kind: input.kind,
+        buildingId: input.buildingId,
+        areaId: input.areaId,
+        parentDeviceId: input.parentDeviceId,
+        pending: input.pending,
+        // The setup page turns them on once the switch has the monitor's account and SNMP user.
+        snmpEnabled: !input.pending && input.snmpEnabled,
+        sshEnabled: !input.pending && input.sshEnabled,
+        source: "manual",
+      },
+    });
+    return { kind: "success", id: row.id };
+  } catch (error) {
+    if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
+    throw error;
+  }
 }

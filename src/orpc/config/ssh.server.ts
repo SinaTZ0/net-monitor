@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 // ssh2 is CommonJS: Node gives an ES module only its default export, not `Client` by name.
 import ssh2 from "ssh2";
-import type { Algorithms } from "ssh2";
+import type { Algorithms, Client, ClientChannel } from "ssh2";
 
 import { looksLikeConfig, normalizeConfig } from "#/orpc/config/config-text";
 
@@ -47,61 +47,47 @@ const ALGORITHMS: Algorithms = {
 };
 
 /**
- * Runs one exec command and returns what it printed, with the key the switch offered. With `hostKey`, a switch that
- * offers another key is refused before the password is sent.
+ * Signs in to the switch. With `hostKey`, a switch that offers another key is refused before the password is sent.
+ * Resolves with the open connection and the key it offered; the caller ends the connection.
+ *
+ * @throws {HostKeyMismatchError} When the switch offers another key than `hostKey`.
+ * @throws {ConfigFetchError} When the switch can't be reached or refuses the login.
  */
-function execOnce({
+function connect({
   target,
   credentials,
-  command,
   hostKey,
 }: {
   target: SshTarget;
   credentials: SshCredentials;
-  command: string;
   hostKey: string | null;
-}): Promise<{ output: string; hostKey: string }> {
+}): Promise<{ client: Client; hostKey: string }> {
   return new Promise((resolve, reject) => {
     const client = new ssh2.Client();
     let settled = false;
     let offered = "";
-    const finish = (error: Error | null, output = "") => {
+    const fail = (error: Error) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
       client.end();
-      if (error) reject(error);
-      else resolve({ output, hostKey: offered });
+      reject(error);
     };
-    const timer = setTimeout(
-      () => finish(new ConfigFetchError(`no answer within ${COMMAND_TIMEOUT_MS / 1000} s`)),
-      COMMAND_TIMEOUT_MS,
-    );
-
-    client.on("ready", () => {
-      client.exec(command, (error, stream) => {
-        if (error) return finish(new ConfigFetchError(`the switch refused the command: ${error.message}`));
-        const chunks: Buffer[] = [];
-        stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-        stream.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
-        stream.on("close", () => finish(null, Buffer.concat(chunks).toString("utf8")));
-      });
-    });
-    // Closed before the command's output ended: the switch dropped the session (an ACL, a full vty pool, a reload).
     // Refusing the key ends the connection with an error, a close, or both, in an order that isn't promised.
     const refusedKey = () => hostKey !== null && offered !== "" && offered !== hostKey;
+    client.on("ready", () => {
+      settled = true;
+      resolve({ client, hostKey: offered });
+    });
     client.on("close", () =>
-      finish(
-        refusedKey() ? new HostKeyMismatchError(offered) : new ConfigFetchError("the switch closed the connection"),
-      ),
+      fail(refusedKey() ? new HostKeyMismatchError(offered) : new ConfigFetchError("the switch closed the connection")),
     );
     client.on("error", (error: Error & { level?: string }) => {
-      if (refusedKey()) return finish(new HostKeyMismatchError(offered));
+      if (refusedKey()) return fail(new HostKeyMismatchError(offered));
       // ssh2's messages name the failing step without echoing credentials ("All configured authentication methods
       // failed", "Timed out while waiting for handshake", "connect ECONNREFUSED 192.0.2.1:22").
       const reason =
         error.level === "client-authentication" ? "the switch refused the user or password" : error.message;
-      finish(new ConfigFetchError(reason));
+      fail(new ConfigFetchError(reason));
     });
     client.connect({
       host: target.host,
@@ -117,6 +103,173 @@ function execOnce({
       },
     });
   });
+}
+
+/**
+ * Runs one exec command and returns what it printed, with the key the switch offered. IOS ends the session after it,
+ * so each command signs in again.
+ *
+ * @throws {HostKeyMismatchError} When the switch offers another key than `hostKey`.
+ * @throws {ConfigFetchError} When the switch can't be reached, refuses the login, or doesn't finish in time.
+ */
+export async function execOnce({
+  target,
+  credentials,
+  command,
+  hostKey,
+}: {
+  target: SshTarget;
+  credentials: SshCredentials;
+  command: string;
+  hostKey: string | null;
+}): Promise<{ output: string; hostKey: string }> {
+  const connection = await connect({ target, credentials, hostKey });
+  const { client } = connection;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error: Error | null, output = "") => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      client.end();
+      if (error) reject(error);
+      else resolve({ output, hostKey: connection.hostKey });
+    };
+    const timer = setTimeout(
+      () => finish(new ConfigFetchError(`no answer within ${COMMAND_TIMEOUT_MS / 1000} s`)),
+      COMMAND_TIMEOUT_MS,
+    );
+    // Closed before the command's output ended: the switch dropped the session (an ACL, a full vty pool, a reload).
+    client.on("close", () => finish(new ConfigFetchError("the switch closed the connection")));
+    client.on("error", (error: Error) => finish(new ConfigFetchError(error.message)));
+    client.exec(command, (error, stream) => {
+      if (error) return finish(new ConfigFetchError(`the switch refused the command: ${error.message}`));
+      const chunks: Buffer[] = [];
+      stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+      stream.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
+      stream.on("close", () => finish(null, Buffer.concat(chunks).toString("utf8")));
+    });
+  });
+}
+
+/*===== Interactive Shell =====*/
+// Changing the config needs a shell: an exec channel takes one command and IOS closes it after (PLAN.md Step 0).
+
+/** One prompt the shell waits for: the device name, a mode in parentheses, then `#` (or `>` below level 15). */
+const PROMPT = /(?:^|\n)([\w.-]+(?:\([\w-]+\))?)([#>]) ?$/;
+/** IOS asks before `no username` and a few others; Enter takes the default (yes). */
+const CONFIRM = /\[confirm\] ?$/;
+/** A shell command's own output must end within this long. */
+const SHELL_COMMAND_TIMEOUT_MS = 20_000;
+
+export type SwitchShell = {
+  /** What the command printed (the echo and the next prompt left out); IOS's own `%` messages included. */
+  run: (command: string) => Promise<string>;
+  /** The prompt last seen, e.g. `s_111(config)#`. */
+  prompt: () => string;
+  close: () => void;
+};
+
+/**
+ * Opens an interactive shell as an account of privilege 15 (its prompt ends in `#`), with paging off.
+ *
+ * @throws {HostKeyMismatchError} When the switch offers another key than `hostKey`.
+ * @throws {ConfigFetchError} When the switch can't be reached, refuses the login, or the account lands below level 15.
+ */
+export async function openShell({
+  target,
+  credentials,
+  hostKey,
+}: {
+  target: SshTarget;
+  credentials: SshCredentials;
+  hostKey: string | null;
+}): Promise<SwitchShell> {
+  const { client } = await connect({ target, credentials, hostKey });
+  const stream = await new Promise<ClientChannel>((resolve, reject) =>
+    client.shell({ term: "vt100", cols: 512, rows: 0 }, (error, channel) =>
+      error ? reject(new ConfigFetchError(`the switch refused a shell: ${error.message}`)) : resolve(channel),
+    ),
+  );
+
+  let buffer = "";
+  let closed = false;
+  let lastPrompt = "";
+  let waiter: { resolve: (text: string) => void; reject: (error: Error) => void } | null = null;
+  const check = () => {
+    if (!waiter) return;
+    const text = buffer.replaceAll("\r", "");
+    if (CONFIRM.test(text)) {
+      buffer = "";
+      stream.write("\r");
+      return;
+    }
+    const match = PROMPT.exec(text);
+    if (!match) return;
+    lastPrompt = `${match[1]}${match[2]}`;
+    buffer = "";
+    const current = waiter;
+    waiter = null;
+    current.resolve(text.slice(0, match.index));
+  };
+  stream.on("data", (chunk: Buffer) => {
+    buffer += chunk.toString("utf8");
+    check();
+  });
+  stream.on("close", () => {
+    closed = true;
+    waiter?.reject(new ConfigFetchError("the switch closed the session"));
+    waiter = null;
+  });
+  client.on("error", (error: Error) => {
+    waiter?.reject(new ConfigFetchError(error.message));
+    waiter = null;
+  });
+
+  const waitForPrompt = () =>
+    new Promise<string>((resolve, reject) => {
+      if (closed) return reject(new ConfigFetchError("the switch closed the session"));
+      const timer = setTimeout(() => {
+        waiter = null;
+        reject(new ConfigFetchError(`no prompt within ${SHELL_COMMAND_TIMEOUT_MS / 1000} s`));
+      }, SHELL_COMMAND_TIMEOUT_MS);
+      waiter = {
+        resolve: (text) => {
+          clearTimeout(timer);
+          resolve(text);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      };
+      check();
+    });
+
+  const run = async (command: string) => {
+    stream.write(`${command}\r`);
+    const text = await waitForPrompt();
+    // The switch echoes the command on the first line.
+    const lines = text.split("\n");
+    return lines.slice(1).join("\n").trim();
+  };
+  const close = () => {
+    stream.end();
+    client.end();
+  };
+
+  try {
+    await waitForPrompt();
+    if (lastPrompt.endsWith(">")) {
+      throw new ConfigFetchError("the account is below privilege 15: sign in with one that lands at the # prompt");
+    }
+    await run("terminal length 0");
+    await run("terminal width 0");
+  } catch (error) {
+    close();
+    throw error;
+  }
+  return { run, prompt: () => lastPrompt, close };
 }
 
 export type SwitchConfig = {

@@ -9,7 +9,12 @@ import {
   configTextProcedure,
   configTrustHostKeyProcedure,
 } from "#/orpc/config/procedure";
-import { deviceDetailProcedure, deviceListProcedure } from "#/orpc/device/procedure";
+import {
+  deviceCreateProcedure,
+  deviceDetailProcedure,
+  deviceFormOptionsProcedure,
+  deviceListProcedure,
+} from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
 import { mapCampusProcedure, mapSavePositionsProcedure, mapSnapshotProcedure } from "#/orpc/map/procedure";
@@ -32,6 +37,14 @@ import {
 } from "#/orpc/topology/procedure";
 import { trafficLinkProcedure, trafficPortProcedure } from "#/orpc/traffic/procedure";
 import { tvViewProcedure } from "#/orpc/tv/procedure";
+import {
+  setupActivateProcedure,
+  setupDeviceProcedure,
+  setupDevicesProcedure,
+  setupPrepareProcedure,
+  setupRunProcedure,
+  setupSaveProcedure,
+} from "#/orpc/setup/procedure";
 
 /*===== API Router =====*/
 // Assembled with the undecorated implementer (see `implementer.server.ts`).
@@ -49,9 +62,19 @@ export const router = implementer.router({
     trustHostKey: configTrustHostKeyProcedure,
     fetchAll: configFetchAllProcedure,
   },
+  setup: {
+    devices: setupDevicesProcedure,
+    device: setupDeviceProcedure,
+    prepare: setupPrepareProcedure,
+    run: setupRunProcedure,
+    save: setupSaveProcedure,
+    activate: setupActivateProcedure,
+  },
   device: {
     detail: deviceDetailProcedure,
     list: deviceListProcedure,
+    formOptions: deviceFormOptionsProcedure,
+    create: deviceCreateProcedure,
   },
   event: {
     list: eventListProcedure,

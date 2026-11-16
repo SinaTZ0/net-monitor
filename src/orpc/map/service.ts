@@ -3,6 +3,7 @@ import type { DeviceState } from "#/lib/network-constants";
 import type { Campus, MapSnapshot, SavePositionsInput, StateCounts } from "#/orpc/map/contract";
 import { toMapArea, toMapDevice, toMapLink } from "#/orpc/map/mapper";
 import {
+  clearDevicePositions,
   countDeviceStates,
   findAreas,
   findBuildingDevices,
@@ -117,8 +118,9 @@ export async function readAllMapSnapshots({ db }: { db: Database }): Promise<Map
 
 /*===== Save Positions =====*/
 /**
- * Stores where an admin arranged a building's floors and devices. Rows of other buildings in the input are skipped,
- * so a crafted request can't move another building's map through this one's id.
+ * Stores where an admin arranged a building's floors and devices: each device's floor, column and position, and the
+ * devices taken off the map. Rows of other buildings in the input are skipped, and so is a device row naming another
+ * building's floor, so a crafted request can't move another building's map through this one's id.
  */
 export async function saveMapPositions({
   db,
@@ -129,12 +131,15 @@ export async function saveMapPositions({
 }): Promise<{ kind: "success" } | { kind: "not-found" }> {
   const buildings = await findBuildings({ db });
   if (!buildings.some((row) => row.id === input.buildingId)) return { kind: "not-found" };
+  const areaIds = new Set((await findAreas({ db, buildingId: input.buildingId })).map((row) => row.id));
 
   await db.transaction(async (tx) => {
     for (const box of input.areas) await updateAreaBox({ db: tx, buildingId: input.buildingId, box });
     for (const position of input.devices) {
+      if (position.areaId !== null && !areaIds.has(position.areaId)) continue;
       await updateDevicePosition({ db: tx, buildingId: input.buildingId, position });
     }
+    await clearDevicePositions({ db: tx, buildingId: input.buildingId, ids: input.unplaced });
   });
   return { kind: "success" };
 }

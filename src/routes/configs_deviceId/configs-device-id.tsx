@@ -20,6 +20,7 @@ import { Spinner } from "#/components/primitive/spinner/spinner";
 import { Switch } from "#/components/primitive/switch/switch";
 import { toast } from "#/components/primitive/toast/toast";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
+import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { downloadText } from "#/lib/download";
 import { formatDate, formatNumber } from "#/lib/locale";
@@ -30,6 +31,7 @@ import type { ConfigChange, ConfigOverview, ConfigVersionItem } from "#/orpc/con
 import { m } from "#/paraglide/messages";
 import { DiffView } from "#/routes/configs_deviceId/components/diff-view";
 import { changeAuthor, LineCounts, VersionList } from "#/routes/configs_deviceId/components/version-list";
+import { VersionOnDate } from "#/routes/configs_deviceId/components/version-on-date";
 import { configDiffQuery, configOverviewQuery } from "#/routes/configs_deviceId/queries";
 import { configSearchSchema } from "#/routes/configs_deviceId/search-params";
 import type { ConfigSearch } from "#/routes/configs_deviceId/search-params";
@@ -155,15 +157,24 @@ function ConfigPage() {
           <ArrowRightIcon className="size-4 ltr:rotate-180" />
           {m.configs_back()}
         </Link>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-h2">{m.configs_device_title({ device: device.name })}</h1>
-          <Button disabled={!overview.configured || fetchNow.isPending} onClick={() => fetchNow.mutate({ deviceId })}>
-            {fetchNow.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-            {fetchNow.isPending ? m.configs_fetching() : m.configs_fetch_now()}
-          </Button>
-        </div>
+        <PageHeader
+          kicker={m.nav_configs()}
+          title={m.configs_device_title({ device: device.name })}
+          actions={
+            <Button
+              variant="highlight"
+              disabled={!overview.configured || fetchNow.isPending}
+              onClick={() => fetchNow.mutate({ deviceId })}
+            >
+              {fetchNow.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
+              {fetchNow.isPending ? m.configs_fetching() : m.configs_fetch_now()}
+            </Button>
+          }
+        />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
-          <bdi dir="ltr">{device.mgmtIp}</bdi>
+          <bdi dir="ltr" className="font-mono">
+            {device.mgmtIp}
+          </bdi>
           <Link
             to="/devices/$deviceId"
             params={{ deviceId: String(device.id) }}
@@ -241,7 +252,9 @@ function ConfigPage() {
       )}
 
       {overview.versions.length === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-body text-muted-foreground">{m.configs_no_versions()}</p>
+        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
+          {m.configs_no_versions()}
+        </p>
       ) : (
         <div className="flex flex-col items-start gap-6 lg:flex-row">
           {/*===== Versions =====*/}
@@ -249,7 +262,19 @@ function ConfigPage() {
             <h2 id="versions-title" className="text-h4">
               {m.configs_versions_title()}
             </h2>
-            <VersionList deviceId={deviceId} versions={overview.versions} selectedId={toId} full={search.full} />
+            <VersionOnDate
+              versions={overview.versions}
+              onPick={(versionId) =>
+                void navigate({ search: (prev) => ({ ...prev, to: versionId, from: undefined, event: undefined }) })
+              }
+            />
+            <VersionList
+              deviceId={deviceId}
+              versions={overview.versions}
+              selectedId={toId}
+              full={search.full}
+              checkedAt={overview.status?.succeededAt ?? null}
+            />
           </section>
 
           {/*===== Diff =====*/}
@@ -388,7 +413,7 @@ function HostKeyAlert({
 /** The recorded changes a version is the first to hold: who, when, and the commands they typed. */
 function Changes({ changes }: { changes: ConfigChange[] }) {
   return (
-    <ul className="flex flex-col gap-2 rounded-md border p-4">
+    <ul className="flex flex-col gap-2 rounded-lg bg-card p-4 shadow-sm ring-1 ring-border">
       {changes.map((change) => (
         <li key={change.eventId} className="flex flex-col gap-1 text-body-sm">
           <span className="flex flex-wrap items-baseline gap-x-3">

@@ -57,6 +57,9 @@ const USAGE = `Usage: pnpm sim [command]
                           refuses it until an admin trusts it on /configs. Restart \`pnpm collector:sim\` after.
   ssh rekey <switch> off  back to the shared key
 
+Every simulated switch takes admin / admin over SSH (an admin's own account, for /settings/setup) and has a shell with
+configuration mode.
+
 Switching a device off or on also sends its neighbours' port-down or port-up lines, as real switches log them.
 Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`. The configs live in
 .sim/configs/ (delete a file to start that switch over); the app reads them over SSH when it runs as \`pnpm dev:sim\`.

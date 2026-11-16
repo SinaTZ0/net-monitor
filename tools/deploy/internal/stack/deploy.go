@@ -100,8 +100,8 @@ func (s *Stack) Deploy(env *envfile.Settings) error {
 				"database from before them).\nOnce it's fixed, choose Settings → Apply (deploy/deploy.sh apply).")
 		}
 		if err := s.UpdateAppImageServices(false); err != nil {
-			return failUnlessStopped(err, "The collector didn't start on the new version (see above). The app runs it. "+
-				"Its logs: deploy/deploy.sh logs collector")
+			return failUnlessStopped(err, "The collector or the NTP service didn't start on the new version (see above). "+
+				"The app runs it. Their logs: deploy/deploy.sh logs collector (or ntp)")
 		}
 		if err := env.RecordApplied(fingerprint); err != nil {
 			return err

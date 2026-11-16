@@ -7,4 +7,5 @@ export const CONFIG_TRIGGER_LABEL: Record<ConfigTrigger, () => string> = {
   syslog: m.configs_trigger_syslog,
   scheduled: m.configs_trigger_scheduled,
   manual: m.configs_trigger_manual,
+  setup: m.configs_trigger_setup,
 };

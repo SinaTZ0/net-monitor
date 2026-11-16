@@ -2,7 +2,7 @@ import { createSocket } from "node:dgram";
 
 import { eq, sql } from "drizzle-orm";
 
-import { parseSyslogLine, syslogFact } from "#/collector/syslog-parse";
+import { hideCommandSecrets, parseSyslogLine, syslogFact } from "#/collector/syslog-parse";
 import type { SyslogFact } from "#/collector/syslog-parse";
 import { createConfigSessions, createSequenceTracker } from "#/collector/syslog-tracking";
 import type { ConfigSession, SequenceGap } from "#/collector/syslog-tracking";
@@ -285,7 +285,8 @@ export async function startSyslogListener({
   const socket = createSocket("udp4");
   socket.on("message", (buffer, remote) => {
     stats.received += 1;
-    let raw = buffer.toString("utf8");
+    // Before anything keeps it: the raw line is stored too.
+    let raw = hideCommandSecrets(buffer.toString("utf8"));
     let source = sourceMap.get(remote.address) ?? remote.address;
     if (acceptEnvelope) {
       const envelope = /^@([\d.]+) /.exec(raw);

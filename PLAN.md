@@ -261,6 +261,7 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
 | `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
 | `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
 | `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
+| `/settings/setup`         | Device setup (3.10): devices added but not set up yet; each one's setup page backs the switch up, adds the template's missing lines (4.1) and starts monitoring it. (admin)             |
 | `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
 | `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
 
@@ -350,6 +351,62 @@ switches.
   (re-cabling, a new switch, a moved AP). Nothing changes on the map without an admin accepting it.
 - Devices without CDP (some APs, unmanaged switches): entered by hand, marked `source: manual`. `retention.prune` deletes in batches
   nightly.
+
+### 3.10 Device setup
+
+Built 2026-11-16 (the user's request: "I add a device but it is not activated; I give the SSH user and password and the
+app first takes the backup, then adds the minimal config for it to work with this app"). It replaces the rollout
+script planned in 4.1 (`scripts/switch-config/`) with a page, and moves "pushing config from the UI" out of 10 for this
+one template.
+
+- **Waiting devices**: a device added by hand (map arrange mode, `/settings/topology`, `/settings/setup`) is
+  `pending` unless the admin says it already has the lines. A pending device isn't pinged, polled, fetched, counted on
+  the campus view, shown on `/tv` or `/availability`; the map draws it dashed with an hourglass. Switches and cores start
+  pending; access points and the rest don't (they're only pinged).
+- **The admin's account**: the setup signs in with an admin's own privilege-15 account (the monitor has none on a new
+  switch). The password is sent with each step and used for that step only: kept in the page's memory, never stored,
+  queued or logged. The steps run in the request (the apply streams its steps, oRPC `asyncIteratorObject`), so nothing
+  waits in pg-boss with it. Signing in from the monitor needs the switch to let `MONITOR_ADDRESS` in already: on these
+  switches, once by hand from an admin host, or the monitor sitting on an allowed address.
+- **Backup first**: the running-config is stored as a config version (trigger `setup`) before anything is typed, and
+  pins the SSH host key (3.5). `show version` fills in the model, serial number and IOS version.
+- **Plan** (`src/orpc/setup/plan.ts`, pure, tested on the s_013 config): only the lines of 4.1 the switch lacks, each
+  with its undo and how to check it. Shown to the admin (secrets hidden) before anything is typed; applying reads the
+  switch again and refuses if the plan changed in between.
+  - **Access list**: the monitor's SSH, ping and SNMP (and the NTP server's answers, with the clock option) go into the
+    list on the management interface's `ip access-group … in`, **at the top**, numbered below its first line (IOS
+    appends an unnumbered line at the bottom, after any `deny` that would catch it). With no room there, before the
+    first line that would deny them; with neither, at the bottom. A line counts as already there only if it lets the
+    traffic in at every hour (no `time-range`). The list is never renumbered or re-applied. Standard or numbered lists
+    are left to the admin.
+  - Clock (an option, on by default): `no clock summer-time`, `ntp server <NTP>`; other NTP servers stay.
+  - Syslog: `logging host <MON>`, date timestamps, `service sequence-numbers`, `logging source-interface` the
+    management interface. Logins: `login on-success/on-failure log`. `archive` → `log config` with `hidekeys`, typed
+    before the lines that carry secrets so the switch hides them in its own log.
+  - SNMPv3 (`ACL-MON`, view `RO`, group `MON`, the user from `SNMP_*`), and the monitor's account
+    `username <SWITCH_SSH_USER> privilege 15 secret <SWITCH_SSH_PASSWORD>`. Privilege 15 so it reads the whole config
+    and the startup-config (9, #22 stays open: a lower level with `view full` is possible later). An existing user or
+    account is left as it is (its password is checked by the monitor's own sign-in afterwards).
+- **Apply**: the access-list lines in one configuration session, then a fresh sign-in must work, then the rest in a
+  second session, then every line is checked in a fresh `show running-config` (and `show snmp user`). A line the switch
+  refuses, or one missing afterwards, undoes everything typed so far, newest first. Then the device is activated, the
+  archive reads it with the monitor's own account (a warning if that fails), and the page waits up to 15 s for a syslog
+  message from it (a warning if none comes).
+- **Save** is a separate button (`write memory`): until then a reload takes the switch back to what it had.
+- **Secrets in CFGLOG**: the collector hides passwords and keys in typed commands (`hideCommandSecrets`) before a
+  syslog line is stored, in case a switch has no `hidekeys` or doesn't count a key as one.
+- **NTP server**: the `ntp` service in `compose.prod.yaml` (chrony from the app's image, `deploy/ntp.sh`) serves the
+  time on UDP 123 without setting the server's clock, from `NTP_UPSTREAM` if set (a LAN source, such as a domain
+  controller), else the server's own clock. The switches' ACLs already let NTP in from anyone (4.0). Fixing the clocks
+  makes the `Administrators_Access` time-range apply at the real hours.
+- **Backups you can find**: config versions are kept forever; a fetch that finds the text unchanged stores nothing
+  new, so `/configs/$deviceId` shows how long each version was in use (until the next, or "still current, checked
+  …") and a "back then" picker (yesterday, a week, a month, three months ago) that opens the version in use at that
+  moment.
+- **Simulated network**: every device gets a simulated SSH server (new ones within 5 s) that takes `admin` / `admin`,
+  has a shell with configuration mode (`src/sim/ios-config.ts`), and answers `show version`, `show ip access-lists`,
+  `show snmp user` and `write memory`. Not tested on a real switch yet: the first run is on s_111 from the data-center
+  server.
 
 ---
 
@@ -448,7 +505,7 @@ Rollback per switch: `no logging host <MON>`, `no snmp-server user nmon MON v3`,
 `no username nmon-ssh`, `no archive`, and the three monitor lines in `ip_policy_access01` (`no <seq>` inside
 `ip access-list extended ip_policy_access01`). Summer time is not put back.
 
-Rollout: a script (`scripts/switch-config/`) that connects over SSH, reads `show ip access-lists ip_policy_access01`
+Rollout: done by the setup page (3.10) instead of a script. The plan below was its design: a script that connects over SSH, reads `show ip access-lists ip_policy_access01`
 and the current logging/SNMP/clock lines first, shows the lines it will add (dry run), applies them, verifies them
 (`show logging`, `show snmp user`, `show archive log config all`, ping/SNMP/SSH from the monitor), and only saves
 (`write memory`) after verification. The ACL lines go first and are verified from the monitor before anything else.
@@ -844,5 +901,5 @@ Following the template's rule (small, consequential tests):
 ## 10. Later (not v1)
 
 CPU/memory/temperature, PoE budget, MAC/ARP tables ("where is this host plugged in"), NetFlow/sFlow top talkers,
-config compliance checks (e.g. "every switch has `service password-encryption`"), pushing config from the UI,
+config compliance checks (e.g. "every switch has `service password-encryption`"), pushing other config from the UI (the setup page's template is in, 3.10),
 multi-site support.

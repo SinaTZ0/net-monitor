@@ -84,6 +84,12 @@ var Registry = []Setting{
 	{"NOTIFY_SECRET_KEY", "secret:32:32", Stack},
 	// Optional: empty turns the wall screen (`/tv`) off; the app refuses a value shorter than 32 characters.
 	{"TV_TOKEN", "optional", Stack},
+	// The setup page (PLAN.md 3.10): the server's address as the switches see it; empty turns the page off. The NTP
+	// server it gives the switches (empty: this server), and where this server's `ntp` service takes its time from
+	// (empty: its own clock).
+	{"MONITOR_ADDRESS", "optional", Stack},
+	{"SWITCH_NTP_SERVER", "optional", Stack},
+	{"NTP_UPSTREAM", "optional", Stack},
 	// Overrides `compose.prod.yaml` reads but the example leaves out; Compose has a default for each.
 	{"LOG_SLOW_REQUEST_MS", "int", Stack},
 	{"LOG_SLOW_QUERY_MS", "int", Stack},

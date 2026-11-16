@@ -1,0 +1,96 @@
+import { base } from "#/orpc/implementer.server";
+import { requireRoleMiddleware } from "#/orpc/middleware/auth/auth.middleware";
+import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
+import {
+  activateWithoutSetup,
+  applySetup,
+  listWaitingDevices,
+  prepareSetup,
+  readSetupDevice,
+  saveOnSwitch,
+} from "#/orpc/setup/service";
+import { m } from "#/paraglide/messages";
+
+/*===== Device Setup =====*/
+// Admins only: these sign in to a switch with the admin's account and change its config. The password in the input
+// is used for the call and dropped: it is never stored, queued or logged.
+const noData = { data: { errors: [], fields: {} } };
+
+export const setupDevicesProcedure = base.setup.devices
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(({ context }) => listWaitingDevices({ db: context.db }));
+
+export const setupDeviceProcedure = base.setup.device
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const found = await readSetupDevice({ db: context.db, deviceId: input.deviceId });
+    if (!found) throw errors.NOT_FOUND(noData);
+    return found;
+  });
+
+export const setupPrepareProcedure = base.setup.prepare
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await prepareSetup({
+      db: context.db,
+      deviceId: input.deviceId,
+      account: { username: input.username, password: input.password },
+      clock: input.clock,
+    });
+    if (!("kind" in result)) return result;
+    switch (result.kind) {
+      case "not-found":
+        throw errors.NOT_FOUND(noData);
+      case "off":
+        throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_error_off()], fields: {} } });
+      case "failed":
+        throw errors.SWITCH_FAILED({
+          data: { errors: [m.setup_detail_read_failed({ reason: result.reason })], fields: {} },
+        });
+    }
+  });
+
+export const setupRunProcedure = base.setup.run
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async function* ({ context, input }) {
+    yield* applySetup({
+      db: context.db,
+      deviceId: input.deviceId,
+      account: { username: input.username, password: input.password },
+      clock: input.clock,
+      planHash: input.planHash,
+    });
+  });
+
+export const setupSaveProcedure = base.setup.save
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await saveOnSwitch({
+      db: context.db,
+      deviceId: input.deviceId,
+      account: { username: input.username, password: input.password },
+    });
+    if (!("kind" in result)) return result;
+    switch (result.kind) {
+      case "not-found":
+        throw errors.NOT_FOUND(noData);
+      case "off":
+        throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_error_off()], fields: {} } });
+      case "failed":
+        throw errors.SWITCH_FAILED({
+          data: { errors: [m.setup_detail_save_failed({ reason: result.reason })], fields: {} },
+        });
+    }
+  });
+
+export const setupActivateProcedure = base.setup.activate
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    if (!(await activateWithoutSetup({ db: context.db, deviceId: input.deviceId }))) throw errors.NOT_FOUND(noData);
+  });

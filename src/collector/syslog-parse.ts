@@ -29,6 +29,31 @@ export type ParsedSyslog = {
 const LINE =
   /^(?:<(\d{1,3})>)?\s*(?:(\d+):\s+)?(?:(\d+):\s+)?(?:([*.]?[A-Z][a-z]{2}\s+\d{1,2}\s+(?:\d{4}\s+)?\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s+[A-Za-z][\w/+-]*)?|\d+[ywdhms][\dywdhms:]*):\s+)?(?:%([A-Z0-9_]+)-(\d)-([A-Z0-9_]+):\s*)?([\s\S]*)$/;
 
+/*===== Secrets in Typed Commands =====*/
+// A config-change line (CFGLOG) repeats what was typed. With `archive log config hidekeys` the switch hides passwords
+// itself, but a switch without it, or a key IOS doesn't count as one (an SNMPv3 user's), would send them in clear, and
+// they'd be kept and sent on in notifications. So the collector hides them before anything is stored, the way
+// `hidekeys` writes it.
+const HIDDEN = "*****";
+const COMMAND_SECRETS: RegExp[] = [
+  /\b((?:secret|password)(?:\s+\d)?)\s+\S+/gi,
+  /\b(auth\s+(?:md5|sha))\s+\S+/gi,
+  /\b(priv\s+(?:des|3des|aes(?:\s+\d+)?))\s+\S+/gi,
+  /\b(snmp-server\s+community)\s+\S+/gi,
+  /\b(key(?:-string)?(?:\s+\d)?)\s+\S+/gi,
+];
+
+/** The line with the secrets of a typed command hidden; any other line as it came. */
+export function hideCommandSecrets(raw: string): string {
+  const at = raw.indexOf("logged command:");
+  if (at === -1) return raw;
+  const command = COMMAND_SECRETS.reduce(
+    (text, pattern) => text.replace(pattern, `$1 ${HIDDEN}`),
+    raw.slice(at + "logged command:".length),
+  );
+  return `${raw.slice(0, at)}logged command:${command}`;
+}
+
 /** Splits a datagram into its parts. Never throws: a line it can't read is all text. */
 export function parseSyslogLine(raw: string): ParsedSyslog {
   const line = raw.replace(/[\r\n\0]+$/, "");

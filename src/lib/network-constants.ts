@@ -62,8 +62,8 @@ export const EVENT_TYPES = [
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /*------ Config Archive ------*/
-/** What made a config fetch run: a `CONFIG_I` message, the nightly fetch-all, or an admin's button. */
-export const CONFIG_TRIGGERS = ["syslog", "scheduled", "manual"] as const;
+/** What made a config fetch run: a `CONFIG_I` message, the nightly fetch-all, an admin's button, or the setup page. */
+export const CONFIG_TRIGGERS = ["syslog", "scheduled", "manual", "setup"] as const;
 export type ConfigTrigger = (typeof CONFIG_TRIGGERS)[number];
 
 /*------ Notifications ------*/

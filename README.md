@@ -126,6 +126,13 @@ unless `pnpm sim ssh rekey` gave one its own. The app reads these servers only w
 `pnpm dev:sim` (plain `pnpm dev` would try the real addresses). Delete a file in `.sim/configs/` to start that switch
 over.
 
+**Device setup.** Every device gets a server, including one added while the collector runs (within 5 s). Each takes
+`admin` / `admin` as an admin's own account, which is what to type on `/settings/setup/<id>`; the archive's account
+works once a switch is set up. A shell has configuration mode (`src/sim/ios-config.ts`: sections, numbered access-list
+lines, SNMPv3 users and account passwords kept beside the config in `<name>.extras.json`), and `exec` also answers
+`show version`, `show ip access-lists`, `show snmp user` and `write memory`. The setup page needs `MONITOR_ADDRESS` in
+`.env` (any address does here: the simulated switches take the lines as typed).
+
 ## Map and Wall Screen
 
 `/` is the campus: each building's device counts by state and the links between buildings. `/map/<id>` is a
@@ -157,7 +164,14 @@ version is stored only when the config changed (the size header, change stamps a
 `/configs/<id>` lists the versions with who changed what, shows the diff against the version before or any other, and
 downloads one; passwords and the SNMP community are masked unless "Show passwords" is on. A change no syslog told of
 (found by a fetch) is recorded as an unlogged change and alerts like any other. The change notification links to its
-diff.
+diff. Each version says how long it was in use, and "The config back then" opens the one in use yesterday, a week, a
+month or three months ago.
+
+`/settings/setup` (admins) is device setup (PLAN.md 3.10). A switch added by hand waits there, unwatched, until an
+admin opens its setup page and signs in with their own switch account: the monitor backs the config up, shows the
+lines of the template (PLAN.md 4.1) the switch lacks, types them once the admin agrees (undoing them all if one fails),
+and starts monitoring it. "Save" (`write memory`) is a separate step. It needs `MONITOR_ADDRESS`, the address the
+switches see the monitor at; in production the `ntp` service is the switches' time source (`NTP_UPSTREAM` optional).
 
 Each fetch also reads `show startup-config`. A switch whose running-config differs from it has changes a reload would
 lose: `/configs` marks it "Not saved", its page shows those changes as a diff against the startup-config, and the

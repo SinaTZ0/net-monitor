@@ -10,6 +10,7 @@ import { siteContract } from "#/orpc/site/contract";
 import { topologyContract } from "#/orpc/topology/contract";
 import { trafficContract } from "#/orpc/traffic/contract";
 import { tvContract } from "#/orpc/tv/contract";
+import { setupContract } from "#/orpc/setup/contract";
 
 /*===== API Contract =====*/
 // Source of truth for the API. The browser client is typed from this, never from the router.
@@ -17,6 +18,7 @@ export const contract = {
   availability: availabilityContract,
   collector: collectorContract,
   config: configContract,
+  setup: setupContract,
   device: deviceContract,
   event: eventContract,
   map: mapContract,

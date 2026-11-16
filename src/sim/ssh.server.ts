@@ -2,25 +2,44 @@ import { generateKeyPairSync } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import { eq } from "drizzle-orm";
 import type { Logger } from "pino";
 import ssh2 from "ssh2";
-import type { Server } from "ssh2";
+import type { Server, ServerChannel } from "ssh2";
 
 import type { Database } from "#/db/client.server";
 import { device } from "#/db/schema";
 import type { SshCredentials } from "#/orpc/config/ssh.server";
-import { readSimConfig, readSimStartup, showRunningConfig, showStartupConfig } from "#/sim/config.server";
+import {
+  readSimConfig,
+  readSimExtras,
+  readSimStartup,
+  saveSimConfig,
+  showRunningConfig,
+  showStartupConfig,
+  showVersion,
+  writeSimConfig,
+  writeSimExtras,
+} from "#/sim/config.server";
+import { SimConfigSession, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
 import { reachableDevices } from "#/sim/network";
-import { SIM_SSH_BASE_PORT } from "#/sim/ssh-target";
+import { SIM_ADMIN, SIM_SSH_BASE_PORT } from "#/sim/ssh-target";
 import { readSimOutages, readSimState } from "#/sim/state.server";
-import { failedLines, loginLines, sendSimSyslog } from "#/sim/syslog.server";
+import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslog.server";
 
 /*===== Simulated SSH Servers =====*/
-// The simulated switches answer the config archive's SSH (PLAN.md 6): one ssh2 server per switch with `sshEnabled`, on
-// 127.0.0.1, port `SIM_SSH_BASE_PORT + device id` (`simSshTarget`), offering only the old algorithms IOS 15.0 does.
-// They take the archive's account (`SWITCH_SSH_USER` / `SWITCH_SSH_PASSWORD`), log the login as syslog the way a switch
-// would, and print `.sim/configs/<name>.cfg` for `show running-config` (and `<name>.startup.cfg` for
-// `show startup-config`). A switch `pnpm sim` turned off (or one behind it) drops the connection.
+// The simulated switches answer SSH (PLAN.md 6): one ssh2 server per device, on 127.0.0.1, port `SIM_SSH_BASE_PORT +
+// device id` (`simSshTarget`), offering only the old algorithms IOS 15.0 does. A device added later gets its server
+// within a few seconds. A switch `pnpm sim` turned off (or one behind it) drops the connection.
+//
+// Accounts: `SIM_ADMIN` on every switch (an admin's own, for the setup page), the archive's account
+// (`SWITCH_SSH_USER` / `SWITCH_SSH_PASSWORD`) on every switch already set up and on any the setup page gave it to, and
+// any other account typed in the shell. Each login is logged as syslog the way a switch would.
+//
+// `exec` answers one command: `show running-config` prints `.sim/configs/<name>.cfg`, `show startup-config`
+// `<name>.startup.cfg`, plus `show version`, `show ip access-lists`, `show snmp user` and `write memory`. A `shell`
+// also takes `configure terminal` and the lines of `SimConfigSession` (`src/sim/ios-config.ts`); leaving it sends the
+// commands and `CONFIG_I` as syslog, as the archive's `log config` would.
 //
 // Every switch shares one host key, except one `pnpm sim ssh rekey` gave a key of its own (as a replaced switch would
 // have): the archive then refuses it until an admin trusts the new key.
@@ -75,6 +94,11 @@ async function isOn({ id, devices }: { id: number; devices: { id: number; name: 
   return reachableDevices({ devices, off }).has(id);
 }
 
+type SimDevice = { id: number; name: string; address: string; parentId: number | null; model: string | null };
+
+/** How often new devices are looked for, to give them a server. */
+const REFRESH_MS = 5000;
+
 export async function startSimulatedSsh({
   db,
   credentials,
@@ -84,21 +108,26 @@ export async function startSimulatedSsh({
   credentials: SshCredentials;
   log: Logger;
 }): Promise<{ stop: () => void }> {
-  const devices = await db
-    .select({
-      id: device.id,
-      name: device.name,
-      address: device.mgmtIp,
-      parentId: device.parentDeviceId,
-      sshEnabled: device.sshEnabled,
-    })
-    .from(device);
-  const servers: Server[] = [];
+  const servers = new Map<number, Server>();
+  let devices: SimDevice[] = [];
 
-  for (const entry of devices.filter((candidate) => candidate.sshEnabled)) {
+  /** Whether the account may sign in: the admin's anywhere, the archive's once the switch is set up for it. */
+  const accepts = async ({ entry, username, password }: { entry: SimDevice; username: string; password: string }) => {
+    if (username === SIM_ADMIN.username && password === SIM_ADMIN.password) return true;
+    const extras = await readSimExtras(entry.name);
+    if (extras.accounts[username] !== undefined) return extras.accounts[username] === password;
+    if (username !== credentials.username || password !== credentials.password) return false;
+    // A device still waiting for setup doesn't have the archive's account yet.
+    const [row] = await db.select({ pending: device.pending }).from(device).where(eq(device.id, entry.id));
+    return row !== undefined && !row.pending;
+  };
+
+  const serve = async (entry: SimDevice) => {
     const key = await hostKey(entry.name);
+    const ref = { name: entry.name, address: entry.address };
     const server = new ssh2.Server({ hostKeys: [key], algorithms: IOS_ALGORITHMS }, (client, info) => {
       const from = info.ip.replace(/^::ffff:/, "");
+      let user = "";
       client.on("error", () => {});
       // A switch that is off doesn't answer: drop the connection as soon as that's known.
       void isOn({ id: entry.id, devices }).then(
@@ -109,7 +138,8 @@ export async function startSimulatedSsh({
         void (async () => {
           if (!(await isOn({ id: entry.id, devices }))) return client.end();
           if (context.method !== "password") return context.reject(["password"]);
-          if (context.username === credentials.username && context.password === credentials.password) {
+          if (await accepts({ entry, username: context.username, password: context.password })) {
+            user = context.username;
             context.accept();
             await sendSimSyslog({ address: entry.address, lines: loginLines({ user: context.username, from }) });
           } else {
@@ -124,34 +154,185 @@ export async function startSimulatedSsh({
       client.on("ready", () => {
         client.on("session", (acceptSession) => {
           const session = acceptSession();
+          session.on("pty", (accept) => accept?.());
           session.on("exec", (acceptExec, _reject, request) => {
             const stream = acceptExec();
             void (async () => {
-              const command = request.command.trim();
-              if (/^show running-config( view full)?$/.test(command)) {
-                const config = await readSimConfig({ name: entry.name, address: entry.address });
-                stream.write(showRunningConfig({ config, user: "admin" }));
-              } else if (command === "show startup-config") {
-                const config = await readSimStartup({ name: entry.name, address: entry.address });
-                stream.write(showStartupConfig({ config }));
-              } else {
-                stream.write("                ^\r\n% Invalid input detected at '^' marker.\r\n\r\n");
-              }
+              stream.write(await execCommand({ entry, ref, command: request.command.trim(), user }));
               stream.exit(0);
               stream.end();
             })().catch(() => stream.end());
+          });
+          session.on("shell", (acceptShell) => {
+            runShell({ stream: acceptShell(), entry, ref, user, from, log });
           });
         });
       });
     });
     server.on("error", (error: Error) => log.warn({ err: error, device: entry.name }, "simulated SSH server failed"));
     server.listen(SIM_SSH_BASE_PORT + entry.id, "127.0.0.1");
-    servers.push(server);
-  }
-  log.info({ switches: servers.length }, "simulated SSH servers listening");
+    servers.set(entry.id, server);
+  };
+
+  /*------ Devices, Now and Later ------*/
+  const refresh = async () => {
+    devices = await db
+      .select({
+        id: device.id,
+        name: device.name,
+        address: device.mgmtIp,
+        parentId: device.parentDeviceId,
+        model: device.model,
+      })
+      .from(device);
+    for (const entry of devices) if (!servers.has(entry.id)) await serve(entry);
+  };
+  await refresh();
+  const timer = setInterval(() => {
+    refresh().catch((error: unknown) => log.warn({ err: error }, "simulated SSH refresh failed"));
+  }, REFRESH_MS);
+
+  log.info({ switches: servers.size }, "simulated SSH servers listening");
   return {
     stop: () => {
-      for (const server of servers) server.close();
+      clearInterval(timer);
+      for (const server of servers.values()) server.close();
     },
   };
+}
+
+/*===== Commands =====*/
+const INVALID = "                ^\r\n% Invalid input detected at '^' marker.\r\n\r\n";
+const crlf = (text: string) => text.replaceAll("\r\n", "\n").replaceAll("\n", "\r\n");
+
+/** What the switch prints for one exec-mode command. */
+async function execCommand({
+  entry,
+  ref,
+  command,
+  user,
+}: {
+  entry: SimDevice;
+  ref: { name: string; address: string };
+  command: string;
+  user: string;
+}): Promise<string> {
+  if (/^show running-config( view full)?$/.test(command)) {
+    return showRunningConfig({ config: await readSimConfig(ref), user: user || "admin" });
+  }
+  if (command === "show startup-config") return showStartupConfig({ config: await readSimStartup(ref) });
+  if (command === "show version") return showVersion({ name: entry.name, model: entry.model, osVersion: null });
+  const lists = /^show (?:ip )?access-lists(?: (\S+))?$/.exec(command);
+  if (lists) {
+    const text = showAccessLists({
+      config: await readSimConfig(ref),
+      extras: await readSimExtras(entry.name),
+      name: lists[1],
+    });
+    return crlf(text ? `${text}\n` : "");
+  }
+  if (command === "show snmp user") return crlf(showSnmpUsers(await readSimExtras(entry.name)));
+  if (command === "show clock") return crlf(`*${new Date().toUTCString()}\n`);
+  if (command === "write memory" || command === "write") {
+    await saveSimConfig(ref);
+    return crlf("Building configuration...\n[OK]\n");
+  }
+  if (/^terminal (length|width) \d+$/.test(command)) return "";
+  return INVALID;
+}
+
+/** An interactive shell: exec mode, and configuration mode after `configure terminal`. */
+function runShell({
+  stream,
+  entry,
+  ref,
+  user,
+  from,
+  log,
+}: {
+  stream: ServerChannel;
+  entry: SimDevice;
+  ref: { name: string; address: string };
+  user: string;
+  from: string;
+  log: Logger;
+}) {
+  let config: SimConfigSession | null = null;
+  let pending = "";
+  let confirming = false;
+  let busy = Promise.resolve();
+  const hostname = async () => /^hostname (\S+)$/m.exec(await readSimConfig(ref))?.[1] ?? entry.name;
+  const prompt = async () => `${await hostname()}${config ? `(${config.prompt})` : ""}#`;
+
+  /** Leaving configuration mode: what was typed goes to syslog, as `archive log config` sends it. */
+  const leave = async () => {
+    const session = config;
+    config = null;
+    if (!session || session.typed.length === 0) return;
+    const lines = changeLines({ user, from, commands: session.typed }).filter(
+      (line) => !line.tag.startsWith("SEC_LOGIN"),
+    );
+    await sendSimSyslog({ address: entry.address, lines });
+  };
+
+  const handle = async (line: string) => {
+    const command = line.trim();
+    if (confirming) {
+      confirming = false;
+      stream.write(`\r\n${await prompt()}`);
+      return;
+    }
+    if (config) {
+      const result = config.type(command);
+      await writeSimConfig({ name: entry.name, config: config.config });
+      await writeSimExtras({ name: entry.name, extras: config.extras });
+      if (result === "end") {
+        await leave();
+        stream.write(`\r\n${await prompt()}`);
+        return;
+      }
+      if (result.output) stream.write(`\r\n${crlf(result.output)}`);
+      if (result.confirm) {
+        confirming = true;
+        stream.write("[confirm]");
+        return;
+      }
+      stream.write(`\r\n${await prompt()}`);
+      return;
+    }
+    if (command === "configure terminal" || command === "conf t") {
+      // Made before the change if it doesn't exist yet, so the change shows as unsaved.
+      await readSimStartup(ref);
+      config = new SimConfigSession(await readSimConfig(ref), await readSimExtras(entry.name));
+      stream.write("\r\nEnter configuration commands, one per line.  End with CNTL/Z.");
+      stream.write(`\r\n${await prompt()}`);
+      return;
+    }
+    if (command === "exit" || command === "logout") {
+      stream.exit(0);
+      stream.end();
+      return;
+    }
+    const output = command === "" ? "" : await execCommand({ entry, ref, command, user });
+    stream.write(`\r\n${output.replace(/(\r\n)+$/, "")}${output ? "\r\n" : ""}${await prompt()}`);
+  };
+
+  stream.on("data", (chunk: Buffer) => {
+    for (const char of chunk.toString("utf8")) {
+      if (char === "\r" || char === "\n") {
+        if (char === "\n" && pending === "" && !confirming) continue;
+        const line = pending;
+        pending = "";
+        busy = busy
+          .then(() => handle(line))
+          .catch((error: unknown) => log.warn({ err: error }, "simulated shell failed"));
+      } else {
+        pending += char;
+        // Echo, as a terminal would.
+        stream.write(char);
+      }
+    }
+  });
+  stream.on("close", () => void leave());
+  void prompt().then((text) => stream.write(`\r\n${text}`));
 }

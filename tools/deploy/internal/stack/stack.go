@@ -23,11 +23,11 @@ import (
 )
 
 // Services are the long-running services, in the order `logs` offers them.
-var Services = []string{"app", "collector", "caddy", "error-viewer", "db"}
+var Services = []string{"app", "collector", "ntp", "caddy", "error-viewer", "db"}
 
 // AppImageServices run the app's image besides `app` itself: replaced after it, once migrations ran, and pointed at
 // the same version on a rollback.
-var AppImageServices = []string{"collector"}
+var AppImageServices = []string{"collector", "ntp"}
 
 const (
 	// MinCompose is the oldest Compose the tool accepts. It was set for inline `configs`, which the stack no longer

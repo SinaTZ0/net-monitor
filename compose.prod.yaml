@@ -85,6 +85,14 @@ services:
       # An empty password turns the archive off.
       SWITCH_SSH_USER: ${SWITCH_SSH_USER:-nmon}
       SWITCH_SSH_PASSWORD: ${SWITCH_SSH_PASSWORD:-}
+      # The setup page (PLAN.md 3.10): the address the switches see this server at (empty turns the page off), the NTP
+      # server it gives them (empty: this server's `ntp` service), and the SNMPv3 user it creates on them, which the
+      # collector polls with.
+      MONITOR_ADDRESS: ${MONITOR_ADDRESS:-}
+      SWITCH_NTP_SERVER: ${SWITCH_NTP_SERVER:-}
+      SNMP_USER: ${SNMP_USER:-nmon}
+      SNMP_AUTH_KEY: ${SNMP_AUTH_KEY:-}
+      SNMP_PRIV_KEY: ${SNMP_PRIV_KEY:-}
       # Seconds the server gives open requests to finish after SIGTERM, before it closes them (srvx; 5 by default,
       # which cuts a slow request off on every deploy). Kept under `stop_grace_period`, after which Docker kills it.
       SERVER_SHUTDOWN_TIMEOUT: 25
@@ -142,6 +150,22 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+
+  # ------ Time ------
+  # The switches' time source (PLAN.md 3.10): chrony from the app's image (`deploy/ntp.sh`), serving the time without
+  # setting this server's clock. NTP_UPSTREAM is the server it follows (empty: this server's own clock). It listens on
+  # an unprivileged port as `node`; Compose publishes it as UDP 123.
+  ntp:
+    <<: *app-image
+    # Built by `app`, like `collector`'s.
+    pull_policy: never
+    command: ["sh", "deploy/ntp.sh"]
+    restart: unless-stopped
+    environment:
+      NTP_UPSTREAM: ${NTP_UPSTREAM:-}
+    ports:
+      - "123:1123/udp"
+    stop_grace_period: 5s
 
   # ------ One-time Jobs ------
   migrate:

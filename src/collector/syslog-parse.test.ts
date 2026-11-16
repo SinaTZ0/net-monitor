@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { parseSyslogLine, syslogFact } from "#/collector/syslog-parse";
+import { hideCommandSecrets, parseSyslogLine, syslogFact } from "#/collector/syslog-parse";
 import { createConfigSessions, createSequenceTracker, GAP_SETTLE_MS } from "#/collector/syslog-tracking";
 
 /*===== Fixtures =====*/
@@ -14,6 +14,26 @@ const captured = readFileSync("field-data/syslog/s_111_2960g-2026-11-16.jsonl", 
 
 const facts = captured.map((raw) => syslogFact(parseSyslogLine(raw)));
 const factOf = (line: string) => syslogFact(parseSyslogLine(line));
+
+/** A config-change line (CFGLOG) as a switch sends it. */
+const line = (command: string) =>
+  `<189>12: 000012: Nov 16 23:57:01.120 Tehran: %PARSER-5-CFGLOG_LOGGEDCMD: User:admin  logged command:${command} `;
+
+describe("hideCommandSecrets", () => {
+  it("hides the passwords and keys a typed command carries, and nothing else", () => {
+    expect(hideCommandSecrets(line("username nmon privilege 15 secret y-fURnRbGFh5N0Ko"))).toBe(
+      line("username nmon privilege 15 secret *****"),
+    );
+    expect(hideCommandSecrets(line("snmp-server user nmon MON v3 auth sha a-key-1 priv aes 128 p-key-2"))).toBe(
+      line("snmp-server user nmon MON v3 auth sha ***** priv aes 128 *****"),
+    );
+    expect(hideCommandSecrets(line("snmp-server community Public1 RW"))).toBe(line("snmp-server community ***** RW"));
+    expect(hideCommandSecrets(line("logging host 192.168.94.253"))).toBe(line("logging host 192.168.94.253"));
+    // Not a typed command: as it came.
+    const login = "<189>13: %SEC_LOGIN-5-LOGIN_SUCCESS: Login Success [user: admin] [Source: 10.0.0.1] [localport: 22]";
+    expect(hideCommandSecrets(login)).toBe(login);
+  });
+});
 
 describe("parseSyslogLine", () => {
   it("reads the tag, the sequence number and the device time of a real line", () => {

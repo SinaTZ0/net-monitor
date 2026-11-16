@@ -1,6 +1,6 @@
-import { listDevices, readDeviceDetail } from "#/orpc/device/service";
+import { createDevice, listDevices, readDeviceDetail, readDeviceFormOptions } from "#/orpc/device/service";
 import { base } from "#/orpc/implementer.server";
-import { requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
+import { requireRoleMiddleware, requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
 import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 
 /*===== Detail =====*/
@@ -18,3 +18,19 @@ export const deviceListProcedure = base.device.list
   .use(requireUserMiddleware)
   .use(provideDbMiddleware)
   .handler(({ context }) => listDevices({ db: context.db }));
+
+/*===== Adding a Device =====*/
+// Admins only: a new device is on everyone's map, and the collector starts polling it.
+export const deviceFormOptionsProcedure = base.device.formOptions
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(({ context }) => readDeviceFormOptions({ db: context.db }));
+
+export const deviceCreateProcedure = base.device.create
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await createDevice({ db: context.db, input });
+    if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
+    return { id: result.id };
+  });

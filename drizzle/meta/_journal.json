@@ -36,6 +36,13 @@
       "when": 1794847902120,
       "tag": "0004_host_keys_unsaved",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794858439534,
+      "tag": "0005_device_pending",
+      "breakpoints": true
     }
   ]
 }

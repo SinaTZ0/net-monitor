@@ -54,8 +54,9 @@ FROM node:26-slim AS runtime
 WORKDIR /app
 # fping: the collector's reachability check (PLAN.md 3.3), one process pinging every device. Debian installs it with
 # the `cap_net_raw` file capability, so it sends ICMP as the `node` user, given Docker's default capabilities.
+# chrony: the `ntp` service, the switches' time source (PLAN.md 3.10, `deploy/ntp.sh`).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends fping \
+  && apt-get install -y --no-install-recommends fping chrony \
   && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -70,7 +71,7 @@ COPY --from=build /app/.output ./.output
 COPY --from=build /app/src ./src
 COPY package.json ./
 COPY drizzle ./drizzle
-COPY deploy/migrate.mjs ./deploy/
+COPY deploy/migrate.mjs deploy/ntp.sh ./deploy/
 COPY --from=build /app/deploy-dist ./deploy/
 # The collector's heartbeat names the release it runs (the app's error reports take theirs from the build). Last, since
 # it changes with every commit.

@@ -1,8 +1,10 @@
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
+import { HourglassIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
+import { Badge } from "#/components/primitive/badge/badge";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
@@ -14,6 +16,7 @@ import { m } from "#/paraglide/messages";
 // Its page (`/devices/$deviceId`) has the ports and their traffic.
 
 const dateTime = { dateStyle: "medium", timeStyle: "medium" } as const;
+const routeApi = getRouteApi("/_site-layout/_app-layout/map/$buildingId");
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -63,6 +66,7 @@ function DeviceDetails({
   device: MapDevice;
   devices: Map<number, MapDevice>;
 }) {
+  const { viewer } = routeApi.useRouteContext();
   const area = snapshot.areas.find((entry) => entry.id === device.areaId);
   const building = snapshot.buildings.find((entry) => entry.id === device.buildingId);
   const parent = device.parentDeviceId === null ? undefined : devices.get(device.parentDeviceId);
@@ -108,7 +112,26 @@ function DeviceDetails({
         {/*===== State =====*/}
         <dl>
           <Row label={m.device_field_state()}>
-            <DeviceStateBadge state={device.state} />
+            {/* Not watched until it's set up (PLAN.md 3.10): its state would say nothing. */}
+            {device.pending ? (
+              <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                <Badge variant="secondary">
+                  <HourglassIcon />
+                  {m.setup_state_pending()}
+                </Badge>
+                {viewer.role === "admin" && (
+                  <Link
+                    to="/settings/setup/$deviceId"
+                    params={{ deviceId: String(device.id) }}
+                    className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {m.setup_start()}
+                  </Link>
+                )}
+              </span>
+            ) : (
+              <DeviceStateBadge state={device.state} />
+            )}
           </Row>
           {device.since && <Row label={m.device_field_since()}>{formatDate(device.since, dateTime)}</Row>}
           <Row label={m.device_field_rtt()}>

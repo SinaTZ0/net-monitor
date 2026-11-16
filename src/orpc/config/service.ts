@@ -40,15 +40,15 @@ import { simSshTarget } from "#/sim/ssh-target";
 export const VERSION_LIST_LIMIT = 200;
 
 /** The account the archive signs in with; null leaves the archive off. */
-function credentials(): SshCredentials | null {
+export function archiveAccount(): SshCredentials | null {
   if (!env.SWITCH_SSH_USER || !env.SWITCH_SSH_PASSWORD) return null;
   return { username: env.SWITCH_SSH_USER, password: env.SWITCH_SSH_PASSWORD };
 }
 
-export const archiveConfigured = () => credentials() !== null;
+export const archiveConfigured = () => archiveAccount() !== null;
 
 /** Where a device's SSH server is: the simulated one in development without the switches (PLAN.md 6). */
-const targetOf = (entry: { id: number; mgmtIp: string }): SshTarget =>
+export const targetOf = (entry: { id: number; mgmtIp: string }): SshTarget =>
   env.SIM_NETWORK ? simSshTarget(entry) : { host: entry.mgmtIp, port: 22 };
 
 /** Stands in for a hidden secret: keyed, so a guessed community can't be checked against it. */
@@ -72,7 +72,7 @@ export type FetchOutcome =
  * to run twice: the second finds the text unchanged.
  *
  * @param fetch Replaces the SSH read (tests).
- * @param account Replaces the account from the environment (tests).
+ * @param account The account to sign in with: the archive's from the environment, or an admin's on the setup page.
  */
 export async function fetchAndStoreConfig({
   db,
@@ -80,7 +80,7 @@ export async function fetchAndStoreConfig({
   trigger,
   now = () => new Date(),
   fetch = fetchSwitchConfig,
-  account = credentials(),
+  account = archiveAccount(),
 }: {
   db: Database;
   deviceId: number;
@@ -91,8 +91,8 @@ export async function fetchAndStoreConfig({
 }): Promise<FetchOutcome> {
   const target = await findFetchTarget({ db, deviceId });
   if (!target) return { kind: "not-found" };
-  // A device whose SSH is off is read only when an admin asks: the switch rollout (PLAN.md 4.1) turns it on.
-  if (!account || (trigger !== "manual" && !target.sshEnabled)) return { kind: "off" };
+  // A device whose SSH is off is read only when an admin asks (by hand, or the setup page, which turns it on).
+  if (!account || (trigger !== "manual" && trigger !== "setup" && !target.sshEnabled)) return { kind: "off" };
 
   const status = await findFetchStatus({ db, deviceId });
   let fetched: SwitchConfig;
@@ -132,7 +132,8 @@ export async function fetchAndStoreConfig({
     const counts = latest ? diffCounts({ older: latest.content, newer: content }) : null;
     // The device's first version is its baseline: there is nothing it changed.
     let eventId = latest ? await findLatestChangeEvent({ db: tx, deviceId, since: latest.fetchedAt }) : null;
-    if (latest && eventId === null) {
+    // The setup page knows what changed: it made the change, and shows it.
+    if (latest && eventId === null && trigger !== "setup") {
       [eventId] = await recordEvents({
         db: tx,
         events: [

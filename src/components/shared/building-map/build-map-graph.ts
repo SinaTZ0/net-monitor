@@ -7,8 +7,9 @@ import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contra
 /*===== Building Map Graph =====*/
 // Turns `map.snapshot` into React Flow nodes and edges (PLAN.md 3.7): one group node per floor, a node per device
 // inside it, and a small "stub" for each link end that isn't drawn as a node. Saved positions are used as they are, so
-// the main building looks like its draw.io diagram; what has none (the second building, a new switch) is laid out
-// here: south column on the left, north on the right, each chain from the core down, APs beside their switch.
+// the main building looks like its draw.io diagram; what has a floor but no position (the second building, a switch
+// placed from the devices panel's menu) is laid out here: south column on the left, north on the right, each chain from
+// the core down, APs beside their switch. A device with neither a floor nor a position isn't drawn (`isPlaced`).
 //
 // The canvas is always left to right (`dir="ltr"`), like the diagram, whatever the page's language.
 
@@ -43,7 +44,7 @@ export type DeviceNodeData = { device: MapDevice; ports: PortHandle[]; dimmed: b
 
 /**
  * A link end that isn't a node here: a core without a position (drawn as its port number beside the switch, like the
- * diagram's "core NN" boxes), a device in another building, or a box nobody monitors (`bLabel`).
+ * diagram's "core NN" boxes), a device in another building, or a box nobody monitors (`bLabel`) or nobody has placed.
  */
 export type StubEndData =
   | { kind: "core"; device: MapDevice; port: string }
@@ -106,11 +107,19 @@ function edgeClass(link: MapLink, problem: boolean): string {
 }
 type Box = Point & { width: number; height: number };
 
-const deviceNodeId = (id: number) => `device-${id}`;
+export const deviceNodeId = (id: number) => `device-${id}`;
 const floorNodeId = (id: number) => `area-${id}`;
 
-export function deviceSize(device: Pick<MapDevice, "kind">): { width: number; height: number } {
-  return device.kind === "ap" ? AP_SIZE : SWITCH_SIZE;
+/** Widths device boxes need to show their name and address whole, by device id (`DeviceNode` measures them). */
+export type DeviceWidths = ReadonlyMap<number, number>;
+
+/** A device's box: the diagram's size, wider when its name or address needs more room. */
+export function deviceSize(
+  device: Pick<MapDevice, "id" | "kind">,
+  widths?: DeviceWidths,
+): { width: number; height: number } {
+  const size = device.kind === "ap" ? AP_SIZE : SWITCH_SIZE;
+  return { ...size, width: Math.max(size.width, widths?.get(device.id) ?? 0) };
 }
 
 /** `Gi0/23` → `23`, `Gi1/0/19` → `19`; a port-channel by its members (`23-24`), as the diagram labels them. */
@@ -147,7 +156,13 @@ function depths(devices: MapDevice[]): Map<number, number> {
  * A core with no position is drawn as stubs: its ports beside each switch, as on the diagram, instead of one box that
  * every uplink would cross the map to reach.
  */
-const isStubCore = (device: MapDevice) => device.kind === "core" && device.position === null;
+export const isStubCore = (device: MapDevice) => device.kind === "core" && device.position === null;
+
+/**
+ * Whether the device has a place on the map: a floor (laid out there when it has no position yet), or a position on
+ * the canvas. One with neither waits in arrange mode's devices panel for an admin to drag it somewhere.
+ */
+export const isPlaced = (device: MapDevice) => device.areaId !== null || device.position !== null;
 
 /** Stubs sit on the outer side: the building's edge, where the diagram draws its core ports. */
 const outerSide = (device: MapDevice): Side => (device.side === "south" ? "left" : "right");
@@ -156,7 +171,7 @@ const outerSide = (device: MapDevice): Side => (device.side === "south" ? "left"
 type Layout = {
   /** Each drawn area's box, saved or laid out. */
   boxes: Map<number, Box>;
-  /** Each drawn device's position: relative to its area's box, or to the canvas without one. */
+  /** Each drawn device's position: relative to its area's box, or to the canvas without one (always saved). */
   positions: Map<number, Point>;
 };
 
@@ -165,7 +180,7 @@ type Layout = {
  * when the device has no side), ordered by distance from the core; an AP goes beside its switch, on the outer side,
  * when they share the area. Areas without a box are stacked below the saved ones, highest floor first.
  */
-function layOut({ areas, devices }: { areas: MapArea[]; devices: MapDevice[] }): Layout {
+function layOut({ areas, devices, widths }: { areas: MapArea[]; devices: MapDevice[]; widths: DeviceWidths }): Layout {
   const positions = new Map<number, Point>();
   const depth = depths(devices);
   const byId = new Map(devices.map((device) => [device.id, device]));
@@ -205,7 +220,10 @@ function layOut({ areas, devices }: { areas: MapArea[]; devices: MapDevice[] }):
       apsBeside.set(parent.id, index + 1);
       const outerLeft = parentPosition.x + SWITCH_SIZE.width / 2 < FLOOR_WIDTH / 2;
       const y = parentPosition.y + (SWITCH_SIZE.height - AP_SIZE.height) / 2 + index * (AP_SIZE.height + 12);
-      const x = outerLeft ? parentPosition.x - AP_GAP - AP_SIZE.width : parentPosition.x + SWITCH_SIZE.width + AP_GAP;
+      // On the left it grows leftwards, so a long name keeps its distance from the switch.
+      const x = outerLeft
+        ? parentPosition.x - AP_GAP - deviceSize(device, widths).width
+        : parentPosition.x + deviceSize(parent, widths).width + AP_GAP;
       positions.set(device.id, { x, y });
       bottom = Math.max(bottom, y + AP_SIZE.height);
     }
@@ -228,14 +246,6 @@ function layOut({ areas, devices }: { areas: MapArea[]; devices: MapDevice[] }):
     top += height;
   }
 
-  /*------ Devices Without an Area ------*/
-  let x = left;
-  for (const device of devices) {
-    if (positions.has(device.id) || device.areaId !== null) continue;
-    positions.set(device.id, { x, y: top + 60 });
-    x += deviceSize(device).width + 40;
-  }
-
   return { boxes, positions };
 }
 
@@ -245,7 +255,15 @@ type End =
   | { kind: "node"; device: MapDevice; port: string | null; members?: string[] }
   | { kind: "stub"; data: StubEndData; device: MapDevice | null };
 
-export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; filters: MapFilters }): {
+export function buildMapGraph({
+  snapshot,
+  filters,
+  widths = new Map(),
+}: {
+  snapshot: MapSnapshot;
+  filters: MapFilters;
+  widths?: DeviceWidths;
+}): {
   nodes: MapNode[];
   edges: MapEdge[];
 } {
@@ -255,16 +273,16 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
 
   /*------ What Is Drawn ------*/
   const hidden = (device: MapDevice) => !filters.aps && device.kind === "ap";
-  const drawn = own.filter((device) => !isStubCore(device) && !hidden(device));
+  const drawn = own.filter((device) => isPlaced(device) && !isStubCore(device) && !hidden(device));
   const drawnIds = new Set(drawn.map((device) => device.id));
-  const { boxes, positions } = layOut({ areas, devices: drawn });
+  const { boxes, positions } = layOut({ areas, devices: drawn, widths });
 
   const absolute = (device: MapDevice): Point => {
     const position = positions.get(device.id)!;
     const box = device.areaId === null ? undefined : boxes.get(device.areaId);
     return box ? { x: box.x + position.x, y: box.y + position.y } : position;
   };
-  const centerX = (device: MapDevice) => absolute(device).x + deviceSize(device).width / 2;
+  const centerX = (device: MapDevice) => absolute(device).x + deviceSize(device, widths).width / 2;
   const dim = (state: DeviceState) => filters.problems && !isProblem(state);
 
   /*------ Link Ends ------*/
@@ -278,11 +296,11 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
       const buildingName = buildings.find((entry) => entry.id === device.buildingId)?.name ?? "";
       return { kind: "stub", device, data: { kind: "building", device, buildingId: device.buildingId, buildingName } };
     }
-    return {
-      kind: "stub",
-      device,
-      data: { kind: "core", device, port: portLabel(port, link.members?.[end]) },
-    };
+    if (isStubCore(device)) {
+      return { kind: "stub", device, data: { kind: "core", device, port: portLabel(port, link.members?.[end]) } };
+    }
+    // Not placed yet (`isPlaced`): a tag with its name until an admin puts it on the map.
+    return { kind: "stub", device, data: { kind: "label", label: device.name } };
   };
 
   /** The side of `device` a line to `other` leaves from: toward it, or the column's inner side when it's above or below. */
@@ -405,7 +423,7 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
   const heights = new Map<string, number>();
   for (const [key, group] of portGroups) {
     const nodeId = key.split("|")[0];
-    const { height } = deviceSize(devicesById.get(Number(nodeId.slice("device-".length)))!);
+    const { height } = deviceSize(devicesById.get(Number(nodeId.slice("device-".length)))!, widths);
     heights.set(nodeId, Math.max(heights.get(nodeId) ?? height, (group.length + 1) * PORT_SPACING));
   }
   const handlesByNode = new Map<string, PortHandle[]>();
@@ -423,8 +441,11 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
 
   /*------ Nodes ------*/
   // Parents before children: React Flow places a child relative to a parent it has already seen.
+  // Floors from the top of the canvas down: a floor's name sits on its top edge, over the floor above, and floors share
+  // one z-index, so it must be drawn after that floor or the floor's tint covers its upper half.
   const floorNodes: FloorNode[] = areas
     .filter((area) => boxes.has(area.id))
+    .toSorted((first, second) => boxes.get(first.id)!.y - boxes.get(second.id)!.y)
     .map((area) => {
       const box = boxes.get(area.id)!;
       return {
@@ -445,8 +466,8 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
     type: "device",
     position: positions.get(device.id)!,
     ...(device.areaId !== null && boxes.has(device.areaId) ? { parentId: floorNodeId(device.areaId) } : {}),
-    width: deviceSize(device).width,
-    height: heights.get(deviceNodeId(device.id)) ?? deviceSize(device).height,
+    width: deviceSize(device, widths).width,
+    height: heights.get(deviceNodeId(device.id)) ?? deviceSize(device, widths).height,
     data: { device, ports: handlesByNode.get(deviceNodeId(device.id)) ?? [], dimmed: dim(device.state) },
   }));
 
@@ -466,7 +487,7 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
 
     const { nodeId, handle } = stub.parent;
     const port = handlesByNode.get(nodeId)?.find((entry) => entry.id === handle);
-    const { width } = deviceSize(devicesById.get(Number(nodeId.slice("device-".length)))!);
+    const { width } = deviceSize(devicesById.get(Number(nodeId.slice("device-".length)))!, widths);
     const siblings = siblingsOf.get(`${nodeId}|${stub.data.side}`) ?? [stub];
     const spread = (siblings.indexOf(stub) - (siblings.length - 1) / 2) * (STUB_SIZE.height + 10);
     const y = (port?.offset ?? 0) - STUB_SIZE.height / 2 + spread;

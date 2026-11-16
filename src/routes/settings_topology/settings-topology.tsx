@@ -1,12 +1,17 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CableIcon, CheckIcon, EyeOffIcon, HelpCircleIcon, RotateCcwIcon, UnplugIcon } from "lucide-react";
+import { CableIcon, CheckIcon, EyeOffIcon, HelpCircleIcon, PlusIcon, RotateCcwIcon, UnplugIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
 import { toast } from "#/components/primitive/toast/toast";
+import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
+import type { DeviceFormInitial } from "#/components/shared/device-form/device-form";
+import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatDate, formatNumber } from "#/lib/locale";
+import { cdpHostname } from "#/lib/port-names";
 import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { TopologyFinding } from "#/orpc/topology/contract";
@@ -66,6 +71,23 @@ function acceptLabel(finding: TopologyFinding): string | null {
   return null;
 }
 
+/**
+ * The add form's start for an unknown neighbour: what CDP told about it, below the switch that sees it. CDP names a
+ * model with its maker (`cisco WS-C2960-24TT-L`), and an access point's model starts with `AIR-`.
+ */
+function newDeviceFrom(finding: TopologyFinding): DeviceFormInitial {
+  const neighbor = finding.neighbor;
+  const platform = neighbor?.platform?.replace(/^cisco\s+/i, "") ?? "";
+  return {
+    // The name the topology check matches devices by, so the new one settles this difference.
+    name: neighbor ? cdpHostname(neighbor.name) : "",
+    mgmtIp: neighbor?.ip ?? "",
+    model: platform,
+    kind: /^AIR-/i.test(platform) ? "ap" : "switch",
+    parentDeviceId: String(finding.device.id),
+  };
+}
+
 /*===== Page =====*/
 const failed = (error: unknown) =>
   toast.add({
@@ -90,22 +112,23 @@ function TopologyPage() {
   const ignore = useMutation(orpc.topology.ignore.mutationOptions({ onSuccess: refresh, onError: failed }));
   const restore = useMutation(orpc.topology.restore.mutationOptions({ onSuccess: refresh, onError: failed }));
   const busy = accept.isPending || ignore.isPending || restore.isPending;
+  const [adding, setAdding] = useState<DeviceFormInitial | null>(null);
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-h1">{m.topology_title()}</h1>
-        <p className="max-w-prose text-body-lg text-muted-foreground">{m.topology_intro()}</p>
-        <p className="text-body-sm text-muted-foreground">
+      <PageHeader kicker={m.section_admin()} title={m.topology_title()} intro={m.topology_intro()}>
+        <p className="text-caption text-muted-foreground">
           {data.readAt
             ? m.topology_read_at({ time: formatDate(data.readAt, { dateStyle: "medium", timeStyle: "short" }) })
             : m.topology_never_read()}
         </p>
-      </div>
+      </PageHeader>
 
       {/*===== Differences =====*/}
       {data.findings.length === 0 ? (
-        <p className="rounded-md border bg-card p-6 text-body text-muted-foreground">{m.topology_all_agree()}</p>
+        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
+          {m.topology_all_agree()}
+        </p>
       ) : (
         <ul
           className="flex flex-col gap-3"
@@ -116,7 +139,10 @@ function TopologyPage() {
             const label = acceptLabel(finding);
             const summary = describe(finding);
             return (
-              <li key={finding.key} className="flex flex-wrap items-start gap-4 rounded-md border bg-card p-4">
+              <li
+                key={finding.key}
+                className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 shadow-sm ring-1 ring-border"
+              >
                 <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <h2 className="text-h4">{title()}</h2>
@@ -127,6 +153,13 @@ function TopologyPage() {
                     <Button size="sm" disabled={busy} onClick={() => accept.mutate({ key: finding.key })}>
                       <CheckIcon data-icon="inline-start" />
                       {label}
+                    </Button>
+                  )}
+                  {/* Once it is a device, this difference turns into its link, to accept. */}
+                  {finding.kind === "unknown" && (
+                    <Button size="sm" disabled={busy} onClick={() => setAdding(newDeviceFrom(finding))}>
+                      <PlusIcon data-icon="inline-start" />
+                      {m.topology_add_device()}
                     </Button>
                   )}
                   <Button
@@ -151,7 +184,7 @@ function TopologyPage() {
           <summary className="w-fit cursor-pointer rounded-sm text-body-sm text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring">
             {m.topology_ignored({ count: formatNumber(data.ignored.length) })}
           </summary>
-          <ul className="mt-3 flex flex-col rounded-md border">
+          <ul className="mt-3 flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
             {data.ignored.map((row) => (
               <li key={row.key} className="flex flex-wrap items-center gap-3 border-b px-4 py-3 last:border-b-0">
                 <p className="min-w-0 flex-1 text-body-sm text-muted-foreground">{row.summary}</p>
@@ -164,6 +197,12 @@ function TopologyPage() {
           </ul>
         </details>
       )}
+
+      <AddDeviceSheet
+        open={adding !== null}
+        onOpenChange={(open) => !open && setAdding(null)}
+        initial={adding ?? undefined}
+      />
     </section>
   );
 }

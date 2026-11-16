@@ -1,4 +1,4 @@
-import { desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "#/db/client.server";
@@ -136,4 +136,59 @@ export function findRecentEvents({ db, deviceId, limit }: { db: Database; device
     .where(eq(event.deviceId, deviceId))
     .orderBy(desc(event.at))
     .limit(limit);
+}
+
+/*===== Adding a Device =====*/
+/** Every building and its floors, in the map's order, and every device: what the add form offers. */
+export async function findFormOptions({ db }: { db: Database }) {
+  const [buildings, areas, devices] = await Promise.all([
+    db.select({ id: building.id, name: building.name }).from(building).orderBy(asc(building.sort), asc(building.name)),
+    db
+      .select({ id: area.id, name: area.name, buildingId: area.buildingId })
+      .from(area)
+      .orderBy(asc(area.sort), asc(area.name)),
+    db
+      .select({ id: device.id, name: device.name, kind: device.kind, buildingId: device.buildingId })
+      .from(device)
+      .orderBy(asc(device.name)),
+  ]);
+  return { buildings, areas, devices };
+}
+
+export async function buildingExists({ db, buildingId }: { db: Database; buildingId: number }): Promise<boolean> {
+  const [row] = await db.select({ id: building.id }).from(building).where(eq(building.id, buildingId));
+  return row !== undefined;
+}
+
+/** Whether the area is one of the building's. */
+export async function areaInBuilding({
+  db,
+  areaId,
+  buildingId,
+}: {
+  db: Database;
+  areaId: number;
+  buildingId: number;
+}): Promise<boolean> {
+  const [row] = await db
+    .select({ id: area.id })
+    .from(area)
+    .where(and(eq(area.id, areaId), eq(area.buildingId, buildingId)));
+  return row !== undefined;
+}
+
+export async function deviceExists({ db, deviceId }: { db: Database; deviceId: number }): Promise<boolean> {
+  const [row] = await db.select({ id: device.id }).from(device).where(eq(device.id, deviceId));
+  return row !== undefined;
+}
+
+/** The device that has this management address, if any. */
+export async function findDeviceByIp({ db, mgmtIp }: { db: Database; mgmtIp: string }) {
+  const [row] = await db.select({ id: device.id, name: device.name }).from(device).where(eq(device.mgmtIp, mgmtIp));
+  return row ?? null;
+}
+
+export async function insertDevice({ db, values }: { db: Database; values: typeof device.$inferInsert }) {
+  const [row] = await db.insert(device).values(values).returning({ id: device.id });
+  return row;
 }

@@ -65,6 +65,12 @@ const envSchema = z.object({
   // That account's password, for the config archive's SSH fetch (PLAN.md 3.5). Empty turns the archive off. Never
   // stored in the database or logged.
   SWITCH_SSH_PASSWORD: z.string().default(""),
+  // The address the switches see the monitor at (PLAN.md 3.10, 4.1 `<MON>`): the setup page lets it in through each
+  // switch's management access list and sends syslog to it. Empty turns the setup page off.
+  MONITOR_ADDRESS: z.union([z.ipv4(), z.literal("")]).default(""),
+  // The NTP server the setup page gives the switches. Empty means the monitor itself: the `ntp` service in
+  // `compose.prod.yaml` answers on `MONITOR_ADDRESS`.
+  SWITCH_NTP_SERVER: z.union([z.ipv4(), z.literal("")]).default(""),
   // Encrypts the notification channels' settings (bot tokens, webhook URLs) in the database (PLAN.md 3.6). Changing it
   // makes every saved channel unreadable: enter them again. The collector doesn't send notifications, so it runs without.
   NOTIFY_SECRET_KEY: isCollector ? z.string().default("") : z.string().min(32),

@@ -1,0 +1,1 @@
+ALTER TABLE "device" ADD COLUMN "pending" boolean DEFAULT false NOT NULL;

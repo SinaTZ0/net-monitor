@@ -87,6 +87,8 @@ const mapDeviceSchema = z.object({
   osVersion: z.string().nullable(),
   /** Relative to its area's box, or to the canvas when it has no area. Null until laid out. */
   position: pointSchema.nullable(),
+  /** Waiting for setup (PLAN.md 3.10): not watched yet, so its `state` says nothing. */
+  pending: z.boolean(),
   state: z.enum(DEVICE_STATES),
   /** When it entered `state`; null before the collector first saw it. */
   since: z.date().nullable(),
@@ -142,7 +144,20 @@ const savePositionsInputSchema = z.strictObject({
       }),
     )
     .max(500),
-  devices: z.array(z.strictObject({ id: z.int().positive(), x: z.number(), y: z.number() })).max(1000),
+  /** Each drawn device's floor (null: on the canvas, off the floors), column and position relative to its floor. */
+  devices: z
+    .array(
+      z.strictObject({
+        id: z.int().positive(),
+        areaId: z.int().positive().nullable(),
+        side: z.enum(DEVICE_SIDES).nullable(),
+        x: z.number(),
+        y: z.number(),
+      }),
+    )
+    .max(1000),
+  /** Devices taken off the map: no floor and no position, so they wait in the devices panel. */
+  unplaced: z.array(z.int().positive()).max(1000),
 });
 
 export type SavePositionsInput = z.infer<typeof savePositionsInputSchema>;

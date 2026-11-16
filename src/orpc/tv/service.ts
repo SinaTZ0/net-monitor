@@ -18,8 +18,22 @@ export function isTvToken({ token, expected }: { token: string; expected: string
 }
 
 /*===== View =====*/
-/** Every building's map, in the campus order, and the collector's status. */
+/**
+ * Every building's map, in the campus order, and the collector's status. A device waiting for setup (PLAN.md 3.10) isn't
+ * watched yet, so the wall screen leaves it and its links out.
+ */
 export async function readTvView({ db }: { db: Database }): Promise<TvView> {
-  const [buildings, collector] = await Promise.all([readAllMapSnapshots({ db }), readCollectorStatus({ db })]);
+  const [snapshots, collector] = await Promise.all([readAllMapSnapshots({ db }), readCollectorStatus({ db })]);
+  const buildings = snapshots.map((snapshot) => {
+    const waiting = new Set(snapshot.devices.filter((entry) => entry.pending).map((entry) => entry.id));
+    if (waiting.size === 0) return snapshot;
+    return {
+      ...snapshot,
+      devices: snapshot.devices.filter((entry) => !waiting.has(entry.id)),
+      links: snapshot.links.filter(
+        (entry) => !waiting.has(entry.aDeviceId) && (entry.bDeviceId === null || !waiting.has(entry.bDeviceId)),
+      ),
+    };
+  });
   return { buildings, collector };
 }

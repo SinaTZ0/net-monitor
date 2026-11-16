@@ -1,5 +1,13 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { BellIcon, CalendarCheckIcon, FileCodeIcon, MapIcon, NetworkIcon, ScrollTextIcon } from "lucide-react";
+import {
+  BellIcon,
+  CalendarCheckIcon,
+  FileCodeIcon,
+  MapIcon,
+  NetworkIcon,
+  ScrollTextIcon,
+  ServerCogIcon,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import {
@@ -24,7 +32,14 @@ import { m } from "#/paraglide/messages";
 
 type NavItem = {
   label: () => string;
-  to: "/" | "/events" | "/availability" | "/configs" | "/settings/topology" | "/settings/notifications";
+  to:
+    | "/"
+    | "/events"
+    | "/availability"
+    | "/configs"
+    | "/settings/setup"
+    | "/settings/topology"
+    | "/settings/notifications";
   icon: LucideIcon;
 };
 
@@ -38,6 +53,7 @@ const MONITOR_ITEMS: NavItem[] = [
 
 const ADMIN_ITEMS: NavItem[] = [
   { label: m.nav_configs, to: "/configs", icon: FileCodeIcon },
+  { label: m.nav_setup, to: "/settings/setup", icon: ServerCogIcon },
   { label: m.nav_topology, to: "/settings/topology", icon: NetworkIcon },
   { label: m.nav_notifications, to: "/settings/notifications", icon: BellIcon },
 ];

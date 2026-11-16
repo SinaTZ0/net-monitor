@@ -4,6 +4,8 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { normalizeConfig } from "#/orpc/config/config-text";
+import { emptyExtras } from "#/sim/ios-config";
+import type { SimSwitchExtras } from "#/sim/ios-config";
 
 /*===== Simulated Running-Configs =====*/
 // What a simulated switch answers to `show running-config` (PLAN.md 6): the redacted s_013 config from
@@ -70,8 +72,29 @@ export async function saveSimConfig(ref: SimSwitchRef): Promise<string> {
   return config;
 }
 
-async function writeSimConfig({ name, config }: { name: string; config: string }): Promise<void> {
+/** Replaces the switch's running-config (a configuration session in the simulated shell). */
+export async function writeSimConfig({ name, config }: { name: string; config: string }): Promise<void> {
   await writeFileAtomic({ path: pathOf(name), text: config });
+}
+
+/*===== Beside the Config =====*/
+// What a switch keeps outside its running-config: access-list numbers typed by hand, SNMPv3 users, account passwords.
+const extrasPathOf = (name: string) => `.sim/configs/${name}.extras.json`;
+
+export async function readSimExtras(name: string): Promise<SimSwitchExtras> {
+  try {
+    return {
+      ...emptyExtras(),
+      ...(JSON.parse(await readFile(extrasPathOf(name), "utf8")) as Partial<SimSwitchExtras>),
+    };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return emptyExtras();
+  }
+}
+
+export async function writeSimExtras({ name, extras }: { name: string; extras: SimSwitchExtras }): Promise<void> {
+  await writeFileAtomic({ path: extrasPathOf(name), text: JSON.stringify(extras, null, 2) });
 }
 
 async function writeFileAtomic({ path, text }: { path: string; text: string }): Promise<void> {
@@ -200,6 +223,35 @@ export function showStartupConfig({ config }: { config: string }): string {
     `! NVRAM config last updated at ${iosStamp()} Tehran by admin`,
     "!",
     config,
+    "",
+  ].join("\n");
+  return text.replaceAll("\n", "\r\n");
+}
+
+/*===== show version =====*/
+/** Enough of `show version` for the setup page to read the model, serial number and IOS version. */
+export function showVersion({
+  name,
+  model,
+  osVersion,
+}: {
+  name: string;
+  model: string | null;
+  osVersion: string | null;
+}) {
+  const version = osVersion ?? "15.0(2)SE2";
+  const text = [
+    `Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version ${version}, RELEASE SOFTWARE (fc1)`,
+    "Technical Support: http://www.cisco.com/techsupport",
+    "",
+    `${name} uptime is 1 year, 2 weeks, 3 days, 4 hours, 5 minutes`,
+    'System image file is "flash:c2960-lanbasek9-mz.150-2.SE2.bin"',
+    "",
+    `cisco ${model ?? "WS-C2960G-24TC-L"} (PowerPC405) processor (revision D0) with 65536K bytes of memory.`,
+    `Processor board ID FOC${fakeHex(`${name}:serial`, 8)}`,
+    "",
+    `Model number                    : ${model ?? "WS-C2960G-24TC-L"}`,
+    `System serial number            : FOC${fakeHex(`${name}:serial`, 8)}`,
     "",
   ].join("\n");
   return text.replaceAll("\n", "\r\n");

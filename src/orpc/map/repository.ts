@@ -13,12 +13,16 @@ export function findBuildings({ db }: { db: Database }) {
 }
 
 /*===== Campus =====*/
-/** Device counts per building, kind and state. A device the collector hasn't seen yet counts as `unknown`. */
+/**
+ * Device counts per building, kind and state. A device the collector hasn't seen yet counts as `unknown`; one waiting
+ * for setup isn't counted, as it isn't watched.
+ */
 export function countDeviceStates({ db }: { db: Database }) {
   return db
     .select({ buildingId: device.buildingId, kind: device.kind, state: deviceStatus.state, count: count() })
     .from(device)
     .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
+    .where(eq(device.pending, false))
     .groupBy(device.buildingId, device.kind, deviceStatus.state);
 }
 
@@ -82,6 +86,7 @@ const deviceColumns = {
   osVersion: device.osVersion,
   x: device.positionX,
   y: device.positionY,
+  pending: device.pending,
   state: deviceStatus.state,
   since: deviceStatus.since,
   rttMs: deviceStatus.rttMs,
@@ -174,7 +179,10 @@ export async function updateAreaBox({
     .where(and(eq(area.id, box.id), eq(area.buildingId, buildingId)));
 }
 
-/** Moves one of the building's devices; a device of another building is left alone. */
+/**
+ * Moves one of the building's devices, onto `areaId` (null: the canvas, off the floors). A device of another building
+ * is left alone; the caller checks the area is the building's.
+ */
 export async function updateDevicePosition({
   db,
   buildingId,
@@ -182,10 +190,27 @@ export async function updateDevicePosition({
 }: {
   db: Database;
   buildingId: number;
-  position: { id: number; x: number; y: number };
+  position: { id: number; areaId: number | null; side: string | null; x: number; y: number };
 }): Promise<void> {
   await db
     .update(device)
-    .set({ positionX: position.x, positionY: position.y })
+    .set({ areaId: position.areaId, side: position.side, positionX: position.x, positionY: position.y })
     .where(and(eq(device.id, position.id), eq(device.buildingId, buildingId)));
+}
+
+/** Takes the building's devices off the map: no floor, column or position. Other buildings' devices are left alone. */
+export async function clearDevicePositions({
+  db,
+  buildingId,
+  ids,
+}: {
+  db: Database;
+  buildingId: number;
+  ids: number[];
+}): Promise<void> {
+  if (ids.length === 0) return;
+  await db
+    .update(device)
+    .set({ areaId: null, side: null, positionX: null, positionY: null })
+    .where(and(inArray(device.id, ids), eq(device.buildingId, buildingId)));
 }

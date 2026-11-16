@@ -176,6 +176,11 @@ export const device = pgTable(
     serial: text("serial"),
     snmpEnabled: boolean("snmp_enabled").notNull().default(false),
     sshEnabled: boolean("ssh_enabled").notNull().default(false),
+    /**
+     * Added, but not set up for the monitor yet (PLAN.md 3.10): not pinged, polled or alerted on, and left off the wall
+     * screen until the setup page has given the switch the monitor's lines (or an admin says it already has them).
+     */
+    pending: boolean("pending").notNull().default(false),
     /** On the building map, relative to its area's box. Null until laid out. */
     positionX: doublePrecision("position_x"),
     positionY: doublePrecision("position_y"),
