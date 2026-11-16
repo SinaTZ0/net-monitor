@@ -1,0 +1,134 @@
+import { desc, eq, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+
+import type { Database } from "#/db/client.server";
+import { area, building, device, deviceStatus, event, link } from "#/db/schema";
+
+/*===== Device =====*/
+export async function findDeviceSummary({ db, deviceId }: { db: Database; deviceId: number }) {
+  const [row] = await db
+    .select({
+      id: device.id,
+      name: device.name,
+      kind: device.kind,
+      mgmtIp: device.mgmtIp,
+      model: device.model,
+      osVersion: device.osVersion,
+      buildingId: device.buildingId,
+      buildingName: building.name,
+      areaName: area.name,
+      side: device.side,
+      notes: device.notes,
+      snmpEnabled: device.snmpEnabled,
+      parentDeviceId: device.parentDeviceId,
+      state: deviceStatus.state,
+      since: deviceStatus.since,
+      rttMs: deviceStatus.rttMs,
+      lastPingAt: deviceStatus.lastPingAt,
+      lastSnmpAt: deviceStatus.lastSnmpAt,
+      uptimeSeconds: deviceStatus.sysUptimeSeconds,
+    })
+    .from(device)
+    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(area, eq(area.id, device.areaId))
+    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
+    .where(eq(device.id, deviceId));
+  return row ?? null;
+}
+
+/*===== Ports =====*/
+export type PortRow = {
+  id: number;
+  ifIndex: number;
+  name: string;
+  alias: string;
+  speedMbps: number | null;
+  operStatus: string | null;
+  inBps: number | null;
+  outBps: number | null;
+  errors24h: number;
+};
+
+/**
+ * The device's ports as its last discovery found them (a name left on an old ifIndex after a reload is skipped), each
+ * with its latest sample of the last 10 minutes and its errors over the last day.
+ */
+export async function findPorts({ db, deviceId }: { db: Database; deviceId: number }): Promise<PortRow[]> {
+  const result = await db.execute<{
+    id: number;
+    if_index: number;
+    if_name: string;
+    if_alias: string;
+    speed_mbps: number | null;
+    oper_status: string | null;
+    in_bps: string | null;
+    out_bps: string | null;
+    errors_24h: string | null;
+  }>(sql`
+    select distinct on (i.if_name)
+      i.id, i.if_index, i.if_name, i.if_alias, i.speed_mbps, i.oper_status, s.in_bps, s.out_bps, e.errors_24h
+    from interface i
+    left join lateral (
+      select in_bps, out_bps from traffic_sample
+      where interface_id = i.id and ts > now() - interval '10 minutes'
+      order by ts desc limit 1
+    ) s on true
+    left join lateral (
+      select sum(coalesce(in_err, 0) + coalesce(out_err, 0)) as errors_24h from traffic_sample
+      where interface_id = i.id and ts > now() - interval '24 hours'
+    ) e on true
+    where i.device_id = ${deviceId}
+    order by i.if_name, i.last_seen_at desc
+  `);
+  return result.rows.map((row) => ({
+    id: row.id,
+    ifIndex: row.if_index,
+    name: row.if_name,
+    alias: row.if_alias,
+    speedMbps: row.speed_mbps,
+    operStatus: row.oper_status,
+    inBps: row.in_bps === null ? null : Number(row.in_bps),
+    outBps: row.out_bps === null ? null : Number(row.out_bps),
+    errors24h: Number(row.errors_24h ?? 0),
+  }));
+}
+
+/*===== Links =====*/
+/** The device's links, each with the far end's name. */
+export function findDeviceLinks({ db, deviceId }: { db: Database; deviceId: number }) {
+  const aDevice = alias(device, "a_device");
+  const bDevice = alias(device, "b_device");
+  return db
+    .select({
+      id: link.id,
+      aDeviceId: link.aDeviceId,
+      aName: aDevice.name,
+      aPort: link.aPort,
+      bDeviceId: link.bDeviceId,
+      bName: bDevice.name,
+      bLabel: link.bLabel,
+      bPort: link.bPort,
+      members: link.members,
+    })
+    .from(link)
+    .innerJoin(aDevice, eq(aDevice.id, link.aDeviceId))
+    .leftJoin(bDevice, eq(bDevice.id, link.bDeviceId))
+    .where(or(eq(link.aDeviceId, deviceId), eq(link.bDeviceId, deviceId)));
+}
+
+/*===== Events =====*/
+export function findRecentEvents({ db, deviceId, limit }: { db: Database; deviceId: number; limit: number }) {
+  return db
+    .select({
+      id: event.id,
+      at: event.at,
+      type: event.type,
+      actorUser: event.actorUser,
+      actorIp: event.actorIp,
+      data: event.data,
+    })
+    .from(event)
+    .where(eq(event.deviceId, deviceId))
+    .orderBy(desc(event.at))
+    .limit(limit);
+}

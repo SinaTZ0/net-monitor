@@ -9,6 +9,8 @@ export type MapActions = {
   editing: boolean;
   onOpenDevice: (deviceId: number) => void;
   onOpenBuilding: (buildingId: number) => void;
+  /** Opens a link's traffic chart. Without it (the wall screen), a link's label is text, not a button. */
+  onOpenLink?: (linkId: number) => void;
 };
 
 export const MapActionsContext = createContext<MapActions>({

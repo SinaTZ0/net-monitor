@@ -1,24 +1,17 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { Button } from "#/components/primitive/button/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { formatDate, formatNumber } from "#/lib/locale";
-import type { DeviceKind, DeviceSide } from "#/lib/network-constants";
+import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
 import type { MapDevice, MapSnapshot } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Device Sheet =====*/
 // A device's summary beside the map (PLAN.md 3.7): its state and since when, what it is, where it is, and its links.
-// The device page with ports and traffic comes with Phase 4.
-
-const KIND_LABEL: Record<DeviceKind, () => string> = {
-  switch: m.device_kind_switch,
-  ap: m.device_kind_ap,
-  core: m.device_kind_core,
-  other: m.device_kind_other,
-};
-
-const SIDE_LABEL: Record<DeviceSide, () => string> = { south: m.map_side_south, north: m.map_side_north };
+// Its page (`/devices/$deviceId`) has the ports and their traffic.
 
 const dateTime = { dateStyle: "medium", timeStyle: "medium" } as const;
 
@@ -73,7 +66,9 @@ function DeviceDetails({
   const area = snapshot.areas.find((entry) => entry.id === device.areaId);
   const building = snapshot.buildings.find((entry) => entry.id === device.buildingId);
   const parent = device.parentDeviceId === null ? undefined : devices.get(device.parentDeviceId);
-  const place = [building?.name, area?.name, device.side && SIDE_LABEL[device.side]()].filter(Boolean).join(" · ");
+  const place = [building?.name, area?.name, device.side && DEVICE_SIDE_LABEL[device.side]()]
+    .filter(Boolean)
+    .join(" · ");
 
   /*------ Links ------*/
   const links = snapshot.links.flatMap((link) => {
@@ -94,8 +89,21 @@ function DeviceDetails({
         <SheetTitle>
           <Ltr>{device.name}</Ltr>
         </SheetTitle>
-        <SheetDescription>{KIND_LABEL[device.kind]()}</SheetDescription>
+        <SheetDescription>{DEVICE_KIND_LABEL[device.kind]()}</SheetDescription>
       </SheetHeader>
+
+      {device.kind !== "ap" && (
+        <div className="px-6">
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }} />}
+          >
+            {m.device_open_page()}
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-6 px-6 pb-6">
         {/*===== State =====*/}

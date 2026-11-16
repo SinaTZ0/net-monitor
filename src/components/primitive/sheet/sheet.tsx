@@ -48,10 +48,13 @@ function SheetContent({
   className,
   children,
   side = "end",
+  size = "default",
   showCloseButton = true,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "bottom" | "start" | "end";
+  /** A start or end panel's width: 24rem, or `wide` (44rem) for a chart. */
+  size?: "default" | "wide";
   showCloseButton?: boolean;
 }) {
   return (
@@ -60,6 +63,7 @@ function SheetContent({
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
+        data-size={size}
         className={cn(sheetContentClasses, className)}
         {...props}
       >

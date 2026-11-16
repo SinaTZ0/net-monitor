@@ -51,6 +51,9 @@
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.25rem;
   --text-caption--font-weight: 500;
+  /* A traffic label on a map line: the numbers must fit between two switches at the map's usual zoom. */
+  --text-map-label: 0.625rem;
+  --text-map-label--line-height: 1rem;
   --text-button: 0.8125rem;
   --text-button--line-height: 1.375rem;
   --text-button--font-weight: 600;
@@ -269,14 +272,20 @@
 /* The links' colours by kind, from the draw.io diagram: blue between switches, orange to the core, purple to an AP.
    React Flow's own colours follow the theme's tokens. */
 :root {
-  --map-link-chain: #2563eb;
-  --map-link-uplink: #d97706;
-  --map-link-ap: #9333ea;
+  /* A link's utilisation (PLAN.md 3.7): under 30%, under 70%, above. Status colours, never used for series. */
+  --map-traffic-low: #15803d;
+  --map-traffic-medium: #d97706;
+  --map-traffic-high: #dc2626;
+  /* Traffic chart series: categorical slots 1 and 2, validated for colour-blind separation on both surfaces. */
+  --chart-series-1: #2a78d6;
+  --chart-series-2: #eb6834;
 }
 .dark {
-  --map-link-chain: #60a5fa;
-  --map-link-uplink: #fbbf24;
-  --map-link-ap: #c084fc;
+  --map-traffic-low: #4ade80;
+  --map-traffic-medium: #fbbf24;
+  --map-traffic-high: #f87171;
+  --chart-series-1: #3987e5;
+  --chart-series-2: #d95926;
 }
 
 .react-flow {
@@ -301,14 +310,22 @@
   pointer-events: all !important;
 }
 
-.map-edge-chain .react-flow__edge-path {
-  stroke: var(--map-link-chain);
+.map-edge-low .react-flow__edge-path {
+  stroke: var(--map-traffic-low);
 }
-.map-edge-uplink .react-flow__edge-path {
-  stroke: var(--map-link-uplink);
+.map-edge-medium .react-flow__edge-path {
+  stroke: var(--map-traffic-medium);
 }
-.map-edge-ap .react-flow__edge-path {
-  stroke: var(--map-link-ap);
+.map-edge-high .react-flow__edge-path {
+  stroke: var(--map-traffic-high);
+}
+/* A line's traffic label, at the middle of its path (`TrafficEdge` sets the point). */
+.map-edge-label {
+  transform: translate(-50%, -50%) translate(var(--label-x), var(--label-y));
+}
+/* No traffic known (no SNMP on the measured end, or no sample yet): a thin neutral line. */
+.map-edge-idle .react-flow__edge-path {
+  stroke: var(--muted-foreground);
 }
 /* A link with an end down, unreachable or degraded: red and dashed, so it doesn't rely on colour alone. */
 .map-edge-problem .react-flow__edge-path {

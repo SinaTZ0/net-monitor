@@ -1,0 +1,242 @@
+import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound, stripSearchParams } from "@tanstack/react-router";
+import { ArrowRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Spinner } from "#/components/primitive/spinner/spinner";
+import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
+import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
+import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
+import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
+import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL, EVENT_TYPE_LABEL } from "#/lib/device-labels";
+import { collectorStatusQuery } from "#/lib/live-queries";
+import { formatDate, formatNumber } from "#/lib/locale";
+import { orNotFound } from "#/lib/not-found";
+import { pageMeta } from "#/lib/seo";
+import type { DeviceDetail } from "#/orpc/device/contract";
+import { m } from "#/paraglide/messages";
+import { PortsTable } from "#/routes/devices_deviceId/components/ports-table";
+import { deviceDetailQuery, portSeriesQuery } from "#/routes/devices_deviceId/queries";
+import { deviceSearchDefaults, deviceSearchSchema } from "#/routes/devices_deviceId/search-params";
+
+/*===== Route =====*/
+function parseDeviceId(value: string): number | null {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** The charted port: the one in the address if the device has it, else its uplink, else its first port. */
+function chartedPort(detail: DeviceDetail, requested: number | undefined): number | null {
+  if (requested !== undefined && detail.ports.some((port) => port.id === requested)) return requested;
+  return detail.uplinkPortId ?? detail.ports[0]?.id ?? null;
+}
+
+export const Route = createFileRoute("/_site-layout/_app-layout/devices/$deviceId")({
+  validateSearch: deviceSearchSchema,
+  search: { middlewares: [stripSearchParams(deviceSearchDefaults)] },
+  loaderDeps: ({ search }) => ({ port: search.port, range: search.range }),
+  loader: async ({ context, params, deps }) => {
+    const deviceId = parseDeviceId(params.deviceId);
+    if (deviceId === null) throw notFound();
+    const [detail] = await Promise.all([
+      orNotFound(context.queryClient.ensureQueryData(deviceDetailQuery(deviceId))),
+      context.queryClient.ensureQueryData(collectorStatusQuery()),
+    ]);
+    const port = chartedPort(detail, deps.port);
+    if (port !== null) {
+      await context.queryClient
+        .ensureQueryData(portSeriesQuery({ interfaceId: port, range: deps.range }))
+        .catch(() => {});
+    }
+    return { deviceName: detail.device.name };
+  },
+  head: (args) =>
+    pageMeta({ args, title: args.loaderData?.deviceName, description: m.device_page_description(), index: false }),
+  component: DevicePage,
+  notFoundComponent: NotFoundPage,
+});
+
+/*===== Page =====*/
+const dateTime = { dateStyle: "medium", timeStyle: "short" } as const;
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="text-body-sm text-foreground">{children}</dd>
+    </div>
+  );
+}
+
+function formatUptime(seconds: number): string {
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return days > 0
+    ? m.device_uptime_days({ days: formatNumber(days), hours: formatNumber(hours) })
+    : m.device_uptime_hours({ hours: formatNumber(hours), minutes: formatNumber(minutes) });
+}
+
+function DevicePage() {
+  const deviceId = parseDeviceId(Route.useParams().deviceId)!;
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: detail } = useSuspenseQuery(deviceDetailQuery(deviceId));
+  const { data: status } = useSuspenseQuery(collectorStatusQuery());
+  const { device } = detail;
+  const place = [device.buildingName, device.areaName, device.side && DEVICE_SIDE_LABEL[device.side]()]
+    .filter(Boolean)
+    .join(" · ");
+
+  /*------ Chart ------*/
+  const portId = chartedPort(detail, search.port);
+  const port = detail.ports.find((entry) => entry.id === portId);
+  const series = useQuery({
+    ...portSeriesQuery({ interfaceId: portId ?? 0, range: search.range }),
+    enabled: portId !== null,
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <div className="mx-auto flex max-w-site flex-col gap-8 px-4 py-8 sm:px-6">
+      {/*===== Header =====*/}
+      <div className="flex flex-col gap-3">
+        <Link
+          to="/map/$buildingId"
+          params={{ buildingId: String(device.buildingId) }}
+          search={{ device: device.id }}
+          className="inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowRightIcon className="size-4 ltr:rotate-180" />
+          {m.device_back_to_map({ building: device.buildingName })}
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 dir="ltr" className="text-h2">
+            {device.name}
+          </h1>
+          <DeviceStateBadge state={device.state} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
+          <span>{DEVICE_KIND_LABEL[device.kind]()}</span>
+          {place && <span>{place}</span>}
+          <LastUpdated status={status} />
+        </div>
+      </div>
+      <StaleBanner status={status} />
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-4 sm:grid-cols-3 lg:grid-cols-4">
+        <Field label={m.device_field_address()}>
+          <span dir="ltr">{device.mgmtIp}</span>
+        </Field>
+        <Field label={m.device_field_model()}>
+          <span dir="ltr">{device.model ?? "—"}</span>
+        </Field>
+        <Field label={m.device_field_os()}>
+          <span dir="ltr">{device.osVersion ?? "—"}</span>
+        </Field>
+        <Field label={m.device_field_uptime()}>
+          {device.uptimeSeconds === null ? "—" : formatUptime(device.uptimeSeconds)}
+        </Field>
+        <Field label={m.device_field_since()}>{device.since ? formatDate(device.since, dateTime) : "—"}</Field>
+        <Field label={m.device_field_rtt()}>
+          {device.rttMs === null
+            ? "—"
+            : m.device_rtt_ms({ ms: formatNumber(device.rttMs, { maximumFractionDigits: 2 }) })}
+        </Field>
+        <Field label={m.device_field_last_snmp()}>
+          {device.lastSnmpAt ? formatDate(device.lastSnmpAt, dateTime) : device.snmpEnabled ? "—" : m.device_snmp_off()}
+        </Field>
+      </dl>
+
+      {/*===== Traffic =====*/}
+      {detail.ports.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-h3">
+              {m.device_traffic_title()}
+              {port && (
+                <span dir="ltr" className="text-muted-foreground">
+                  {port.name}
+                </span>
+              )}
+              {series.isFetching && <Spinner aria-label={m.common_loading()} className="size-4" />}
+            </h2>
+            <TrafficRangePicker
+              value={search.range}
+              onChange={(range) => navigate({ search: (prev) => ({ ...prev, range }), replace: true })}
+            />
+          </div>
+          {series.isError ? (
+            <p className="text-body-sm text-destructive">{m.traffic_load_failed()}</p>
+          ) : series.data && port ? (
+            <TrafficChart
+              label={m.device_chart_label({ device: device.name, port: port.name })}
+              times={series.data.points.map((point) => point.t)}
+              speedMbps={series.data.speedMbps}
+              series={[
+                {
+                  key: "in",
+                  label: m.device_port_in(),
+                  color: "var(--chart-series-1)",
+                  values: series.data.points.map((point) => point.in),
+                  peaks: series.data.points.map((point) => point.inMax),
+                },
+                {
+                  key: "out",
+                  label: m.device_port_out(),
+                  color: "var(--chart-series-2)",
+                  values: series.data.points.map((point) => point.out),
+                  peaks: series.data.points.map((point) => point.outMax),
+                },
+              ]}
+            />
+          ) : (
+            <div className="flex h-60 items-center justify-center">
+              <Spinner aria-label={m.common_loading()} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/*===== Ports =====*/}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-h3">{m.device_ports_title()}</h2>
+        {detail.ports.length === 0 ? (
+          <p className="text-body-sm text-muted-foreground">
+            {device.snmpEnabled ? m.device_ports_waiting() : m.device_ports_no_snmp()}
+          </p>
+        ) : (
+          <PortsTable
+            ports={detail.ports}
+            selectedId={portId}
+            onSelect={(id) =>
+              navigate({ search: (prev) => ({ ...prev, port: id }), replace: true, resetScroll: false })
+            }
+          />
+        )}
+      </section>
+
+      {/*===== Events =====*/}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-h3">{m.device_events_title()}</h2>
+        {detail.events.length === 0 ? (
+          <p className="text-body-sm text-muted-foreground">{m.device_events_empty()}</p>
+        ) : (
+          <ol className="flex flex-col rounded-md border">
+            {detail.events.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 py-2 last:border-b-0"
+              >
+                <span className="text-body-sm text-foreground">{EVENT_TYPE_LABEL[entry.type]()}</span>
+                <time dateTime={entry.at.toISOString()} className="text-caption text-muted-foreground">
+                  {formatDate(entry.at, dateTime)}
+                </time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}

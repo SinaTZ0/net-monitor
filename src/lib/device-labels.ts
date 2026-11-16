@@ -1,0 +1,34 @@
+import type { DeviceKind, DeviceSide, EventType } from "#/lib/network-constants";
+import { m } from "#/paraglide/messages";
+
+/*===== Device Labels =====*/
+// The words for the network's kinds and places, shared by the map's sheets and the device page. Message functions, not
+// strings, so each render reads the current language (docs/frontend/i18n.md).
+
+export const DEVICE_KIND_LABEL: Record<DeviceKind, () => string> = {
+  switch: m.device_kind_switch,
+  ap: m.device_kind_ap,
+  core: m.device_kind_core,
+  other: m.device_kind_other,
+};
+
+export const DEVICE_SIDE_LABEL: Record<DeviceSide, () => string> = {
+  south: m.map_side_south,
+  north: m.map_side_north,
+};
+
+export const EVENT_TYPE_LABEL: Record<EventType, () => string> = {
+  login_success: m.event_type_login_success,
+  login_failed: m.event_type_login_failed,
+  logout: m.event_type_logout,
+  config_changed: m.event_type_config_changed,
+  config_saved: m.event_type_config_saved,
+  device_down: m.event_type_device_down,
+  device_up: m.event_type_device_up,
+  device_unreachable: m.event_type_device_unreachable,
+  port_down: m.event_type_port_down,
+  port_up: m.event_type_port_up,
+  port_errdisabled: m.event_type_port_errdisabled,
+  syslog_gap: m.event_type_syslog_gap,
+  collector_stale: m.event_type_collector_stale,
+};

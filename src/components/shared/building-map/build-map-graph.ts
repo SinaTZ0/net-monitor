@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 import type { AreaKind, DeviceSide, DeviceState } from "#/lib/network-constants";
+import { utilisation, utilisationLevel } from "#/lib/traffic";
 import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contract";
 
 /*===== Building Map Graph =====*/
@@ -61,9 +62,20 @@ export type DeviceNode = Node<DeviceNodeData, "device">;
 export type StubNode = Node<StubNodeData, "stub">;
 export type MapNode = FloorNode | DeviceNode | StubNode;
 
-export type LinkEdgeData = { link: MapLink; problem: boolean };
-/** React Flow's smoothstep edge (its type isn't exported): `pathOptions` round the corners and keep lines off the nodes. */
-export type MapEdge = Edge<LinkEdgeData, "smoothstep"> & { pathOptions?: { offset?: number; borderRadius?: number } };
+export type LinkEdgeData = {
+  link: MapLink;
+  /** An end is down, unreachable or degraded: the line is red and dashed, and shows no traffic. */
+  problem: boolean;
+  /** `s_413 Gi0/23 – core Gi1/0/19`: the link for screen readers and its tooltip. */
+  name: string;
+  /**
+   * Where the traffic label goes when not at the line's middle: a link to a tag (a core port beside its switch) is too
+   * short for one, so the label sits just above the tag, `dx`/`dy` from that end's handle.
+   */
+  labelAt?: { end: "source" | "target"; dx: number; dy: number };
+};
+export type TrafficEdge = Edge<LinkEdgeData, "traffic">;
+export type MapEdge = TrafficEdge;
 
 export type MapFilters = {
   /** Draw access points and their links. */
@@ -74,6 +86,24 @@ export type MapFilters = {
 
 /*===== Helpers =====*/
 type Point = { x: number; y: number };
+
+/**
+ * A line's width by its busier direction, on a log scale: 1.5 px at 1 Mb/s or less, 6 px at 10 Gb/s, so a 100 Mb/s
+ * link and a 900 Mb/s one still look different.
+ */
+function strokeWidth(bps: number): number {
+  const decades = Math.log10(Math.max(bps, 1e6) / 1e6);
+  return 1.5 + 4.5 * Math.min(1, decades / 4);
+}
+
+/** The line's class: a problem, how full it is, or no traffic known. */
+function edgeClass(link: MapLink, problem: boolean): string {
+  if (problem) return "map-edge-problem";
+  const share =
+    link.traffic &&
+    utilisation({ bps: Math.max(link.traffic.downBps, link.traffic.upBps), speedMbps: link.traffic.speedMbps });
+  return share == null ? "map-edge-idle" : `map-edge-${utilisationLevel(share)}`;
+}
 type Box = Point & { width: number; height: number };
 
 const deviceNodeId = (id: number) => `device-${id}`;
@@ -288,6 +318,7 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
     const problem = [ends.a.device, ends.b.device].some((device) => device && isProblem(device.state));
     const handle = (end: "a" | "b") => `${link.id}-${end}`;
     const nodeIds = { a: `stub-${link.id}-a`, b: `stub-${link.id}-b` };
+    let labelAt: LinkEdgeData["labelAt"];
 
     const { a, b } = ends;
     if (a.kind === "node" && b.kind === "node") {
@@ -326,6 +357,13 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
         // The stub's handle faces the device.
         data: stubData(stubEnd, handle(stubKey), side === "left" ? "right" : "left"),
       });
+      // The tag runs outward from its handle: the label's centre is half a tag that way, and above it.
+      const width = stubEnd.data.kind === "core" ? STUB_SIZE.width : WIDE_STUB_WIDTH;
+      labelAt = {
+        end: stubKey === "a" ? "source" : "target",
+        dx: side === "left" ? -width / 2 : width / 2,
+        dy: -(STUB_SIZE.height / 2 + 10),
+      };
     } else {
       /*------ Stub to Stub ------*/
       // Neither end is drawn here (a stub core's link to another building): a pair of stubs above the map.
@@ -342,17 +380,21 @@ export function buildMapGraph({ snapshot, filters }: { snapshot: MapSnapshot; fi
       );
     }
 
+    const aName = devicesById.get(link.aDeviceId)?.name ?? "?";
+    const bName = link.bDeviceId === null ? (link.bLabel ?? "?") : (devicesById.get(link.bDeviceId)?.name ?? "?");
     edges.push({
       id: `link-${link.id}`,
       source: nodeIds.a,
       sourceHandle: handle("a"),
       target: nodeIds.b,
       targetHandle: handle("b"),
-      type: "smoothstep",
-      data: { link, problem },
-      className: problem ? "map-edge-problem" : `map-edge-${link.kind}`,
+      type: "traffic",
+      data: { link, problem, name: `${aName} ${link.aPort} – ${bName} ${link.bPort ?? ""}`.trim(), labelAt },
+      className: edgeClass(link, problem),
+      style: {
+        strokeWidth: !problem && link.traffic ? strokeWidth(Math.max(link.traffic.downBps, link.traffic.upBps)) : 1.5,
+      },
       focusable: false,
-      pathOptions: { borderRadius: 8, offset: 18 },
     });
   }
 

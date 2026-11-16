@@ -20,7 +20,9 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import { m } from "#/paraglide/messages";
 import { DeviceSheet } from "#/routes/map_buildingId/components/device-sheet";
+import { LinkSheet } from "#/routes/map_buildingId/components/link-sheet";
 import { MapLegend } from "#/routes/map_buildingId/components/map-legend";
+import { linkSeriesQuery } from "#/routes/map_buildingId/queries";
 import { mapSearchDefaults, mapSearchSchema } from "#/routes/map_buildingId/search-params";
 
 /*===== Route =====*/
@@ -34,12 +36,16 @@ function parseBuildingId(value: string): number | null {
 export const Route = createFileRoute("/_site-layout/_app-layout/map/$buildingId")({
   validateSearch: mapSearchSchema,
   search: { middlewares: [stripSearchParams(mapSearchDefaults)] },
-  loader: async ({ context, params }) => {
+  loaderDeps: ({ search }) => ({ link: search.link, range: search.range }),
+  loader: async ({ context, params, deps }) => {
     const buildingId = parseBuildingId(params.buildingId);
     if (buildingId === null) throw notFound();
     const [snapshot] = await Promise.all([
       orNotFound(context.queryClient.ensureQueryData(mapSnapshotQuery(buildingId))),
       context.queryClient.ensureQueryData(collectorStatusQuery()),
+      // An open chart in the address: its data is in the first render too. A link that's gone just shows no sheet.
+      deps.link !== undefined &&
+        context.queryClient.ensureQueryData(linkSeriesQuery({ linkId: deps.link, range: deps.range })).catch(() => {}),
     ]);
     return { buildingName: snapshot.building.name };
   },
@@ -68,7 +74,11 @@ function BuildingMapPage() {
 
   /*------ Map Actions ------*/
   const openDevice = useCallback(
-    (deviceId: number) => navigate({ search: (prev) => ({ ...prev, device: deviceId }) }),
+    (deviceId: number) => navigate({ search: (prev) => ({ ...prev, device: deviceId, link: undefined }) }),
+    [navigate],
+  );
+  const openLink = useCallback(
+    (linkId: number) => navigate({ search: (prev) => ({ ...prev, link: linkId, device: undefined }) }),
     [navigate],
   );
   const openBuilding = useCallback(
@@ -215,6 +225,7 @@ function BuildingMapPage() {
             editing={editing}
             onOpenDevice={openDevice}
             onOpenBuilding={openBuilding}
+            onOpenLink={openLink}
             onLayoutChange={onLayoutChange}
           />
         </ClientOnly>
@@ -225,6 +236,13 @@ function BuildingMapPage() {
         snapshot={snapshot}
         deviceId={editing ? undefined : search.device}
         onClose={() => navigate({ search: (prev) => ({ ...prev, device: undefined }) })}
+      />
+      <LinkSheet
+        snapshot={snapshot}
+        linkId={editing ? undefined : search.link}
+        range={search.range}
+        onRangeChange={(range) => navigate({ search: (prev) => ({ ...prev, range }), replace: true })}
+        onClose={() => navigate({ search: (prev) => ({ ...prev, link: undefined, range: undefined }) })}
       />
     </div>
   );

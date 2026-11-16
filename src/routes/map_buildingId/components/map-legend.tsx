@@ -3,12 +3,14 @@ import { DEVICE_STATES } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
 
 /*===== Map Legend =====*/
-// What the map's colours and line styles mean. The states pair each colour with its icon; the lines with their kind.
+// What the map's colours and line styles mean. The states pair each colour with its icon; a line's colour says how full
+// the link is (its label gives the numbers), its width how much it carries.
 
 const LINES = [
-  { label: m.map_legend_chain, className: "border-(--map-link-chain)" },
-  { label: m.map_legend_uplink, className: "border-(--map-link-uplink)" },
-  { label: m.map_legend_ap, className: "border-(--map-link-ap)" },
+  { label: m.map_legend_low, className: "border-(--map-traffic-low)" },
+  { label: m.map_legend_medium, className: "border-(--map-traffic-medium)" },
+  { label: m.map_legend_high, className: "border-(--map-traffic-high)" },
+  { label: m.map_legend_idle, className: "border-muted-foreground" },
   { label: m.map_legend_problem, className: "border-dashed border-destructive" },
 ];
 
@@ -32,6 +34,7 @@ export function MapLegend() {
           </li>
         ))}
       </ul>
+      <p>{m.map_legend_traffic()}</p>
     </div>
   );
 }

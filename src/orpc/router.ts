@@ -1,4 +1,5 @@
 import { collectorStatusProcedure } from "#/orpc/collector/procedure";
+import { deviceDetailProcedure } from "#/orpc/device/procedure";
 import { implementer } from "#/orpc/implementer.server";
 import { mapCampusProcedure, mapSavePositionsProcedure, mapSnapshotProcedure } from "#/orpc/map/procedure";
 import { viewerProcedure } from "#/orpc/session/procedure";
@@ -11,6 +12,9 @@ import { tvViewProcedure } from "#/orpc/tv/procedure";
 export const router = implementer.router({
   collector: {
     status: collectorStatusProcedure,
+  },
+  device: {
+    detail: deviceDetailProcedure,
   },
   map: {
     campus: mapCampusProcedure,

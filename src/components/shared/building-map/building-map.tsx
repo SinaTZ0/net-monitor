@@ -17,6 +17,7 @@ import { FloorNode } from "#/components/shared/building-map/floor-node";
 import { MapActionsContext } from "#/components/shared/building-map/map-actions";
 import type { MapActions } from "#/components/shared/building-map/map-actions";
 import { StubNode } from "#/components/shared/building-map/stub-node";
+import { TrafficEdge } from "#/components/shared/building-map/traffic-edge";
 import { useTheme } from "#/hooks/use-theme";
 import type { MapSnapshot, SavePositionsInput } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
@@ -24,6 +25,7 @@ import { m } from "#/paraglide/messages";
 /*===== Building Map =====*/
 
 const NODE_TYPES = { floor: FloorNode, device: DeviceNode, stub: StubNode };
+const EDGE_TYPES = { traffic: TrafficEdge };
 const FIT_VIEW = { padding: 0.05 };
 
 /** Where an admin left the floors and devices, in the shape `map.savePositions` takes. */
@@ -59,6 +61,7 @@ function Canvas({
   editing,
   onOpenDevice,
   onOpenBuilding,
+  onOpenLink,
   onLayoutChange,
   kiosk = false,
 }: BuildingMapProps) {
@@ -89,7 +92,10 @@ function Canvas({
     return () => window.removeEventListener("resize", refit);
   }, [kiosk, fitView]);
 
-  const actions = useMemo(() => ({ editing, onOpenDevice, onOpenBuilding }), [editing, onOpenDevice, onOpenBuilding]);
+  const actions = useMemo(
+    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink }),
+    [editing, onOpenDevice, onOpenBuilding, onOpenLink],
+  );
 
   return (
     <MapActionsContext value={actions}>
@@ -98,6 +104,7 @@ function Canvas({
           nodes={nodes}
           edges={graph.edges}
           nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
           onNodesChange={onNodesChange}
           colorMode={theme ?? "light"}
           connectionMode={ConnectionMode.Loose}

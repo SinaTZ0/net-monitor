@@ -24,9 +24,9 @@ export function FloorNode({ data }: NodeProps<FloorNodeType>) {
       {/*===== Halves =====*/}
       {isFloor && (
         <>
-          <div aria-hidden className="absolute inset-y-6 start-1/2 border-s border-dashed border-foreground/25" />
-          <span className="absolute start-3 top-2 text-caption text-muted-foreground">{m.map_side_south()}</span>
-          <span className="absolute end-3 top-2 text-caption text-muted-foreground">{m.map_side_north()}</span>
+          <div aria-hidden className="absolute inset-y-6 inset-s-1/2 border-s border-dashed border-foreground/25" />
+          <span className="absolute inset-s-3 top-2 text-caption text-muted-foreground">{m.map_side_south()}</span>
+          <span className="absolute inset-e-3 top-2 text-caption text-muted-foreground">{m.map_side_north()}</span>
         </>
       )}
     </div>

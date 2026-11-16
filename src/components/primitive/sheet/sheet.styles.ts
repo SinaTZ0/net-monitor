@@ -28,6 +28,9 @@ const twContentStyles = defineStyles({
     "data-[side=start]:inset-y-0 data-[side=start]:inset-s-0 data-[side=start]:h-full data-[side=start]:w-[min(88vw,24rem)] data-[side=start]:border-e data-[side=start]:data-ending-style:translate-x-10 data-[side=start]:data-starting-style:translate-x-10 ltr:data-[side=start]:data-ending-style:-translate-x-10 ltr:data-[side=start]:data-starting-style:-translate-x-10",
   stateEnd:
     "data-[side=end]:inset-y-0 data-[side=end]:inset-e-0 data-[side=end]:h-full data-[side=end]:w-[min(88vw,24rem)] data-[side=end]:border-s data-[side=end]:data-ending-style:-translate-x-10 data-[side=end]:data-starting-style:-translate-x-10 ltr:data-[side=end]:data-ending-style:translate-x-10 ltr:data-[side=end]:data-starting-style:translate-x-10",
+  // `size="wide"`: room for a chart beside the page (the map's link sheet).
+  geometryWide:
+    "data-[size=wide]:data-[side=end]:w-[min(96vw,44rem)] data-[size=wide]:data-[side=start]:w-[min(96vw,44rem)]",
   motion: "motion-reduce:transition-none",
 });
 
