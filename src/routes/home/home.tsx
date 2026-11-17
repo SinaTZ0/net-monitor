@@ -1,9 +1,28 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, ArrowLeftRightIcon, CircleCheckIcon, TriangleAlertIcon, WifiIcon } from "lucide-react";
+import { useState } from "react";
+import {
+  ArrowLeftIcon,
+  ArrowLeftRightIcon,
+  CircleCheckIcon,
+  EllipsisVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  WifiIcon,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { Button } from "#/components/primitive/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "#/components/primitive/dropdown-menu/dropdown-menu";
 import { StaleBanner } from "#/components/shared/collector-status/collector-status";
 import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { PageHeader } from "#/components/shared/page-header/page-header";
@@ -17,6 +36,10 @@ import { pageMeta } from "#/lib/seo";
 import type { CollectorStatus } from "#/orpc/collector/contract";
 import type { Campus, StateCounts } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
+import { BuildingSheet } from "#/routes/home/components/building-sheet";
+import type { BuildingSheetState } from "#/routes/home/components/building-sheet";
+import { RemoveBuildingDialog } from "#/routes/home/components/remove-building-dialog";
+import type { RemoveBuildingState } from "#/routes/home/components/remove-building-dialog";
 
 /*===== Route =====*/
 // The campus view (PLAN.md 3.7): each building's health in numbers, and the links between the buildings. A building
@@ -55,26 +78,59 @@ function healthText(counts: StateCounts): string {
 function CampusPage() {
   const { data: campus } = useSuspenseQuery(campusQuery());
   const { data: status } = useSuspenseQuery(collectorStatusQuery());
+  const { viewer } = Route.useRouteContext();
+  const admin = viewer.role === "admin";
+
+  /*------ Building Actions ------*/
+  const [sheet, setSheet] = useState<BuildingSheetState>(null);
+  const [removing, setRemoving] = useState<RemoveBuildingState>(null);
+  const actions: BuildingActions | undefined = admin
+    ? {
+        onRename: (building) => setSheet({ kind: "rename", buildingId: building.id, name: building.name }),
+        onRemove: (building) =>
+          setRemoving({
+            buildingId: building.id,
+            name: building.name,
+            devices: total(building.switches) + total(building.aps),
+          }),
+      }
+    : undefined;
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
-      <PageHeader kicker={m.section_monitor()} title={m.campus_title()} hint={m.campus_hint()} />
+      <PageHeader
+        kicker={m.section_monitor()}
+        title={m.campus_title()}
+        hint={m.campus_hint()}
+        actions={
+          admin && (
+            <Button variant="outline" onClick={() => setSheet({ kind: "add" })}>
+              <PlusIcon data-icon="inline-start" />
+              {m.building_add()}
+            </Button>
+          )
+        }
+      />
       <StaleBanner status={status} />
       <CampusReadouts campus={campus} status={status} />
 
       {campus.buildings.length === 0 ? (
-        <p className="text-body-lg text-muted-foreground">{m.campus_empty()}</p>
+        <p className="text-body-lg text-muted-foreground">{admin ? m.campus_empty_admin() : m.campus_empty()}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {campus.buildings.map((building) => (
-            <li key={building.id}>
+            <li key={building.id} className="relative">
               <BuildingCard building={building} />
+              {actions && <BuildingMenu building={building} actions={actions} />}
             </li>
           ))}
         </ul>
       )}
 
       {campus.links.length > 0 && <BuildingLinks campus={campus} />}
+
+      <BuildingSheet state={sheet} onClose={() => setSheet(null)} />
+      <RemoveBuildingDialog state={removing} onClose={() => setRemoving(null)} />
     </section>
   );
 }
@@ -146,6 +202,42 @@ function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/*===== Building Menu =====*/
+type CampusBuilding = Campus["buildings"][number];
+type BuildingActions = {
+  onRename: (building: CampusBuilding) => void;
+  onRemove: (building: CampusBuilding) => void;
+};
+
+/**
+ * An admin's rename and delete for a building. Beside the card, over its bottom corner, not inside it: the card is a
+ * link, and a button inside a link is neither valid nor reachable.
+ */
+function BuildingMenu({ building, actions }: { building: CampusBuilding; actions: BuildingActions }) {
+  return (
+    <div className="absolute end-3 bottom-3">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label={m.building_actions({ name: building.name })} />}
+        >
+          <EllipsisVerticalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={() => actions.onRename(building)}>
+            <PencilIcon />
+            {m.building_rename()}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => actions.onRemove(building)}>
+            <Trash2Icon />
+            {m.building_remove()}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 

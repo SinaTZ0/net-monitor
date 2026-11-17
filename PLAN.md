@@ -330,6 +330,11 @@ partitions on `traffic_5m` only if it grows past ~100M rows).
 The diagram can be wrong and the second building has none, so links are not typed in by hand. They come from the
 switches.
 
+Buildings and floors don't need the topology file (2026-11-17): an admin adds, renames and deletes buildings on the
+campus page and a building's floors in its map's arrange mode (`building.*` procedures). A building with devices
+can't be deleted; a deleted floor's devices stay in the building, off the map, in the devices panel. The topology file
+is an optional import on top: its seed matches buildings and floors by name, so it merges with what was made by hand.
+
 - **Phase 0: one-off discovery script** (`scripts/discover/`, read-only, runs before anything is configured on the
   switches). It SSHes in with the existing admin account and runs only `show` commands: `show version`,
   `show cdp neighbors detail`, `show interfaces status`, `show interfaces description`, `show ip interface brief`. It

@@ -1,4 +1,12 @@
 import { availabilityRangeProcedure } from "#/orpc/availability/procedure";
+import {
+  buildingCreateAreaProcedure,
+  buildingCreateProcedure,
+  buildingRemoveAreaProcedure,
+  buildingRemoveProcedure,
+  buildingRenameProcedure,
+  buildingUpdateAreaProcedure,
+} from "#/orpc/building/procedure";
 import { collectorStatusProcedure } from "#/orpc/collector/procedure";
 import {
   configDevicesProcedure,
@@ -59,6 +67,14 @@ export const router = implementer.router({
     status: collectorStatusProcedure,
   },
   availability: { range: availabilityRangeProcedure },
+  building: {
+    create: buildingCreateProcedure,
+    rename: buildingRenameProcedure,
+    remove: buildingRemoveProcedure,
+    createArea: buildingCreateAreaProcedure,
+    updateArea: buildingUpdateAreaProcedure,
+    removeArea: buildingRemoveAreaProcedure,
+  },
   config: {
     devices: configDevicesProcedure,
     overview: configOverviewProcedure,

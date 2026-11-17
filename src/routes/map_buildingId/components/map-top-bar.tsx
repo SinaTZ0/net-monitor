@@ -1,7 +1,15 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { EyeOffIcon, LayoutDashboardIcon, LightbulbIcon, MoveIcon, TriangleAlertIcon, WifiIcon } from "lucide-react";
-import { useAtom, useStore } from "jotai";
+import {
+  EyeOffIcon,
+  LayersIcon,
+  LayoutDashboardIcon,
+  LightbulbIcon,
+  MoveIcon,
+  TriangleAlertIcon,
+  WifiIcon,
+} from "lucide-react";
+import { useAtom, useSetAtom, useStore } from "jotai";
 import type { ReactElement, ReactNode } from "react";
 
 import { Badge } from "#/components/primitive/badge/badge";
@@ -18,7 +26,7 @@ import { formatNumber } from "#/lib/locale";
 import { DEVICE_STATES } from "#/lib/network-constants";
 import { orpc } from "#/orpc/client";
 import { m } from "#/paraglide/messages";
-import { mapEditingAtom, mapLayoutAtom } from "#/routes/map_buildingId/edit-state";
+import { mapEditingAtom, mapFloorSheetAtom, mapLayoutAtom } from "#/routes/map_buildingId/edit-state";
 
 /*===== Map Top Bar =====*/
 // The building map's tools, in the site's top bar (the route's `staticData.topBar`), so the canvas below gets the
@@ -41,6 +49,7 @@ export function MapTopBar(): ReactNode {
   const { data: snapshot } = useSuspenseQuery(mapSnapshotQuery(buildingId));
   const { data: status } = useSuspenseQuery(collectorStatusQuery());
   const [editing, setEditing] = useAtom(mapEditingAtom);
+  const setFloorSheet = useSetAtom(mapFloorSheetAtom);
 
   const setFilter = (filter: "aps" | "problems", value: boolean) =>
     navigate({ search: (prev) => ({ ...prev, [filter]: value }), replace: true });
@@ -126,6 +135,13 @@ export function MapTopBar(): ReactNode {
         <MapHint text={editing ? m.map_edit_hint() : m.map_hint()} />
         {editing ? (
           <>
+            {/* Stored at once, not with the arrangement: the new floor appears ready to drag and resize. */}
+            <ToolButton
+              label={m.floor_add()}
+              icon={<LayersIcon data-icon="inline-start" />}
+              button={<Button variant="ghost" size="sm" disabled={save.isPending} />}
+              onClick={() => setFloorSheet({ kind: "add" })}
+            />
             <Button variant="outline" size="sm" disabled={save.isPending} onClick={() => setEditing(false)}>
               {m.map_edit_cancel()}
             </Button>

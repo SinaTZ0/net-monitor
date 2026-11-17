@@ -2,8 +2,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute, notFound, stripSearchParams } from "@tanstack/react-router";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { LayersIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { BuildingMapCanvas } from "#/components/shared/building-map/building-map";
 import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
@@ -14,10 +16,17 @@ import { pageMeta } from "#/lib/seo";
 import { m } from "#/paraglide/messages";
 import { DeviceSheet } from "#/routes/map_buildingId/components/device-sheet";
 import { DevicesPanel } from "#/routes/map_buildingId/components/devices-panel";
+import { FloorSheet } from "#/routes/map_buildingId/components/floor-sheet";
 import { LinkSheet } from "#/routes/map_buildingId/components/link-sheet";
 import { MapLegend } from "#/routes/map_buildingId/components/map-legend";
 import { MapTopBar } from "#/routes/map_buildingId/components/map-top-bar";
-import { mapEditingAtom, mapLayoutAtom, mapPlacementsAtom, placeDeviceAtom } from "#/routes/map_buildingId/edit-state";
+import {
+  mapEditingAtom,
+  mapFloorSheetAtom,
+  mapLayoutAtom,
+  mapPlacementsAtom,
+  placeDeviceAtom,
+} from "#/routes/map_buildingId/edit-state";
 import { linkSeriesQuery } from "#/routes/map_buildingId/queries";
 import { mapSearchDefaults, mapSearchSchema } from "#/routes/map_buildingId/search-params";
 
@@ -92,14 +101,23 @@ function BuildingMapPage() {
   const placements = useAtomValue(mapPlacementsAtom);
   const placeDevice = useSetAtom(placeDeviceAtom);
   const [adding, setAdding] = useState(false);
+  const [floorSheet, setFloorSheet] = useAtom(mapFloorSheetAtom);
+  const editArea = useCallback((areaId: number) => setFloorSheet({ kind: "edit", areaId }), [setFloorSheet]);
+  const { viewer } = Route.useRouteContext();
+  // A new building's map: nothing to draw until it has a floor or a device.
+  const empty = snapshot.areas.length === 0 && !snapshot.devices.some((device) => device.buildingId === buildingId);
   // Arranging is for the building on screen: another building, or another page, starts out of it.
   useEffect(() => {
     setEditing(false);
     setLayout(null);
-    return () => setEditing(false);
+    setFloorSheet(null);
+    return () => {
+      setEditing(false);
+      setFloorSheet(null);
+    };
     // `buildingId` isn't read, it is the trigger: each building starts out of arrange mode.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [buildingId, setEditing, setLayout]);
+  }, [buildingId, setEditing, setLayout, setFloorSheet]);
 
   return (
     // As tall as the window below the top bar: the panel, and in it the canvas, take whatever height is left. One
@@ -129,12 +147,29 @@ function BuildingMapPage() {
                     onOpenDevice={openDevice}
                     onOpenBuilding={openBuilding}
                     onOpenLink={openLink}
+                    onEditArea={editArea}
                     onLayoutChange={setLayout}
                     placements={placements}
                     onPlace={placeDevice}
                   />
                 </ClientOnly>
               </div>
+
+              {/*------ Empty Building ------*/}
+              {empty && !editing && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <p className="text-h4">{m.map_empty()}</p>
+                  {viewer.role === "admin" && (
+                    <>
+                      <p className="max-w-sm text-body-sm text-muted-foreground">{m.map_empty_admin()}</p>
+                      <Button onClick={() => setFloorSheet({ kind: "add" })}>
+                        <LayersIcon data-icon="inline-start" />
+                        {m.floor_add()}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             {/*------ Devices ------*/}
@@ -167,6 +202,7 @@ function BuildingMapPage() {
         onRangeChange={(range) => navigate({ search: (prev) => ({ ...prev, range }), replace: true })}
         onClose={() => navigate({ search: (prev) => ({ ...prev, link: undefined, range: undefined }) })}
       />
+      <FloorSheet snapshot={snapshot} state={floorSheet} onClose={() => setFloorSheet(null)} />
       <AddDeviceSheet open={adding} onOpenChange={setAdding} initial={{ buildingId: String(buildingId) }} />
     </ReactFlowProvider>
   );

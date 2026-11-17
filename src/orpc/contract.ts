@@ -1,4 +1,5 @@
 import { availabilityContract } from "#/orpc/availability/contract";
+import { buildingContract } from "#/orpc/building/contract";
 import { collectorContract } from "#/orpc/collector/contract";
 import { configContract } from "#/orpc/config/contract";
 import { deviceContract } from "#/orpc/device/contract";
@@ -16,6 +17,7 @@ import { setupContract } from "#/orpc/setup/contract";
 // Source of truth for the API. The browser client is typed from this, never from the router.
 export const contract = {
   availability: availabilityContract,
+  building: buildingContract,
   collector: collectorContract,
   config: configContract,
   setup: setupContract,

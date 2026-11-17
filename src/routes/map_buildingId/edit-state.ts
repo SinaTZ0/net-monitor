@@ -37,3 +37,10 @@ export const mapEditingAtom = atom(
  * so dragging doesn't re-render the top bar on every frame.
  */
 export const mapLayoutAtom = atom<MapLayout | null>(null);
+
+/*===== Floor Sheet =====*/
+/**
+ * The floor being added or edited, or null when the sheet is closed. An atom because the top bar's "Add floor" opens
+ * it, and the page, which renders the sheet, is another tree.
+ */
+export const mapFloorSheetAtom = atom<{ kind: "add" } | { kind: "edit"; areaId: number } | null>(null);

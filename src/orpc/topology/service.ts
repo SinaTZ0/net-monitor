@@ -1,4 +1,5 @@
 import type { Database } from "#/db/client.server";
+import { isUniqueViolation } from "#/db/unique-violation";
 import { findTopologyDrift } from "#/orpc/topology/drift";
 import type { TopologyDrift } from "#/orpc/topology/contract";
 import {
@@ -42,12 +43,6 @@ export async function readTopologyDrift({
 
 /*===== Accept =====*/
 type AcceptResult = { kind: "success" } | { kind: "not-found" } | { kind: "conflict" };
-
-/** Postgres's unique violation: another link already has that end. */
-const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" && error !== null && "cause" in error
-    ? (error.cause as { code?: string } | undefined)?.code === "23505"
-    : (error as { code?: string } | null)?.code === "23505";
 
 /**
  * Applies a difference's change, worked out again from the current state: what the admin saw may have changed since,

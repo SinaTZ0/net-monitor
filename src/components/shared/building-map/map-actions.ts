@@ -11,6 +11,8 @@ export type MapActions = {
   onOpenBuilding: (buildingId: number) => void;
   /** Opens a link's traffic chart. Without it (the wall screen), a link's label is text, not a button. */
   onOpenLink?: (linkId: number) => void;
+  /** In edit mode, a floor's name opens its details (rename, level, delete). Without it the name is text. */
+  onEditArea?: (areaId: number) => void;
 };
 
 export const MapActionsContext = createContext<MapActions>({

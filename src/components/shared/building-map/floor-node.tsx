@@ -1,27 +1,45 @@
 import { NodeResizer } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
+import { PencilIcon } from "lucide-react";
 
 import type { FloorNode as FloorNodeType } from "#/components/shared/building-map/build-map-graph";
 import { useMapActions } from "#/components/shared/building-map/map-actions";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
 /*===== Floor Node =====*/
 /**
  * A floor's box, with its name on the top edge like the diagram, and its south (left) and north (right) halves. An
- * "outside" area is a plain box. In edit mode it drags with everything on it, and resizes from its corners.
+ * "outside" area is a plain box. In edit mode it drags with everything on it, resizes from its corners, and its name
+ * opens its details.
  */
 export function FloorNode({ data }: NodeProps<FloorNodeType>) {
-  const { editing } = useMapActions();
+  const { editing, onEditArea } = useMapActions();
   const isFloor = data.kind === "floor";
+  const nameClasses = "rounded-sm border border-foreground/20 bg-card px-4 text-h4 text-foreground ltr:tracking-wide";
 
   return (
     <div className="map-floor relative size-full rounded-md border border-foreground/20 bg-card/70">
       <NodeResizer isVisible={editing} minWidth={300} minHeight={120} color="var(--ring)" />
       {/*===== Name =====*/}
       <div className="absolute inset-x-0 top-0 flex -translate-y-1/2 justify-center">
-        <span className="rounded-sm border border-foreground/20 bg-card px-4 text-h4 text-foreground ltr:tracking-wide">
-          {data.name}
-        </span>
+        {editing && onEditArea ? (
+          // `nodrag`: a press on the name opens the floor instead of starting a drag of it.
+          <button
+            type="button"
+            className={cn(
+              nameClasses,
+              "nodrag flex items-center gap-2 outline-none hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            )}
+            aria-label={m.floor_edit_label({ name: data.name })}
+            onClick={() => onEditArea(data.areaId)}
+          >
+            {data.name}
+            <PencilIcon aria-hidden className="size-4 text-muted-foreground" />
+          </button>
+        ) : (
+          <span className={nameClasses}>{data.name}</span>
+        )}
       </div>
       {/*===== Halves =====*/}
       {isFloor && (

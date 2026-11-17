@@ -154,7 +154,7 @@
   "map_filter_aps": "اکسس‌پوینت‌ها",
   "map_filter_problems": "فقط مشکل‌ها",
   "map_edit_start": "چیدمان",
-  "map_edit_hint": "دستگاه‌ها و طبقه‌ها را بکشید؛ اندازهٔ طبقه از گوشه‌هایش عوض می‌شود. دستگاه‌های بیرون از نقشه در فهرست کنار آن‌اند.",
+  "map_edit_hint": "دستگاه‌ها و طبقه‌ها را بکشید؛ اندازهٔ طبقه از گوشه‌هایش عوض می‌شود و با زدن روی نامش می‌توانید نام آن را عوض یا حذفش کنید. دستگاه‌های بیرون از نقشه در فهرست کنار آن‌اند.",
   "map_edit_cancel": "انصراف",
   "map_edit_save": "ذخیرهٔ چیدمان",
   "map_saved": "چیدمان ذخیره شد.",
@@ -1002,5 +1002,104 @@
   "setup_group_badge_saved": "ذخیره شد",
   "setup_group_badge_save_failed": "ذخیره نشد",
   "setup_group_show_plan": "نمایش برنامه",
-  "setup_group_show_steps": "نمایش مراحل"
+  "setup_group_show_steps": "نمایش مراحل",
+  "place_error_name_required": "یک نام بنویسید.",
+  "place_error_name_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} نویسه."
+      }
+    }
+  ],
+  "place_failed": "ذخیره نشد. دوباره امتحان کنید.",
+  "building_error_name_taken": "ساختمان دیگری همین نام را دارد.",
+  "building_error_in_use": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "هنوز {countText} دستگاه دارد. اول آن‌ها را در صفحهٔ دستگاه‌ها به ساختمان دیگری ببرید یا حذف کنید تا سابقه‌شان از دست نرود."
+      }
+    }
+  ],
+  "building_add": "افزودن ساختمان",
+  "building_add_title": "افزودن ساختمان",
+  "building_add_description": "بعد نقشهٔ خالی آن باز می‌شود: طبقه‌هایش را آنجا اضافه کنید، سپس دستگاه‌هایش را.",
+  "building_add_submit": "افزودن ساختمان",
+  "building_added": "ساختمان اضافه شد",
+  "building_field_name": "نام",
+  "building_actions": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "کارهای {name}"
+      }
+    }
+  ],
+  "building_rename": "تغییر نام",
+  "building_rename_title": "تغییر نام ساختمان",
+  "building_rename_description": "نام تازه در صفحهٔ ساختمان‌ها، نقشهٔ آن و همهٔ فهرست‌ها دیده می‌شود.",
+  "building_rename_submit": "ذخیره",
+  "building_renamed": "نام ساختمان عوض شد",
+  "building_remove": "حذف",
+  "building_remove_title": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "{name} حذف شود؟"
+      }
+    }
+  ],
+  "building_remove_body": "نقشه و طبقه‌هایش هم حذف می‌شوند. این کار برگشت ندارد.",
+  "building_remove_confirm": "حذف ساختمان",
+  "building_remove_open_devices": "رفتن به صفحهٔ دستگاه‌ها",
+  "building_removed": "ساختمان حذف شد",
+  "campus_empty_admin": "هنوز ساختمانی ثبت نشده است. اولی را اضافه کنید، سپس طبقه‌هایش را روی نقشهٔ آن.",
+  "floor_error_name_taken": "طبقهٔ دیگری در این ساختمان همین نام را دارد.",
+  "floor_error_level": "یک عدد صحیح بنویسید، مثلاً ۰ برای همکف.",
+  "floor_add": "افزودن طبقه",
+  "floor_add_title": "افزودن طبقه",
+  "floor_add_description": "همان لحظه روی نقشه می‌آید. جابه‌جایش کنید و اندازه‌اش را تنظیم کنید، سپس چیدمان را ذخیره کنید.",
+  "floor_add_submit": "افزودن طبقه",
+  "floor_added": "طبقه اضافه شد",
+  "floor_edit_label": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "ویرایش {name}"
+      }
+    }
+  ],
+  "floor_edit_title": "ویرایش طبقه",
+  "floor_edit_description": "نامش را عوض کنید یا ترازش را. جایش روی نقشه همان می‌ماند.",
+  "floor_save": "ذخیره",
+  "floor_saved": "طبقه ذخیره شد",
+  "floor_field_name": "نام",
+  "floor_field_level": "تراز",
+  "floor_field_level_hint": "طبقه‌های بالاتر عدد بزرگ‌تری دارند: همکف ۰، طبقهٔ اول ۱، زیرزمین ‎−۱. فهرست‌ها طبقه‌ها را به همین ترتیب نشان می‌دهند.",
+  "floor_field_kind": "نوع",
+  "floor_kind_floor": "طبقه",
+  "floor_kind_outside": "بیرون ساختمان",
+  "floor_remove": "حذف طبقه",
+  "floor_remove_title": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "{name} حذف شود؟"
+      }
+    }
+  ],
+  "floor_remove_body": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاهِ روی آن در ساختمان می‌مانند و در فهرست دستگاه‌های کنار نقشه منتظر می‌شوند تا روی طبقهٔ دیگری بکشیدشان."
+      }
+    }
+  ],
+  "floor_remove_body_empty": "دستگاهی روی آن نیست.",
+  "floor_remove_confirm": "حذف طبقه",
+  "floor_removed": "طبقه حذف شد",
+  "map_empty": "این ساختمان هنوز طبقه‌ای ندارد.",
+  "map_empty_admin": "اولین طبقه‌اش را اضافه کنید، سپس دستگاه‌ها را اضافه کنید و روی آن بکشید."
 }

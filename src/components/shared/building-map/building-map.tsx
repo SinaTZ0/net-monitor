@@ -85,6 +85,7 @@ export function BuildingMapCanvas({
   onOpenDevice,
   onOpenBuilding,
   onOpenLink,
+  onEditArea,
   onLayoutChange,
   placements = NO_PLACEMENTS,
   onPlace,
@@ -193,8 +194,8 @@ export function BuildingMapCanvas({
   }, [kiosk, fitView]);
 
   const actions = useMemo(
-    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink }),
-    [editing, onOpenDevice, onOpenBuilding, onOpenLink],
+    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea }),
+    [editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea],
   );
 
   return (

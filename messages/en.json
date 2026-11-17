@@ -154,7 +154,7 @@
   "map_filter_aps": "Access points",
   "map_filter_problems": "Problems only",
   "map_edit_start": "Arrange",
-  "map_edit_hint": "Drag devices and floors; resize a floor from its corners. Devices not on the map are in the list beside it.",
+  "map_edit_hint": "Drag devices and floors; resize a floor from its corners, and click its name to rename or delete it. Devices not on the map are in the list beside it.",
   "map_edit_cancel": "Cancel",
   "map_edit_save": "Save layout",
   "map_saved": "Layout saved.",
@@ -1002,5 +1002,104 @@
   "setup_group_badge_saved": "Saved",
   "setup_group_badge_save_failed": "Save failed",
   "setup_group_show_plan": "Show the plan",
-  "setup_group_show_steps": "Show the steps"
+  "setup_group_show_steps": "Show the steps",
+  "place_error_name_required": "Enter a name.",
+  "place_error_name_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} characters."
+      }
+    }
+  ],
+  "place_failed": "Couldn't save. Try again.",
+  "building_error_name_taken": "Another building has this name.",
+  "building_error_in_use": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Devices still in it: {countText}. Move them to another building or remove them on the devices page first, so their history isn't lost."
+      }
+    }
+  ],
+  "building_add": "Add building",
+  "building_add_title": "Add a building",
+  "building_add_description": "Its map opens next, empty: add its floors there, then its devices.",
+  "building_add_submit": "Add building",
+  "building_added": "Building added",
+  "building_field_name": "Name",
+  "building_actions": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "Actions for {name}"
+      }
+    }
+  ],
+  "building_rename": "Rename",
+  "building_rename_title": "Rename the building",
+  "building_rename_description": "The new name shows on the campus page, its map and every list.",
+  "building_rename_submit": "Save",
+  "building_renamed": "Building renamed",
+  "building_remove": "Delete",
+  "building_remove_title": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "Delete {name}?"
+      }
+    }
+  ],
+  "building_remove_body": "Its map and floors are deleted with it. This can't be undone.",
+  "building_remove_confirm": "Delete building",
+  "building_remove_open_devices": "Open the devices page",
+  "building_removed": "Building deleted",
+  "campus_empty_admin": "No buildings yet. Add the first one, then its floors on its map.",
+  "floor_error_name_taken": "Another floor of this building has this name.",
+  "floor_error_level": "Enter a whole number, such as 0 for the ground floor.",
+  "floor_add": "Add floor",
+  "floor_add_title": "Add a floor",
+  "floor_add_description": "It appears on the map at once. Drag it and resize it, then save the arrangement.",
+  "floor_add_submit": "Add floor",
+  "floor_added": "Floor added",
+  "floor_edit_label": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "Edit floor {name}"
+      }
+    }
+  ],
+  "floor_edit_title": "Edit floor",
+  "floor_edit_description": "Rename it or change its level. Where it sits on the map stays as it is.",
+  "floor_save": "Save",
+  "floor_saved": "Floor saved",
+  "floor_field_name": "Name",
+  "floor_field_level": "Level",
+  "floor_field_level_hint": "Higher floors get higher numbers: ground floor 0, first floor 1, basement −1. Lists show the floors in this order.",
+  "floor_field_kind": "Kind",
+  "floor_kind_floor": "Floor",
+  "floor_kind_outside": "Outside the building",
+  "floor_remove": "Delete floor",
+  "floor_remove_title": [
+    {
+      "declarations": ["input name"],
+      "match": {
+        "": "Delete {name}?"
+      }
+    }
+  ],
+  "floor_remove_body": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Devices on it: {countText}. They stay in the building and wait in the devices panel beside the map, until you drag them onto another floor."
+      }
+    }
+  ],
+  "floor_remove_body_empty": "No devices are on it.",
+  "floor_remove_confirm": "Delete floor",
+  "floor_removed": "Floor deleted",
+  "map_empty": "This building has no floors yet.",
+  "map_empty_admin": "Add its first floor, then add devices and drag them onto it."
 }

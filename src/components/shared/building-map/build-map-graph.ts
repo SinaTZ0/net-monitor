@@ -38,7 +38,7 @@ export type Side = "left" | "right";
 /** A port drawn on a device's edge, where a link's line starts. */
 export type PortHandle = { id: string; label: string; side: Side; offset: number };
 
-export type FloorNodeData = { name: string; kind: AreaKind };
+export type FloorNodeData = { areaId: number; name: string; kind: AreaKind };
 
 export type DeviceNodeData = { device: MapDevice; ports: PortHandle[]; dimmed: boolean };
 
@@ -454,7 +454,7 @@ export function buildMapGraph({
         position: { x: box.x, y: box.y },
         width: box.width,
         height: box.height,
-        data: { name: area.name, kind: area.kind },
+        data: { areaId: area.id, name: area.name, kind: area.kind },
         selectable: false,
         focusable: false,
         zIndex: -1,

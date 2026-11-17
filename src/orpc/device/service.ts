@@ -1,4 +1,5 @@
 import type { Database } from "#/db/client.server";
+import { isUniqueViolation } from "#/db/unique-violation";
 import { issuesToErrorData } from "#/lib/schema-issues";
 import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
@@ -148,12 +149,6 @@ export async function readDeviceFormOptions({ db }: { db: Database }): Promise<D
 }
 
 type CreateDeviceResult = DeviceCreateOutput | { kind: "invalid"; fields: Record<string, string> };
-
-/** Postgres's unique violation: the address was taken between the check and the insert. */
-const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" && error !== null && "cause" in error
-    ? (error.cause as { code?: string } | undefined)?.code === "23505"
-    : (error as { code?: string } | null)?.code === "23505";
 
 /** Field messages for a building, floor or parent that doesn't exist or doesn't fit; empty when they all do. */
 async function checkPlace({
