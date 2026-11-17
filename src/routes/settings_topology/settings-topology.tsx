@@ -14,6 +14,7 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { TopologyFinding } from "#/orpc/topology/contract";
 import { m } from "#/paraglide/messages";
+import { FindingCables } from "#/routes/settings_topology/components/finding-cables";
 
 /*===== Route =====*/
 // The topology check (PLAN.md 3.9): where the switches' CDP disagrees with the links in the database. Nothing on the
@@ -35,7 +36,7 @@ const KIND: Record<TopologyFinding["kind"], { icon: LucideIcon; title: () => str
   silent: { icon: UnplugIcon, title: m.topology_kind_silent },
 };
 
-/** One sentence on what CDP says and what the database says. Also stored as the summary of an ignored one. */
+/** One sentence on what CDP says and what the database says: the summary an ignored one is listed by. */
 function describe(finding: TopologyFinding): string {
   const device = `${finding.device.name} ${finding.localPort ?? ""}`.trim();
   const neighbor = finding.neighbor;
@@ -130,41 +131,47 @@ function TopologyPage() {
           {data.findings.map((finding) => {
             const { icon: Icon, title } = KIND[finding.kind];
             const label = acceptLabel(finding);
-            const summary = describe(finding);
             return (
               <li
                 key={finding.key}
-                className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 shadow-sm ring-1 ring-border"
+                className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-sm ring-1 ring-border sm:p-5"
               >
-                <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <h2 className="text-h4">{title()}</h2>
-                  <p className="text-body-sm text-muted-foreground">{summary}</p>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {label && (
-                    <Button size="sm" disabled={busy} onClick={() => accept.mutate({ key: finding.key })}>
-                      <CheckIcon data-icon="inline-start" />
-                      {label}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+                    <Icon aria-hidden className="size-5" />
+                  </span>
+                  <h2 className="min-w-0 flex-1 text-h4">{title()}</h2>
+                  {/* On a phone the buttons take their own row: beside them a title wraps a word a line. */}
+                  <div className="flex flex-wrap gap-2 max-sm:basis-full">
+                    {label && (
+                      <Button size="sm" disabled={busy} onClick={() => accept.mutate({ key: finding.key })}>
+                        <CheckIcon data-icon="inline-start" />
+                        {label}
+                      </Button>
+                    )}
+                    {/* Once it is a device, this difference turns into its link, to accept. */}
+                    {finding.kind === "unknown" && (
+                      <Link
+                        to="/devices/add"
+                        search={newDeviceFrom(finding)}
+                        className={buttonVariants({ size: "sm" })}
+                      >
+                        <PlusIcon data-icon="inline-start" />
+                        {m.topology_add_device()}
+                      </Link>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => ignore.mutate({ key: finding.key, summary: describe(finding) })}
+                    >
+                      <EyeOffIcon data-icon="inline-start" />
+                      {m.topology_ignore()}
                     </Button>
-                  )}
-                  {/* Once it is a device, this difference turns into its link, to accept. */}
-                  {finding.kind === "unknown" && (
-                    <Link to="/devices/add" search={newDeviceFrom(finding)} className={buttonVariants({ size: "sm" })}>
-                      <PlusIcon data-icon="inline-start" />
-                      {m.topology_add_device()}
-                    </Link>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => ignore.mutate({ key: finding.key, summary })}
-                  >
-                    <EyeOffIcon data-icon="inline-start" />
-                    {m.topology_ignore()}
-                  </Button>
+                  </div>
                 </div>
+                <FindingCables finding={finding} />
               </li>
             );
           })}
