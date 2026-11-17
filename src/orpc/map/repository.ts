@@ -74,6 +74,7 @@ const deviceColumns = {
   name: device.name,
   kind: device.kind,
   mgmtIp: device.mgmtIp,
+  icon: device.icon,
   buildingId: device.buildingId,
   areaId: device.areaId,
   side: device.side,

@@ -4,7 +4,8 @@ import type { Database } from "#/db/client.server";
 import { env } from "#/env.server";
 import { settleEach } from "#/lib/concurrency";
 import { createLogger } from "#/lib/logger.server";
-import type { DeviceKind } from "#/lib/network-constants";
+import { SETUP_STAGES } from "#/lib/network-constants";
+import type { DeviceKind, SetupStage } from "#/lib/network-constants";
 import { findFetchStatus, findVersion } from "#/orpc/config/repository";
 import { archiveAccount, fetchAndStoreConfig, targetOf } from "#/orpc/config/service";
 import { ConfigFetchError, execOnce, fetchSwitchConfig, openShell } from "#/orpc/config/ssh.server";
@@ -16,11 +17,13 @@ import { activateDevice, countSyslogSince, findSetupDevice, saveDeviceFacts } fr
 import {
   managementInterface,
   parseAccessList,
+  parseCdpDetail,
   parseShowVersion,
   parseSnmpUsers,
   refusalOf,
 } from "#/orpc/setup/switch-text";
 import type { SnmpUser, SwitchFacts } from "#/orpc/setup/switch-text";
+import { saveCdpNeighbors } from "#/orpc/topology/repository";
 import { m } from "#/paraglide/messages";
 import { waitForSimSsh } from "#/sim/ssh-target";
 
@@ -66,7 +69,9 @@ export function readSetupSettings() {
 
 export async function readSetupDevice({ db, deviceId }: { db: Database; deviceId: number }) {
   const found = await findSetupDevice({ db, deviceId });
-  return found ? { settings: settingsView(), device: { ...found, kind: found.kind as DeviceKind } } : null;
+  if (!found) return null;
+  const setupStage = SETUP_STAGES.includes(found.setupStage as SetupStage) ? (found.setupStage as SetupStage) : null;
+  return { settings: settingsView(), device: { ...found, kind: found.kind as DeviceKind, setupStage } };
 }
 
 /*===== Preparing =====*/
@@ -571,6 +576,41 @@ export async function activateWithMonitorAccount({
   const snmp = environment.snmp !== null && !missing.includes("snmp") && !missing.includes("access");
   const found = await activateDevice({ db, deviceId, snmp, missing });
   return found ? { kind: "ready", missing } : { kind: "not-found" };
+}
+
+/*===== CDP Over SSH =====*/
+/**
+ * Reads the switch's `show cdp neighbors detail` with the monitor's account and stores its neighbours as the collector's
+ * SNMP read does, so the network tree places a just-added switch before its first SNMP poll.
+ *
+ * @returns How many neighbours were stored, or the SSH side's reason it couldn't read them.
+ */
+export async function readCdpOverSsh({
+  db,
+  deviceId,
+  account,
+}: {
+  db: Database;
+  deviceId: number;
+  account: SshCredentials;
+}): Promise<{ kind: "read"; count: number } | { kind: "failed"; reason: string } | { kind: "not-found" }> {
+  const found = await findSetupDevice({ db, deviceId });
+  if (!found) return { kind: "not-found" };
+  const status = await findFetchStatus({ db, deviceId });
+  try {
+    const { output } = await execOnce({
+      target: targetOf(found),
+      credentials: account,
+      command: "show cdp neighbors detail",
+      hostKey: status?.hostKey ?? null,
+    });
+    const now = new Date();
+    const rows = parseCdpDetail(output).map((entry) => ({ ...entry, deviceId, lastSeenAt: now }));
+    await saveCdpNeighbors({ db, rows });
+    return { kind: "read", count: rows.length };
+  } catch (error) {
+    return { kind: "failed", reason: reasonOf(error) };
+  }
 }
 
 /*===== Checking Several =====*/

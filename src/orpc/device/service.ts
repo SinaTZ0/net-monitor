@@ -1,15 +1,18 @@
 import type { Database } from "#/db/client.server";
 import { isUniqueViolation } from "#/db/unique-violation";
 import { issuesToErrorData } from "#/lib/schema-issues";
-import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
-import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
+import { DEVICE_KINDS, SETUP_STAGES, kindNeedsSetup, knownIcon } from "#/lib/network-constants";
+import type { DeviceKind, DeviceSide, DeviceState, EventType, SetupStage } from "#/lib/network-constants";
 import { limiter, settleEach } from "#/lib/concurrency";
 import { createLogger } from "#/lib/logger.server";
 import { archiveAccount } from "#/orpc/config/service";
 import type { SshCredentials } from "#/orpc/config/ssh.server";
 import { addressesBetween } from "#/orpc/device/address-range";
 import type {
+  DeviceAddOtherInput,
   DeviceAddRangeInput,
+  DeviceAddSwitchInput,
+  DeviceAddSwitchOutput,
   DeviceCreateInput,
   DeviceCreateOutput,
   DeviceDetail,
@@ -30,7 +33,6 @@ import {
   deviceExists,
   findDeviceByIp,
   findDevicesByIps,
-  findParents,
   findDeviceLinks,
   findDeviceNames,
   findDeviceRows,
@@ -39,17 +41,16 @@ import {
   findFormOptions,
   findPorts,
   findRecentEvents,
-  findUpstreamDevices,
   insertDevice,
   updateDeviceFields,
   updatePlacement,
+  updateSetupStage,
 } from "#/orpc/device/repository";
-import { devicesBelow, upstreamChoices } from "#/orpc/device/upstream";
 import { addressRangeSchema, deviceFieldsSchema } from "#/orpc/device/validation";
 import { recordEvents } from "#/orpc/event/record.server";
-import { findCurrentNeighbors } from "#/orpc/topology/repository";
 import { isSetupSection } from "#/orpc/setup/plan";
-import { activateWithMonitorAccount } from "#/orpc/setup/service";
+import { activateWithMonitorAccount, readCdpOverSsh } from "#/orpc/setup/service";
+import { applyNetworkTree } from "#/orpc/topology/service";
 import { m } from "#/paraglide/messages";
 
 const log = createLogger("device");
@@ -109,6 +110,8 @@ export async function readDeviceDetail({
         ...device,
         kind: device.kind as DeviceKind,
         side: device.side as DeviceSide | null,
+        icon: knownIcon(device.icon),
+        setupStage: knownStage(device.setupStage),
         state: (device.state ?? "unknown") as DeviceState,
         since: device.since ?? null,
         rttMs: device.rttMs ?? null,
@@ -127,6 +130,10 @@ export async function readDeviceDetail({
 const knownKind = (kind: string): DeviceKind =>
   DEVICE_KINDS.includes(kind as DeviceKind) ? (kind as DeviceKind) : "other";
 
+/** A stored add-flow stage the app knows; anything else counts as finished. */
+const knownStage = (stage: string | null): SetupStage | null =>
+  SETUP_STAGES.includes(stage as SetupStage) ? (stage as SetupStage) : null;
+
 /** Every device's ID, name and kind, by name. */
 export async function listDevices({ db }: { db: Database }) {
   const rows = await findDeviceNames({ db });
@@ -141,6 +148,8 @@ export async function listDeviceRows({ db }: { db: Database }) {
     kind: knownKind(row.kind),
     state: (row.state ?? "unknown") as DeviceState,
     missing: (row.missing ?? []).filter(isSetupSection),
+    setupStage: knownStage(row.setupStage),
+    icon: knownIcon(row.icon),
   }));
 }
 
@@ -266,6 +275,202 @@ export async function createDevice({
   return { kind: "not-ready", cause: "off", reason: "" };
 }
 
+/*===== The Add Flow: a Switch =====*/
+/**
+ * Models that are usually a campus or building core: a chassis, or a stackable that routes. Only a first guess: the
+ * admin confirms the kind in the flow's second stage.
+ */
+const CORE_MODEL = /WS-C4[59]\d{2}|C9[45]\d{2}|WS-C3[78][57]0|WS-C6[58]\d{2}|C68\d{2}|N[3-9]K-/i;
+
+export const guessSwitchKind = (model: string | null): "switch" | "core" =>
+  model && CORE_MODEL.test(model) ? "core" : "switch";
+
+/** Field messages for a building that doesn't exist; empty without one or when it does. */
+async function checkBuilding({
+  db,
+  buildingId,
+}: {
+  db: Database;
+  buildingId: number | null;
+}): Promise<Record<string, string>> {
+  if (buildingId === null || (await buildingExists({ db, buildingId }))) return {};
+  return { buildingId: m.device_error_building() };
+}
+
+/**
+ * The add flow's first stage (`device.addSwitch`). The monitor signs in at the address with its own account and reads
+ * `show version`; the switch is stored named by its hostname, its kind guessed from its model, unfinished (stage
+ * `kind`). Then the monitor signs in by the row as `activateWithMonitorAccount` does (backing the config up, pinning
+ * the host key, finding the template's sections it lacks), reads its CDP over SSH, and the network tree runs. When the
+ * sign-in by the row fails, the row goes again.
+ *
+ * @param identify Replaces the first look at the address (tests).
+ * @param activate Replaces the monitor's sign-in by the row (tests).
+ * @param readCdp Replaces the CDP read over SSH (tests).
+ * @returns `invalid` with per-field messages: an address that isn't one or is another device's, a building that
+ * doesn't exist. `unfinished` when an unfinished switch already has the address.
+ */
+export async function addSwitch({
+  db,
+  input,
+  account = archiveAccount(),
+  identify = identifySwitch,
+  activate = activateWithMonitorAccount,
+  readCdp = readCdpOverSsh,
+}: {
+  db: Database;
+  input: DeviceAddSwitchInput;
+  account?: SshCredentials | null;
+  identify?: typeof identifySwitch;
+  activate?: typeof activateWithMonitorAccount;
+  readCdp?: typeof readCdpOverSsh;
+}): Promise<DeviceAddSwitchOutput | { kind: "invalid"; fields: Record<string, string> }> {
+  const parsed = deviceFieldsSchema.pick({ mgmtIp: true }).safeParse(input);
+  if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
+  const { mgmtIp } = parsed.data;
+
+  /*------ References ------*/
+  const [fields, taken] = await Promise.all([
+    checkBuilding({ db, buildingId: input.buildingId }),
+    findDeviceByIp({ db, mgmtIp }),
+  ]);
+  if (taken?.setupStage) return { kind: "unfinished", deviceId: taken.id, name: taken.name };
+  if (taken) Object.assign(fields, { mgmtIp: m.device_error_ip_taken({ name: taken.name }) });
+  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
+
+  /*------ The Monitor's First Look ------*/
+  if (!account) return { kind: "not-ready", cause: "off", reason: "" };
+  const found = await identify({ address: mgmtIp, account });
+  if (found.kind === "silent") return { kind: "not-ready", cause: "silent", reason: "" };
+  if (found.kind === "failed") return { kind: "not-ready", cause: "failed", reason: found.reason };
+  const { hostname: name, model } = found.facts;
+
+  /*------ Row ------*/
+  let deviceId: number;
+  try {
+    const row = await insertDevice({
+      db,
+      values: {
+        name,
+        model,
+        mgmtIp,
+        kind: guessSwitchKind(model),
+        buildingId: input.buildingId,
+        // The monitor's sign-in by the row turns these on.
+        snmpEnabled: false,
+        sshEnabled: false,
+        setupStage: "kind",
+        source: "manual",
+      },
+    });
+    deviceId = row.id;
+  } catch (error) {
+    if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
+    throw error;
+  }
+
+  /*------ The Monitor's Sign-In by the Row ------*/
+  const checked = await activate({ db, deviceId });
+  if (checked.kind !== "ready") {
+    await deleteDevice({ db, deviceId });
+    if (checked.kind === "failed") return { kind: "not-ready", cause: "failed", reason: checked.reason };
+    return { kind: "not-ready", cause: "off", reason: "" };
+  }
+
+  /*------ Where It Hangs ------*/
+  // Without its CDP, the tree still places it from its neighbours' reports, after their next hourly read.
+  const cdp = await readCdp({ db, deviceId, account });
+  if (cdp.kind === "failed") log.warn({ deviceId, reason: cdp.reason }, "reading cdp over ssh failed");
+  const moved = await applyNetworkTree({ db });
+  if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
+
+  log.info({ deviceId, name, mgmtIp }, "switch added");
+  return { kind: "added", deviceId, name };
+}
+
+/**
+ * Confirms an unfinished switch's kind (`device.confirmKind`) and moves it on to the set-up stage. Then the network
+ * tree runs: a new core can complete it.
+ */
+export async function confirmSwitchKind({
+  db,
+  deviceId,
+  kind,
+}: {
+  db: Database;
+  deviceId: number;
+  kind: "switch" | "core";
+}): Promise<boolean> {
+  if (!(await updateSetupStage({ db, deviceId, stage: "setup", kind }))) return false;
+  const moved = await applyNetworkTree({ db });
+  if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
+  return true;
+}
+
+/** Moves an unfinished switch on to the check stage, or marks it finished (`device.setStage`). */
+export async function setSetupStage({
+  db,
+  deviceId,
+  stage,
+}: {
+  db: Database;
+  deviceId: number;
+  stage: "check" | "done";
+}): Promise<boolean> {
+  const found = await updateSetupStage({ db, deviceId, stage: stage === "done" ? null : stage });
+  if (found && stage === "done") log.info({ deviceId }, "switch finished");
+  return found;
+}
+
+/*===== The Add Flow: Another Device =====*/
+/**
+ * Stores an access point or other device an admin typed in (`device.addOther`, `source` `manual`), only pinged, from
+ * the collector's next round. It hangs from nothing until it is linked to a switch.
+ *
+ * @returns `invalid` with per-field messages: a missing or long name, an address that isn't one or is another
+ * device's, a building that doesn't exist.
+ */
+export async function addOtherDevice({
+  db,
+  input,
+}: {
+  db: Database;
+  input: DeviceAddOtherInput;
+}): Promise<{ kind: "added"; deviceId: number; name: string } | { kind: "invalid"; fields: Record<string, string> }> {
+  const parsed = deviceFieldsSchema.safeParse({ ...input, model: "" });
+  if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
+  const { name, mgmtIp } = parsed.data;
+
+  const [fields, taken] = await Promise.all([
+    checkBuilding({ db, buildingId: input.buildingId }),
+    findDeviceByIp({ db, mgmtIp }),
+  ]);
+  if (name === "") Object.assign(fields, { name: m.device_error_name_required() });
+  if (taken) Object.assign(fields, { mgmtIp: m.device_error_ip_taken({ name: taken.name }) });
+  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
+
+  try {
+    const row = await insertDevice({
+      db,
+      values: {
+        name,
+        mgmtIp,
+        kind: input.kind,
+        icon: input.kind === "other" ? input.icon : null,
+        buildingId: input.buildingId,
+        snmpEnabled: false,
+        sshEnabled: false,
+        source: "manual",
+      },
+    });
+    log.info({ deviceId: row.id, name, mgmtIp, kind: input.kind }, "device added");
+    return { kind: "added", deviceId: row.id, name };
+  } catch (error) {
+    if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
+    throw error;
+  }
+}
+
 /*===== Adding a Range =====*/
 /** Addresses checked at once: most of a range is silent, and each silent one waits out the probe. */
 const RANGE_PROBES = 32;
@@ -384,10 +589,10 @@ export async function removeDevices({ db, deviceIds }: { db: Database; deviceIds
 }
 
 /**
- * Moves the selected devices to one building and floor, and under one parent when given (`device.move`).
+ * Moves the selected devices to one building and floor (`device.move`). Their upstream devices stay: the network tree
+ * sets those.
  *
- * @returns `invalid` with per-field messages: the building, floor or parent don't exist or don't fit, or the parent is
- * one of the devices or below one of them, which would make a chain that never reaches the core.
+ * @returns `invalid` with per-field messages: the building or floor don't exist or don't fit.
  */
 export async function moveDevices({
   db,
@@ -399,23 +604,8 @@ export async function moveDevices({
   const deviceIds = [...new Set(input.deviceIds)];
   const fields = await checkPlace({
     db,
-    place: { buildingId: input.buildingId, areaId: input.areaId, parentDeviceId: input.parentDeviceId ?? null },
+    place: { buildingId: input.buildingId, areaId: input.areaId, parentDeviceId: null },
   });
-
-  /*------ The Parent's Chain ------*/
-  if (input.parentDeviceId != null && !fields.parentDeviceId) {
-    const moving = new Set(deviceIds);
-    const parents = await findParents({ db });
-    // Up from the new parent toward the core: meeting a moved device means it would end up below itself.
-    const seen = new Set<number>();
-    for (let id: number | null | undefined = input.parentDeviceId; id != null && !seen.has(id); id = parents.get(id)) {
-      if (moving.has(id)) {
-        fields.parentDeviceId = m.device_error_parent_loop();
-        break;
-      }
-      seen.add(id);
-    }
-  }
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
   const moved = await updatePlacement({ db, ...input, deviceIds });
@@ -424,7 +614,7 @@ export async function moveDevices({
 }
 
 /*===== Editing a Device =====*/
-/** The edit sheet: the device's fields now, and its upstream choices, CDP's neighbours first. */
+/** The edit sheet: the device's fields now, and where it is and hangs, which it only shows. */
 export async function readDeviceEditOptions({
   db,
   deviceId,
@@ -432,21 +622,12 @@ export async function readDeviceEditOptions({
   db: Database;
   deviceId: number;
 }): Promise<{ kind: "success"; options: DeviceEditOptions } | { kind: "not-found" }> {
-  const [row, devices, neighbors] = await Promise.all([
-    findEditableDevice({ db, deviceId }),
-    findUpstreamDevices({ db }),
-    findCurrentNeighbors({ db, now: new Date() }),
-  ]);
+  const row = await findEditableDevice({ db, deviceId });
   if (!row) return { kind: "not-found" };
-  const choices = upstreamChoices({
-    deviceId,
-    devices: devices.map((entry) => ({ ...entry, kind: knownKind(entry.kind) })),
-    neighbors,
-  });
-  return { kind: "success", options: { device: { ...row, kind: knownKind(row.kind) }, ...choices } };
+  return { kind: "success", options: { device: { ...row, kind: knownKind(row.kind), icon: knownIcon(row.icon) } } };
 }
 
-/** One field of a `device_edited` event: the values before and after, an upstream device by its name. */
+/** One field of a `device_edited` event: the values before and after. */
 type DeviceEditChange = { field: DeviceEditField; from: string | null; to: string | null };
 
 type UpdateDeviceResult =
@@ -457,11 +638,12 @@ type UpdateDeviceResult =
 /**
  * Saves the edit sheet (`device.update`) and records what changed as one `device_edited` event, each field with its
  * value before and after. A switch or core keeps its stored name and model: they are its own (`show version`). The
- * monitoring flags stay as they are, so a switch marked a core by mistake keeps being polled when marked back.
+ * monitoring flags stay as they are, so a switch marked a core by mistake keeps being polled when marked back. Then the
+ * network tree runs: a new core, or an address CDP now matches, can complete it.
  *
  * @param actor Who saved it, for the event: the account's name.
  * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, an
- * access point without a name, an upstream device that doesn't exist, is an access point, or is below this device.
+ * access point without a name.
  */
 export async function updateDevice({
   db,
@@ -484,28 +666,18 @@ export async function updateDevice({
   /*------ References ------*/
   const fields: Record<string, string> = {};
   if (name === "") fields.name = m.device_error_name_required();
-  const [taken, devices] = await Promise.all([findDeviceByIp({ db, mgmtIp }), findUpstreamDevices({ db })]);
+  const taken = await findDeviceByIp({ db, mgmtIp });
   if (taken && taken.id !== input.deviceId) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
-  const parent = input.parentDeviceId === null ? null : devices.find((entry) => entry.id === input.parentDeviceId);
-  if (input.parentDeviceId !== null) {
-    const below = devicesBelow({
-      deviceId: input.deviceId,
-      parents: new Map(devices.map((entry) => [entry.id, entry.parentDeviceId])),
-    });
-    if (!parent || parent.kind === "ap") fields.parentDeviceId = m.device_error_parent();
-    else if (below.has(parent.id)) fields.parentDeviceId = m.device_error_parent_loop();
-  }
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
   /*------ What Changed ------*/
-  const nameOf = (id: number | null) => (id === null ? null : (devices.find((entry) => entry.id === id)?.name ?? null));
-  const next = { kind: input.kind, mgmtIp, parentDeviceId: input.parentDeviceId, name, model };
-  const changes = (Object.keys(next) as DeviceEditField[]).flatMap((field): DeviceEditChange[] => {
-    if ((current[field] ?? null) === (next[field] ?? null)) return [];
-    return field === "parentDeviceId"
-      ? [{ field, from: nameOf(current.parentDeviceId), to: nameOf(next.parentDeviceId) }]
-      : [{ field, from: current[field] ?? null, to: next[field] ?? null }];
-  });
+  // Only an other device has an icon.
+  const next = { kind: input.kind, mgmtIp, name, model, icon: input.kind === "other" ? input.icon : null };
+  const changes = (Object.keys(next) as Array<keyof typeof next>).flatMap((field): DeviceEditChange[] =>
+    (current[field] ?? null) === (next[field] ?? null)
+      ? []
+      : [{ field, from: current[field] ?? null, to: next[field] ?? null }],
+  );
   if (changes.length === 0) return { kind: "updated", changed: [] };
 
   /*------ Save ------*/
@@ -522,5 +694,7 @@ export async function updateDevice({
     throw error;
   }
   log.info({ deviceId: input.deviceId, changed: changes.map((change) => change.field) }, "device edited");
+  const moved = await applyNetworkTree({ db });
+  if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
   return { kind: "updated", changed: changes.map((change) => change.field) };
 }

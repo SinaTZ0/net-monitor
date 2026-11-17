@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   AREA_KINDS,
+  DEVICE_ICONS,
   DEVICE_KINDS,
   DEVICE_SIDES,
   DEVICE_STATES,
@@ -86,7 +87,10 @@ const mapDeviceSchema = z.object({
   name: z.string(),
   kind: z.enum(DEVICE_KINDS),
   mgmtIp: z.string(),
-  buildingId: z.int(),
+  /** An other device's icon; null for the default. */
+  icon: z.enum(DEVICE_ICONS).nullable(),
+  /** Null for a device at a link's far end that isn't in a building yet. */
+  buildingId: z.int().nullable(),
   areaId: z.int().nullable(),
   side: z.enum(DEVICE_SIDES).nullable(),
   parentDeviceId: z.int().nullable(),

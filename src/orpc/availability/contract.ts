@@ -16,7 +16,7 @@ const deviceSchema = z.object({
   id: z.int(),
   name: z.string(),
   kind: z.enum(DEVICE_KINDS),
-  buildingName: z.string(),
+  buildingName: z.string().nullable(),
   /** The share of the watched time it was up, 0–1; null when none of the range was watched. */
   availability: z.number().nullable(),
   downMs: z.number(),

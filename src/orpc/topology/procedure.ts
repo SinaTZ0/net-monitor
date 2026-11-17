@@ -1,12 +1,20 @@
 import { base } from "#/orpc/implementer.server";
-import { requireRoleMiddleware } from "#/orpc/middleware/auth/auth.middleware";
+import { requireRoleMiddleware, requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
 import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 import {
   acceptTopologyChange,
   ignoreTopologyFinding,
+  readNetworkTree,
   readTopologyDrift,
   restoreTopologyFinding,
 } from "#/orpc/topology/service";
+
+/*===== Network Tree =====*/
+// Anyone signed in: it shows no more than the map does.
+export const topologyTreeProcedure = base.topology.tree
+  .use(requireUserMiddleware)
+  .use(provideDbMiddleware)
+  .handler(({ context }) => readNetworkTree({ db: context.db }));
 
 /*===== Topology Check =====*/
 // Admins only: accepting a difference changes the map for everyone.

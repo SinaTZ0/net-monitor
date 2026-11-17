@@ -15,9 +15,11 @@ export async function findSetupDevice({ db, deviceId }: { db: Database; deviceId
       model: device.model,
       osVersion: device.osVersion,
       serial: device.serial,
+      setupStage: device.setupStage,
+      snmpEnabled: device.snmpEnabled,
     })
     .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(building, eq(building.id, device.buildingId))
     .where(eq(device.id, deviceId));
   return row;
 }

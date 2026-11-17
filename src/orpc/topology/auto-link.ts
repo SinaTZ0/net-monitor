@@ -9,7 +9,7 @@ import type { DriftDevice, DriftLink, DriftNeighbor } from "#/orpc/topology/drif
 // stays a finding for an admin: one-sided entries (stale, or a box that doesn't poll), a pair seen on several ports (a
 // port-channel, whose `Po` name CDP doesn't give), a port that moved, or a pair whose `missing` finding was ignored.
 
-export type AutoLinkDevice = DriftDevice & { buildingId: number };
+export type AutoLinkDevice = DriftDevice & { buildingId: number | null };
 
 export type AutoLink = {
   /** The end away from the core (the topology file's convention: traffic "down" is toward `a`). */
@@ -18,8 +18,6 @@ export type AutoLink = {
   bDeviceId: number;
   bPort: string;
   linkKind: "uplink" | "chain";
-  /** Set `a`'s upstream device to `b`: it had none, and this link is its way to the core. */
-  setParent: boolean;
 };
 
 const isSwitch = (device: AutoLinkDevice) => device.kind === "switch" || device.kind === "core";
@@ -90,16 +88,6 @@ export function findAutoLinks({
   }
   const far = (device: AutoLinkDevice) => distance.get(device.id) ?? Number.POSITIVE_INFINITY;
 
-  /** Whether `ancestor` is `device`'s upstream device, or that one's, and so on. */
-  const isAbove = (ancestor: number, device: AutoLinkDevice): boolean => {
-    const visited = new Set<number>();
-    for (let id = device.parentDeviceId; id !== null && !visited.has(id); id = byId.get(id)?.parentDeviceId ?? null) {
-      if (id === ancestor) return true;
-      visited.add(id);
-    }
-    return false;
-  };
-
   /*------ Pick ------*/
   const result: AutoLink[] = [];
   for (const [key, sides] of seen) {
@@ -116,7 +104,8 @@ export function findAutoLinks({
     if (low.kind === "core" && high.kind === "core") continue;
 
     const related =
-      low.buildingId === high.buildingId ||
+      // Two devices not in a building yet aren't in the same one.
+      (low.buildingId !== null && low.buildingId === high.buildingId) ||
       [low, high].some((end) => end.kind === "core") ||
       low.parentDeviceId === high.id ||
       high.parentDeviceId === low.id;
@@ -138,7 +127,6 @@ export function findAutoLinks({
       bDeviceId: b.id,
       bPort,
       linkKind: b.kind === "core" ? "uplink" : "chain",
-      setParent: a.parentDeviceId === null && !isAbove(a.id, b),
     });
   }
   return result;

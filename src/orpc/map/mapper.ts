@@ -1,3 +1,4 @@
+import { knownIcon } from "#/lib/network-constants";
 import type { AreaKind, DeviceKind, DeviceSide, DeviceState, LinkKind } from "#/lib/network-constants";
 import type { MapArea, MapDevice, MapLink } from "#/orpc/map/contract";
 
@@ -28,8 +29,9 @@ export function toMapArea(row: AreaRow): MapArea {
   };
 }
 
-type DeviceRow = Omit<MapDevice, "kind" | "side" | "position" | "state" | "activity"> & {
+type DeviceRow = Omit<MapDevice, "kind" | "icon" | "side" | "position" | "state" | "activity"> & {
   kind: string;
+  icon: string | null;
   side: string | null;
   x: number | null;
   y: number | null;
@@ -43,6 +45,7 @@ export function toMapDevice({ x, y, ...row }: DeviceRow, activity = NO_ACTIVITY)
     ...row,
     activity,
     kind: row.kind as DeviceKind,
+    icon: knownIcon(row.icon),
     side: row.side as DeviceSide | null,
     position: x !== null && y !== null ? { x, y } : null,
     // No status row yet: the collector hasn't pinged it.

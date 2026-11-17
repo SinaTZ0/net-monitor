@@ -21,6 +21,38 @@ export type DeviceKind = (typeof DEVICE_KINDS)[number];
  */
 export const kindNeedsSetup = (kind: DeviceKind) => kind === "switch" || kind === "core";
 
+/**
+ * Where the add flow stopped for a switch (`device.setup_stage`): `kind` waits for an admin to confirm what it is,
+ * `setup` for the monitor's lines, `check` for its first ping and SNMP answers.
+ */
+export const SETUP_STAGES = ["kind", "setup", "check"] as const;
+export type SetupStage = (typeof SETUP_STAGES)[number];
+
+/**
+ * The icons an other device can have, by lucide name. `network` is a hub or unmanaged switch: other devices link to it
+ * the way they link to a switch. `box` is the default.
+ */
+export const DEVICE_ICONS = [
+  "box",
+  "printer",
+  "cctv",
+  "hard-drive",
+  "server",
+  "monitor",
+  "phone",
+  "battery-charging",
+  "shield",
+  "router",
+  "network",
+  "door-closed",
+  "clock",
+] as const;
+export type DeviceIcon = (typeof DEVICE_ICONS)[number];
+
+/** A stored icon the app knows; anything else (or none) draws the default. */
+export const knownIcon = (icon: string | null): DeviceIcon | null =>
+  DEVICE_ICONS.includes(icon as DeviceIcon) ? (icon as DeviceIcon) : null;
+
 /** Where a device row came from: CDP discovery, the draw.io diagram, or typed in (PLAN.md 3.9). */
 export const DEVICE_SOURCES = ["discovery", "diagram", "manual"] as const;
 export type DeviceSource = (typeof DEVICE_SOURCES)[number];

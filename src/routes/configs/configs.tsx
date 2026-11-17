@@ -135,7 +135,7 @@ function DeviceRow({ entry }: { entry: ArchiveDevice }) {
           <bdi dir="ltr">{entry.name}</bdi>
         </Link>
         <div className="text-caption text-muted-foreground">
-          {entry.buildingName} · <bdi dir="ltr">{entry.mgmtIp}</bdi>
+          {entry.buildingName ?? m.device_no_building()} · <bdi dir="ltr">{entry.mgmtIp}</bdi>
         </div>
         {(entry.unsaved || entry.hostKeyChanged) && (
           <div className="mt-1 flex flex-wrap gap-1.5">

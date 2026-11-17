@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { shortPortName } from "#/lib/port-names";
+
 /*===== Simulated SNMP: the Model =====*/
 // What the simulated switches report over SNMP (PLAN.md 6), worked out from the devices and links in the database:
 // each switch's ports, the traffic on them, and its CDP neighbours. Pure: the agents (`src/sim/snmp.server.ts`) ask it
@@ -145,6 +147,37 @@ const CDP_DRIFT = {
 
 /** The core's CDP device ID carries a domain, as a switch with `ip domain-name` set sends it. */
 const CORE_DOMAIN = ".univ.local";
+
+/*===== CDP Over SSH =====*/
+/**
+ * What `show cdp neighbors detail` lists on a simulated switch: its CDP as its SNMP agent serves it, and for a stranger
+ * (an unlisted switch another one sees) the switch that sees it, so the two report each other once it is added.
+ */
+export function simCdpOf({
+  devices,
+  links,
+  name,
+}: {
+  devices: ModelDevice[];
+  links: ModelLink[];
+  name: string;
+}): SimCdpNeighbor[] {
+  const own = buildSimNetwork({ devices, links }).find((sw) => sw.device.name === name)?.cdp ?? [];
+  const back = CDP_DRIFT.strangers.flatMap((stranger): SimCdpNeighbor[] => {
+    const seer = stranger.deviceId === name ? devices.find((entry) => entry.name === stranger.device) : undefined;
+    if (!seer) return [];
+    return [
+      {
+        localPort: shortPortName(stranger.port),
+        deviceId: seer.name,
+        address: seer.address,
+        port: longPortName(stranger.localPort),
+        platform: `cisco ${seer.model ?? "WS-C2960"}`,
+      },
+    ];
+  });
+  return [...own, ...back];
+}
 
 /*===== Helpers =====*/
 function range(prefix: string, from: number, to: number): string[] {

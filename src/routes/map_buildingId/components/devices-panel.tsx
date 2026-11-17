@@ -16,7 +16,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/primi
 import { isPlaced, isStubCore } from "#/components/shared/building-map/build-map-graph";
 import { DEVICE_DRAG_TYPE, useShowDevice } from "#/components/shared/building-map/building-map";
 import type { Placement, Placements } from "#/components/shared/building-map/building-map";
-import { DEVICE_KIND_ICON } from "#/components/shared/building-map/device-node";
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { normalizePersianText } from "#/lib/persian-text";
 import { formatNumber } from "#/lib/locale";
@@ -162,7 +162,6 @@ function DeviceRow({
   onPlace: (deviceId: number, placement: Placement) => void;
   onShow: (deviceId: number) => void;
 }) {
-  const Icon = DEVICE_KIND_ICON[device.kind];
   // A core without a position is its port tags: dragged onto a floor it becomes a box; a menu has nothing to offer.
   const tags = isStubCore(device);
 
@@ -192,7 +191,7 @@ function DeviceRow({
         className="flex cursor-grab items-center gap-2 rounded-md ps-1 pe-0.5 hover:bg-muted active:cursor-grabbing"
       >
         <GripVerticalIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <Icon aria-hidden className="size-4 shrink-0 text-brand-text" />
+        <DeviceGlyph device={device} aria-hidden className="size-4 shrink-0 text-brand-text" />
         {placed ? (
           <button
             type="button"

@@ -509,7 +509,7 @@ export function buildMapGraph({
     if (!device) return { kind: "stub", device: null, data: { kind: "label", label: link.bLabel ?? "?" } };
     if (drawnIds.has(device.id)) return { kind: "node", device, port, members: link.members?.[end] };
     // Only a device somebody has placed on its building's map gets a line (`isPlaced`).
-    if (device.buildingId !== building.id && isPlaced(device)) {
+    if (device.buildingId !== null && device.buildingId !== building.id && isPlaced(device)) {
       const buildingName = buildings.find((entry) => entry.id === device.buildingId)?.name ?? "";
       return { kind: "stub", device, data: { kind: "building", device, buildingId: device.buildingId, buildingName } };
     }

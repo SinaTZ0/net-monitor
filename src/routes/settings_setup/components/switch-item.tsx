@@ -69,7 +69,7 @@ export function SwitchItem({
         <bdi dir="ltr" className="font-mono text-body-sm text-muted-foreground tabular-nums">
           {device.mgmtIp}
         </bdi>
-        <span className="text-body-sm text-muted-foreground">{device.buildingName}</span>
+        <span className="text-body-sm text-muted-foreground">{device.buildingName ?? m.device_no_building()}</span>
         <Badge variant={badge.variant} className="ms-auto">
           {(reading.status === "reading" || applying?.running || saving?.status === "saving") && (
             <Spinner data-icon="inline-start" />

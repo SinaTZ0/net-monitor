@@ -1,7 +1,9 @@
 import {
   addDeviceRange,
   checkDeviceRange,
-  createDevice,
+  addOtherDevice,
+  addSwitch,
+  confirmSwitchKind,
   listDeviceRows,
   listDevices,
   moveDevices,
@@ -9,6 +11,7 @@ import {
   readDeviceEditOptions,
   readDeviceFormOptions,
   removeDevices,
+  setSetupStage,
   updateDevice,
 } from "#/orpc/device/service";
 import { base } from "#/orpc/implementer.server";
@@ -45,13 +48,40 @@ export const deviceFormOptionsProcedure = base.device.formOptions
   .use(provideDbMiddleware)
   .handler(({ context }) => readDeviceFormOptions({ db: context.db }));
 
-export const deviceCreateProcedure = base.device.create
+export const deviceAddSwitchProcedure = base.device.addSwitch
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    const result = await createDevice({ db: context.db, input });
+    const result = await addSwitch({ db: context.db, input });
     if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
     return result;
+  });
+
+export const deviceConfirmKindProcedure = base.device.confirmKind
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const found = await confirmSwitchKind({ db: context.db, deviceId: input.deviceId, kind: input.kind });
+    if (!found) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    return {};
+  });
+
+export const deviceSetStageProcedure = base.device.setStage
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const found = await setSetupStage({ db: context.db, deviceId: input.deviceId, stage: input.stage });
+    if (!found) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    return {};
+  });
+
+export const deviceAddOtherProcedure = base.device.addOther
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await addOtherDevice({ db: context.db, input });
+    if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
+    return { deviceId: result.deviceId, name: result.name };
   });
 
 // Checked before the first address, so a mistake comes back as field errors and nothing is tried.
@@ -86,7 +116,7 @@ export const deviceMoveProcedure = base.device.move
   });
 
 /*===== Editing a Device =====*/
-// Admins only: what a device is and its upstream device decide everyone's map and alerts.
+// Admins only: what a device is decides everyone's map, its upstream device and who alerts.
 export const deviceEditOptionsProcedure = base.device.editOptions
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)

@@ -159,10 +159,9 @@ export const device = pgTable(
     kind: text("kind").notNull(),
     /** Syslog is matched to a device by this address (PLAN.md 3.2), so one device per address. */
     mgmtIp: inet("mgmt_ip").notNull().unique(),
-    // `restrict`: removing a building or floor must not silently delete its devices and their history.
-    buildingId: integer("building_id")
-      .notNull()
-      .references(() => building.id, { onDelete: "restrict" }),
+    // `restrict`: removing a building or floor must not silently delete its devices and their history. Null until an
+    // admin puts it in a building (the map's Arrange): the add flow never asks.
+    buildingId: integer("building_id").references(() => building.id, { onDelete: "restrict" }),
     areaId: integer("area_id").references(() => area.id, { onDelete: "set null" }),
     /** `south` or `north` (`DEVICE_SIDES`); null outside the floors' two columns. */
     side: text("side"),
@@ -181,6 +180,13 @@ export const device = pgTable(
      * missing on the switch; null when nothing is missing or it wasn't checked. The setup page lists it until set up.
      */
     setupMissing: text("setup_missing").array(),
+    /**
+     * Where the add flow stopped for a switch or core not finished yet (`SETUP_STAGES`): `/devices/add` continues from
+     * it. Null once finished, and always for other kinds.
+     */
+    setupStage: text("setup_stage"),
+    /** An other device's icon (`DEVICE_ICONS`); null draws the default box. */
+    icon: text("icon"),
     /** On the building map, relative to its area's box. Null until laid out. */
     positionX: doublePrecision("position_x"),
     positionY: doublePrecision("position_y"),

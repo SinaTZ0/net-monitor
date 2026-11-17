@@ -1,36 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "#/components/primitive/button/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#/components/primitive/field/field";
-import { Input } from "#/components/primitive/input/input";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "#/components/primitive/select/select";
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "#/components/primitive/field/field";
+import { Input } from "#/components/primitive/input/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
+import { DeviceIconPicker } from "#/components/shared/device-icon/device-icon";
 import { FormAlert } from "#/components/shared/form-alert/form-alert";
 import { describeApiFailure } from "#/lib/api-error";
 import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
 import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceKind } from "#/lib/network-constants";
 import { orpc } from "#/orpc/client";
-import type { DeviceEditOptions, UpstreamChoice } from "#/orpc/device/contract";
+import type { DeviceEditOptions } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Device Edit Sheet =====*/
-// An admin corrects what a device is, its address and its upstream device (`device.update`), from the map's device
-// sheet and from the devices pages. Where it is only shows here: its floor changes by dragging it on the map, its
-// building in the map's Arrange panel. The upstream choices put the devices CDP shows next to it first, with the ports.
+// An admin corrects what a device is and its address (`device.update`), from the map's device sheet and from the devices
+// pages. Where it is and what it hangs from only show here: its floor changes by dragging it on the map, its building in
+// the map's Arrange panel, and its upstream device comes from the network tree (CDP), which runs again on saving.
 
 export function DeviceEditSheet({
   deviceId,
@@ -40,7 +40,7 @@ export function DeviceEditSheet({
   deviceId: number | undefined;
   onClose: () => void;
 }) {
-  // Read each time it opens: CDP and the other devices change while the page stays open.
+  // Read each time it opens: the network tree may have moved it while the page stayed open.
   const options = useQuery({
     ...orpc.device.editOptions.queryOptions({ input: { deviceId: deviceId ?? 0 } }),
     enabled: deviceId !== undefined,
@@ -80,15 +80,6 @@ export function DeviceEditSheet({
 }
 
 /*===== Form =====*/
-const NONE = "none";
-
-/** `s_311 · Gi0/24 ↔ Te1/15`: the device and the ports between the two, when CDP named them. */
-function choiceLabel(choice: UpstreamChoice): string {
-  const ports = [choice.localPort, choice.remotePort].filter(Boolean).join(" ↔ ");
-  const name = ports ? `${choice.name} · ${ports}` : choice.name;
-  return choice.below ? m.device_edit_parent_below({ name }) : name;
-}
-
 function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
@@ -96,9 +87,9 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
   const [values, setValues] = useState({
     kind: device.kind as DeviceKind,
     mgmtIp: device.mgmtIp,
-    parent: device.parentDeviceId === null ? NONE : String(device.parentDeviceId),
     name: device.name,
     model: device.model ?? "",
+    icon: device.icon,
   });
   const set = (patch: Partial<typeof values>) => setValues((current) => ({ ...current, ...patch }));
   const ownName = kindNeedsSetup(values.kind);
@@ -106,7 +97,7 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
   const update = useMutation(
     orpc.device.update.mutationOptions({
       onSuccess: async ({ changed }) => {
-        // What it is and its upstream device shape the maps, the lists, the drift findings and who alerts.
+        // What it is shapes the maps, the lists, the drift findings, the tree's upstream devices and who alerts.
         await Promise.all(
           [orpc.map.key(), orpc.device.key(), orpc.topology.key(), orpc.availability.key(), orpc.event.key()].map(
             (queryKey) => queryClient.invalidateQueries({ queryKey }),
@@ -124,14 +115,9 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
 
   /*------ Choices ------*/
   const kindItems = DEVICE_KINDS.map((kind) => ({ value: kind, label: DEVICE_KIND_LABEL[kind]() }));
-  const parentItems = [
-    { value: NONE, label: m.device_edit_parent_none() },
-    ...[...options.neighbours, ...options.others].map((choice) => ({
-      value: String(choice.deviceId),
-      label: choiceLabel(choice),
-    })),
-  ];
-  const place = [device.buildingName, device.areaName ?? m.device_edit_no_floor()].join(" · ");
+  const place = [device.buildingName ?? m.device_no_building(), device.areaName ?? m.device_edit_no_floor()].join(
+    " · ",
+  );
 
   const field = ({
     name,
@@ -165,9 +151,9 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
           deviceId: device.id,
           kind: values.kind,
           mgmtIp: values.mgmtIp,
-          parentDeviceId: values.parent === NONE ? null : Number(values.parent),
           name: values.name,
           model: values.model,
+          icon: values.icon,
         });
       }}
     >
@@ -175,11 +161,28 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
         <FormAlert message={failure?.message ?? undefined} />
 
         {/*===== Where It Is =====*/}
-        <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-body-sm">
-          <span className="text-muted-foreground">{m.device_field_place()}</span>
-          <span className="text-foreground">{place}</span>
-          <span className="text-caption text-muted-foreground">{m.device_edit_place_hint()}</span>
-        </div>
+        <dl className="flex flex-col gap-2 rounded-md bg-muted px-3 py-2 text-body-sm">
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted-foreground">{m.device_field_place()}</dt>
+            <dd className="text-foreground">{place}</dd>
+            <dd className="text-caption text-muted-foreground">{m.device_edit_place_hint()}</dd>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted-foreground">{m.device_field_parent()}</dt>
+            <dd dir={device.parentName ? "ltr" : undefined} className="text-start text-foreground">
+              {device.parentName ?? m.device_edit_value_none()}
+            </dd>
+            <dd className="text-caption text-muted-foreground">
+              {m.device_edit_parent_tree()}{" "}
+              <Link
+                to="/network-tree"
+                className="rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {m.device_edit_parent_tree_link()}
+              </Link>
+            </dd>
+          </div>
+        </dl>
 
         {/*===== What It Is =====*/}
         {field({
@@ -250,6 +253,19 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
           </>
         )}
 
+        {values.kind === "other" && (
+          <Field>
+            <FieldTitle id={`${id}-icon-label`}>{m.device_edit_field_icon()}</FieldTitle>
+            <DeviceIconPicker
+              id={`${id}-icon`}
+              aria-labelledby={`${id}-icon-label`}
+              value={values.icon}
+              disabled={update.isPending}
+              onChange={(icon) => set({ icon })}
+            />
+          </Field>
+        )}
+
         {/*===== Address =====*/}
         {field({
           name: "mgmtIp",
@@ -268,72 +284,6 @@ function EditForm({ options, onDone }: { options: DeviceEditOptions; onDone: () 
             />
           ),
         })}
-
-        {/*===== Upstream =====*/}
-        {field({
-          name: "parentDeviceId",
-          label: m.device_field_parent(),
-          hint: (
-            <>
-              {options.neighbours.length === 0 && <span className="block">{m.device_edit_parent_no_cdp()}</span>}
-              {m.device_edit_parent_hint()}
-            </>
-          ),
-          children: (described) => (
-            <Select
-              items={parentItems}
-              value={values.parent}
-              disabled={update.isPending}
-              onValueChange={(value) => set({ parent: value ?? NONE })}
-            >
-              <SelectTrigger className="w-full" {...described}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{m.device_edit_parent_none()}</SelectItem>
-                {options.neighbours.length > 0 && (
-                  <>
-                    <SelectSeparator />
-                    <SelectGroup>
-                      <SelectLabel>{m.device_edit_parent_cdp()}</SelectLabel>
-                      {options.neighbours.map((choice) => (
-                        <SelectItem key={choice.deviceId} value={String(choice.deviceId)} disabled={choice.below}>
-                          <span dir="ltr">{choiceLabel(choice)}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </>
-                )}
-                {options.others.length > 0 && (
-                  <>
-                    <SelectSeparator />
-                    <SelectGroup>
-                      <SelectLabel>{m.device_edit_parent_others()}</SelectLabel>
-                      {options.others.map((choice) => (
-                        <SelectItem key={choice.deviceId} value={String(choice.deviceId)} disabled={choice.below}>
-                          <span dir="ltr">{choiceLabel(choice)}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </>
-                )}
-              </SelectContent>
-            </Select>
-          ),
-        })}
-
-        {options.strangers.length > 0 && (
-          <div className="flex flex-col gap-1 text-body-sm">
-            <span className="text-muted-foreground">{m.device_edit_strangers()}</span>
-            <ul className="flex flex-col gap-0.5">
-              {options.strangers.map((stranger) => (
-                <li key={`${stranger.localPort}|${stranger.name}`} dir="ltr" className="text-start text-foreground">
-                  {stranger.name} · {[stranger.localPort, stranger.remotePort].filter(Boolean).join(" ↔ ")}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
 
         {/*===== Actions =====*/}
         <div className="flex flex-wrap gap-2">

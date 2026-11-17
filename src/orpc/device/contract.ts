@@ -1,7 +1,14 @@
 import { asyncIteratorObject, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { DEVICE_KINDS, DEVICE_SIDES, DEVICE_STATES, EVENT_TYPES } from "#/lib/network-constants";
+import {
+  DEVICE_ICONS,
+  DEVICE_KINDS,
+  DEVICE_SIDES,
+  DEVICE_STATES,
+  EVENT_TYPES,
+  SETUP_STAGES,
+} from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
@@ -17,12 +24,14 @@ const deviceSummarySchema = z.object({
   mgmtIp: z.string(),
   model: z.string().nullable(),
   osVersion: z.string().nullable(),
-  buildingId: z.int(),
-  buildingName: z.string(),
+  buildingId: z.int().nullable(),
+  buildingName: z.string().nullable(),
   areaName: z.string().nullable(),
   side: z.enum(DEVICE_SIDES).nullable(),
   notes: z.string(),
   snmpEnabled: z.boolean(),
+  icon: z.enum(DEVICE_ICONS).nullable(),
+  setupStage: z.enum(SETUP_STAGES).nullable(),
   state: z.enum(DEVICE_STATES),
   since: z.date().nullable(),
   rttMs: z.number().nullable(),
@@ -87,22 +96,68 @@ const deviceRowSchema = z.object({
   kind: z.enum(DEVICE_KINDS),
   mgmtIp: z.string(),
   model: z.string().nullable(),
-  buildingId: z.int(),
-  buildingName: z.string(),
+  buildingId: z.int().nullable(),
+  buildingName: z.string().nullable(),
   areaName: z.string().nullable(),
   state: z.enum(DEVICE_STATES),
   since: z.date().nullable(),
   /** Empty when the switch has the whole template, or isn't a switch. */
   missing: z.array(z.enum(SETUP_SECTIONS)),
+  /** Where the add flow stopped for a switch not finished yet; null once finished. */
+  setupStage: z.enum(SETUP_STAGES).nullable(),
+  /** An other device's icon; null for the default. */
+  icon: z.enum(DEVICE_ICONS).nullable(),
   /** The monitor signs in to it: its running-config is archived. */
   sshEnabled: z.boolean(),
 });
 
 export type DeviceRow = z.infer<typeof deviceRowSchema>;
 
-/*===== Adding a Device =====*/
-// An admin adds a device the seed and CDP don't know (PLAN.md 3.7, 3.9). Structure only here; `validation.ts` checks
-// meaning (an address, a free-text name) and the service checks the building, floor and parent exist and fit.
+/*===== Adding a Switch =====*/
+// `/devices/add` (PLAN.md 3.10), in stages. The monitor signs in at the address with its own account, names the switch
+// by its hostname, backs its config up and reads its CDP, and stores it unfinished (`setupStage` `kind`). An admin then
+// confirms what it is (`confirmKind`), sets it up (the `setup` procedures), and waits for its first ping and SNMP
+// answers (`setStage`). An unfinished switch is continued from the stage it stopped at.
+
+/** Where it was added from: a building's map puts it in that building. Null: no building yet. */
+const addedInSchema = z.int().positive().nullable();
+
+const deviceAddSwitchInputSchema = z.strictObject({ mgmtIp: z.string().max(100), buildingId: addedInSchema });
+
+export type DeviceAddSwitchInput = z.infer<typeof deviceAddSwitchInputSchema>;
+
+const deviceAddSwitchOutputSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("added"), deviceId: z.int(), name: z.string() }),
+  /** A switch added before at this address and not finished: the flow continues it. */
+  z.object({ kind: z.literal("unfinished"), deviceId: z.int(), name: z.string() }),
+  /**
+   * Nothing was stored. `off`: the monitor's account isn't set. `silent`: nothing answered SSH. `failed`: something
+   * answered, but the monitor couldn't sign in or read it; `reason` is the SSH side's English, never a password.
+   */
+  z.object({ kind: z.literal("not-ready"), cause: z.enum(["off", "silent", "failed"]), reason: z.string() }),
+]);
+
+export type DeviceAddSwitchOutput = z.infer<typeof deviceAddSwitchOutputSchema>;
+
+/** A switch's kind an admin confirms: it was guessed from its model. */
+export const SWITCH_KINDS = ["switch", "core"] as const;
+
+/*===== Adding Another Device =====*/
+// An access point or another device: a name, an address and (not for an access point) an icon. Only pinged.
+
+const deviceAddOtherInputSchema = z.strictObject({
+  kind: z.enum(["ap", "other"]),
+  name: z.string().max(200),
+  mgmtIp: z.string().max(100),
+  /** Ignored for an access point. */
+  icon: z.enum(DEVICE_ICONS).nullable(),
+  buildingId: addedInSchema,
+});
+
+export type DeviceAddOtherInput = z.infer<typeof deviceAddOtherInputSchema>;
+
+/*===== Adding by the Old Form =====*/
+// What the range's add stores each switch with: a building, a floor and a parent given by hand.
 
 const deviceCreateInputSchema = z.strictObject({
   /** Empty for a switch or core: it takes the hostname its own `show version` gives. */
@@ -190,8 +245,6 @@ const deviceMoveInputSchema = z.strictObject({
   buildingId: z.int().positive(),
   /** The floor; null takes them off the map until they are dragged onto one. */
   areaId: z.int().positive().nullable(),
-  /** The next device toward the core for all of them; left out, each keeps its own. */
-  parentDeviceId: z.int().positive().nullable().optional(),
 });
 
 export type DeviceMoveInput = z.infer<typeof deviceMoveInputSchema>;
@@ -201,30 +254,18 @@ const deviceFormOptionsSchema = z.object({
   buildings: z.array(
     z.object({ id: z.int(), name: z.string(), areas: z.array(z.object({ id: z.int(), name: z.string() })) }),
   ),
-  devices: z.array(z.object({ id: z.int(), name: z.string(), kind: z.enum(DEVICE_KINDS), buildingId: z.int() })),
+  devices: z.array(
+    z.object({ id: z.int(), name: z.string(), kind: z.enum(DEVICE_KINDS), buildingId: z.int().nullable() }),
+  ),
 });
 
 export type DeviceFormOptions = z.infer<typeof deviceFormOptionsSchema>;
 
 /*===== Editing a Device =====*/
-// An admin corrects what a device is, its address and its upstream device (PLAN.md 3.7). Its building and floor are
-// not edited here: the floor changes by dragging on the map, the building in the map's Arrange panel. A switch or core
-// keeps the name and model its own `show version` gave.
-
-/** A device that can be the upstream one, and whether choosing it would put the edited device below itself. */
-const upstreamChoiceSchema = z.object({
-  deviceId: z.int(),
-  name: z.string(),
-  kind: z.enum(DEVICE_KINDS),
-  /** The edited device's port toward it, as CDP names it; null when only the other side reported the pair. */
-  localPort: z.string().nullable(),
-  /** Its port toward the edited device. */
-  remotePort: z.string().nullable(),
-  /** It is the edited device's downstream (or the device itself): choosing it would make a loop. */
-  below: z.boolean(),
-});
-
-export type UpstreamChoice = z.infer<typeof upstreamChoiceSchema>;
+// An admin corrects what a device is and its address (PLAN.md 3.7). Its building and floor are not edited here: the
+// floor changes by dragging on the map, the building in the map's Arrange panel. Its upstream device isn't either: the
+// network tree sets it from CDP (`buildNetworkTree`). A switch or core keeps the name and model its own `show version`
+// gave.
 
 const deviceEditOptionsSchema = z.object({
   device: z.object({
@@ -233,16 +274,12 @@ const deviceEditOptionsSchema = z.object({
     kind: z.enum(DEVICE_KINDS),
     mgmtIp: z.string(),
     model: z.string().nullable(),
-    parentDeviceId: z.int().nullable(),
-    buildingName: z.string(),
+    buildingName: z.string().nullable(),
     areaName: z.string().nullable(),
+    /** The upstream device the network tree gave it, shown, not edited. */
+    parentName: z.string().nullable(),
+    icon: z.enum(DEVICE_ICONS).nullable(),
   }),
-  /** The monitored devices CDP shows next to it (seen in the last hours), by name. */
-  neighbours: z.array(upstreamChoiceSchema),
-  /** What CDP shows next to it that the monitor doesn't know: a hostname and ports, never choosable. */
-  strangers: z.array(z.object({ name: z.string(), localPort: z.string(), remotePort: z.string().nullable() })),
-  /** Every other device that can be upstream (not an access point), without CDP's ports, by name. */
-  others: z.array(upstreamChoiceSchema),
 });
 
 export type DeviceEditOptions = z.infer<typeof deviceEditOptionsSchema>;
@@ -251,17 +288,21 @@ const deviceUpdateInputSchema = z.strictObject({
   deviceId: z.int().positive(),
   kind: z.enum(DEVICE_KINDS),
   mgmtIp: z.string().max(100),
-  parentDeviceId: z.int().positive().nullable(),
   /** Kept as stored for a switch or core: its own hostname. */
   name: z.string().max(200),
   /** Kept as stored for a switch or core: its own `show version`. Empty for unknown. */
   model: z.string().max(200),
+  /** An other device's icon; ignored for the other kinds. */
+  icon: z.enum(DEVICE_ICONS).nullable(),
 });
 
 export type DeviceUpdateInput = z.infer<typeof deviceUpdateInputSchema>;
 
-/** The fields a `device_edited` event records, each with its value before and after (a parent by name). */
-export const DEVICE_EDIT_FIELDS = ["kind", "mgmtIp", "parentDeviceId", "name", "model"] as const;
+/**
+ * The fields a `device_edited` event records, each with its value before and after (a parent by name). The upstream
+ * device isn't edited by hand; the network tree records its changes under `parentDeviceId`.
+ */
+export const DEVICE_EDIT_FIELDS = ["kind", "mgmtIp", "parentDeviceId", "name", "model", "icon"] as const;
 export type DeviceEditField = (typeof DEVICE_EDIT_FIELDS)[number];
 
 /*===== Errors =====*/
@@ -294,13 +335,35 @@ export const deviceListContract = oc
 export const deviceFormOptionsContract = oc.errors(adminErrors).output(deviceFormOptionsSchema);
 
 /**
- * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a floor of another building. A
- * switch the monitor can't sign in to is an answer (`not-ready`), not an error: nothing is stored and the form says why.
+ * The add flow's first stage. `INVALID_INPUT` carries the field messages: an address that isn't one, or another
+ * device's; a building that doesn't exist. A switch the monitor can't sign in to is an answer (`not-ready`), not an
+ * error: nothing is stored and the page says why.
  */
-export const deviceCreateContract = oc
+export const deviceAddSwitchContract = oc
   .errors(adminErrors)
-  .input(deviceCreateInputSchema)
-  .output(deviceCreateOutputSchema);
+  .input(deviceAddSwitchInputSchema)
+  .output(deviceAddSwitchOutputSchema);
+
+/** Confirms an unfinished switch's kind and moves it on to the set-up stage; then the network tree runs. */
+export const deviceConfirmKindContract = oc
+  .errors({ ...adminErrors, ...notFoundErrors })
+  .input(z.strictObject({ deviceId: z.int().positive(), kind: z.enum(SWITCH_KINDS) }))
+  .output(z.object({}));
+
+/** Moves an unfinished switch on to the check stage, or `done` marks it finished. */
+export const deviceSetStageContract = oc
+  .errors({ ...adminErrors, ...notFoundErrors })
+  .input(z.strictObject({ deviceId: z.int().positive(), stage: z.enum(["check", "done"]) }))
+  .output(z.object({}));
+
+/**
+ * Stores an access point or other device; the collector pings it from its next round. `INVALID_INPUT` carries the
+ * field messages: a missing or long name, an address that isn't one or is taken, a building that doesn't exist.
+ */
+export const deviceAddOtherContract = oc
+  .errors(adminErrors)
+  .input(deviceAddOtherInputSchema)
+  .output(z.object({ deviceId: z.int(), name: z.string() }));
 
 /**
  * Streams each address's outcome as it is known; closing the stream stops the scan after the addresses in flight.
@@ -321,25 +384,25 @@ export const deviceRemoveContract = oc
   .output(z.object({ removed: z.int() }));
 
 /**
- * Puts the devices in one building and floor, and optionally under one parent. A device whose floor changes leaves its
- * place on the map and is laid out again. `INVALID_INPUT` carries the field messages: a building, floor or parent that
- * doesn't exist or doesn't fit, or a parent that is one of them or below one of them.
+ * Puts the devices in one building and floor; their upstream devices stay (the network tree sets them). A device whose
+ * floor changes leaves its place on the map and is laid out again. `INVALID_INPUT` carries the field messages: a
+ * building or floor that doesn't exist or doesn't fit.
  */
 export const deviceMoveContract = oc
   .errors(adminErrors)
   .input(deviceMoveInputSchema)
   .output(z.object({ moved: z.int() }));
 
-/** What the edit sheet offers for the device: its fields now, and the devices that can be its upstream one. */
+/** What the edit sheet shows for the device: its fields now, where it is, and the upstream device the tree gave it. */
 export const deviceEditOptionsContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
   .input(z.strictObject({ deviceId: z.int().positive() }))
   .output(deviceEditOptionsSchema);
 
 /**
- * Changes what a device is, its address and its upstream device, and records the change as a `device_edited` event.
- * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a name an access point needs, an
- * upstream device that doesn't exist, is an access point, or is below this one. `changed` is empty when nothing was.
+ * Changes what a device is and its address, records the change as a `device_edited` event, then runs the network tree.
+ * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a name an access point needs.
+ * `changed` is empty when nothing was.
  */
 export const deviceUpdateContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
@@ -351,7 +414,10 @@ export const deviceContract = {
   all: deviceAllContract,
   list: deviceListContract,
   formOptions: deviceFormOptionsContract,
-  create: deviceCreateContract,
+  addSwitch: deviceAddSwitchContract,
+  confirmKind: deviceConfirmKindContract,
+  setStage: deviceSetStageContract,
+  addOther: deviceAddOtherContract,
   addRange: deviceAddRangeContract,
   remove: deviceRemoveContract,
   move: deviceMoveContract,

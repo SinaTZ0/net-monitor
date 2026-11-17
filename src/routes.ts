@@ -42,7 +42,9 @@ export const routes = rootRoute("__root.tsx", [
       route("/devices/$deviceId", "devices_deviceId/devices-device-id.tsx"),
       route("/events", "events/events.tsx"),
       route("/availability", "availability/availability.tsx"),
+      route("/network-tree", "network_tree/network-tree.tsx"),
       layout("admin_layout/admin-layout.tsx", [
+        route("/devices/add", "devices_add/devices-add.tsx"),
         route("/configs", "configs/configs.tsx"),
         route("/configs/$deviceId", "configs_deviceId/configs-device-id.tsx"),
         route("/settings/setup", "settings_setup/settings-setup.tsx"),

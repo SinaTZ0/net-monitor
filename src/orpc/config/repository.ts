@@ -55,7 +55,7 @@ export async function findArchiveDevices({ db }: { db: Database }) {
       hostKeyChanged: sql<boolean>`${configFetch.offeredHostKey} is not null`,
     })
     .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(building, eq(building.id, device.buildingId))
     .leftJoin(versions, eq(versions.deviceId, device.id))
     .leftJoin(configFetch, eq(configFetch.deviceId, device.id))
     .where(or(eq(device.sshEnabled, true), gt(versions.count, 0)))

@@ -14,8 +14,8 @@ import type { DeviceFormOptions, DeviceRow } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Move =====*/
-// Puts the selected devices in one building and floor, and optionally under one parent (`device.move`). A device whose
-// floor changes is laid out again on the map; one without a floor waits in the map's devices panel.
+// Puts the selected devices in one building and floor (`device.move`); the network tree sets their upstream devices. A
+// device whose floor changes is laid out again on the map; one without a floor waits in the map's devices panel.
 
 export function MoveSheet({
   open,
@@ -69,10 +69,8 @@ export function MoveSheet({
 
 /*===== Form =====*/
 const NONE = "none";
-/** Each device keeps the parent it has. */
-const KEEP = "keep";
 
-type Choice = "buildingId" | "areaId" | "parentDeviceId";
+type Choice = "buildingId" | "areaId";
 
 function MoveForm({
   options,
@@ -91,13 +89,12 @@ function MoveForm({
   const [values, setValues] = useState<Record<Choice, string>>({
     buildingId: String(devices[0]?.buildingId ?? options.buildings[0]?.id ?? ""),
     areaId: NONE,
-    parentDeviceId: KEEP,
   });
 
   const move = useMutation(
     orpc.device.move.mutationOptions({
       onSuccess: async ({ moved }) => {
-        // Their place on the maps, the lists that show it, and the parents the states follow.
+        // Their place on the maps and the lists that show it.
         await Promise.all(
           [orpc.map.key(), orpc.device.key(), orpc.topology.key(), orpc.availability.key()].map((queryKey) =>
             queryClient.invalidateQueries({ queryKey }),
@@ -111,7 +108,6 @@ function MoveForm({
   const failure = move.error ? describeApiFailure({ error: move.error, fallback: m.devices_group_failed() }) : null;
 
   /*------ Choices ------*/
-  const selected = new Set(devices.map((device) => device.id));
   const buildingItems = options.buildings.map((building) => ({ value: String(building.id), label: building.name }));
   const areaItems = [
     { value: NONE, label: m.device_form_area_none() },
@@ -120,23 +116,11 @@ function MoveForm({
       label: area.name,
     })),
   ];
-  // An access point is the end of a chain, and none of the moved devices can be their own parent.
-  const parentItems = [
-    { value: KEEP, label: m.devices_move_parent_keep() },
-    { value: NONE, label: m.device_form_parent_none() },
-    ...options.devices
-      .filter((device) => device.kind !== "ap" && !selected.has(device.id))
-      .map((device) => ({ value: String(device.id), label: device.name })),
-  ];
-
   const submit = () =>
     move.mutate({
       deviceIds: devices.map((device) => device.id),
       buildingId: Number(values.buildingId),
       areaId: values.areaId === NONE ? null : Number(values.areaId),
-      ...(values.parentDeviceId === KEEP
-        ? {}
-        : { parentDeviceId: values.parentDeviceId === NONE ? null : Number(values.parentDeviceId) }),
     });
 
   const field = ({
@@ -204,7 +188,6 @@ function MoveForm({
 
         {field({ name: "buildingId", label: m.device_form_building(), items: buildingItems })}
         {field({ name: "areaId", label: m.device_form_area(), hint: m.devices_move_area_hint(), items: areaItems })}
-        {field({ name: "parentDeviceId", label: m.device_field_parent(), items: parentItems })}
 
         {/*===== Actions =====*/}
         <div className="flex flex-wrap gap-2">

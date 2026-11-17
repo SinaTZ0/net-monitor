@@ -63,6 +63,9 @@ export const Route = createFileRoute("/_site-layout/_app-layout/devices/$deviceI
   notFoundComponent: NotFoundPage,
 });
 
+const backLink =
+  "inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring";
+
 /*===== Page =====*/
 const dateTime = { dateStyle: "medium", timeStyle: "short" } as const;
 
@@ -84,7 +87,11 @@ function DevicePage() {
   const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { device } = detail;
   const [editing, setEditing] = useState(false);
-  const place = [device.buildingName, device.areaName, device.side && DEVICE_SIDE_LABEL[device.side]()]
+  const place = [
+    device.buildingName ?? m.device_no_building(),
+    device.areaName,
+    device.side && DEVICE_SIDE_LABEL[device.side](),
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -101,15 +108,23 @@ function DevicePage() {
     <div className="mx-auto flex max-w-site flex-col gap-8 px-4 py-8 sm:px-6">
       {/*===== Header =====*/}
       <div className="flex flex-col gap-3">
-        <Link
-          to="/map/$buildingId"
-          params={{ buildingId: String(device.buildingId) }}
-          search={{ device: device.id }}
-          className="inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <ArrowRightIcon className="size-4 ltr:rotate-180" />
-          {m.device_back_to_map({ building: device.buildingName })}
-        </Link>
+        {device.buildingId !== null ? (
+          <Link
+            to="/map/$buildingId"
+            params={{ buildingId: String(device.buildingId) }}
+            search={{ device: device.id }}
+            className={backLink}
+          >
+            <ArrowRightIcon className="size-4 ltr:rotate-180" />
+            {m.device_back_to_map({ building: device.buildingName ?? "" })}
+          </Link>
+        ) : (
+          // Not on any map yet: back to the list, where it was likely just added.
+          <Link to="/devices" className={backLink}>
+            <ArrowRightIcon className="size-4 ltr:rotate-180" />
+            {m.device_back_to_devices()}
+          </Link>
+        )}
         <PageHeader
           kicker={DEVICE_KIND_LABEL[device.kind]()}
           title={<span dir="ltr">{device.name}</span>}

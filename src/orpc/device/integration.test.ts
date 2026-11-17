@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "#/db/client.server";
 import type { Database } from "#/db/client.server";
 import { area, building, device, event } from "#/db/schema";
-import { addDeviceRange, createDevice, moveDevices, updateDevice } from "#/orpc/device/service";
+import { addDeviceRange, addOtherDevice, addSwitch, moveDevices, updateDevice } from "#/orpc/device/service";
 
 /*===== Adding a Device =====*/
 // Runs against the real database (`DATABASE_URL`, after `pnpm db:migrate`), inside a transaction that is rolled back.
@@ -25,13 +25,6 @@ afterAll(async () => {
   await db.$client.end();
 });
 
-const fields = {
-  kind: "switch" as const,
-  areaId: null,
-  parentDeviceId: null,
-  model: "",
-};
-
 const newBuilding = async (tx: Database) => {
   const [home] = await tx
     .insert(building)
@@ -40,59 +33,69 @@ const newBuilding = async (tx: Database) => {
   return home.id;
 };
 
-describe("createDevice", () => {
-  it("stores a typed-in access point, its address with Latin digits, watched at once", async () => {
-    await inRollback(async (tx) => {
-      // TEST-NET addresses: nothing real answers there.
-      const result = await createDevice({
-        db: tx,
-        input: { ...fields, kind: "ap", name: " ap_901 ", mgmtIp: "۱۹۲.0.2.20", buildingId: await newBuilding(tx) },
-      });
+const account = { username: "monitor", password: "secret" };
+const found = (hostname: string, model: string) => async () =>
+  ({ kind: "found", facts: { hostname, model, osVersion: null, serial: null } }) as const;
 
-      expect(result.kind).toBe("added");
-      if (result.kind !== "added") return;
-      const [row] = await tx.select().from(device).where(eq(device.id, result.id));
-      expect(row).toMatchObject({ name: "ap_901", mgmtIp: "192.0.2.20", source: "manual" });
+describe("addSwitch", () => {
+  it("stores a switch unfinished, named by its hostname, a core by its model, and continues it at its address", async () => {
+    await inRollback(async (tx) => {
+      // TEST-NET addresses: nothing real answers there. Its address typed with Persian digits.
+      const add = () =>
+        addSwitch({
+          db: tx,
+          input: { mgmtIp: "۱۹۲.0.2.30", buildingId: null },
+          account,
+          identify: found("core_901", "WS-C4507R+E"),
+          activate: async () => ({ kind: "ready", missing: [] }),
+          readCdp: async () => ({ kind: "read", count: 0 }),
+        });
+
+      const result = await add();
+      expect(result).toMatchObject({ kind: "added", name: "core_901" });
+      const [row] = await tx.select().from(device).where(eq(device.mgmtIp, "192.0.2.30"));
+      expect(row).toMatchObject({ kind: "core", buildingId: null, setupStage: "kind", source: "manual" });
+
+      // The same address again: the unfinished switch, not a second one.
+      expect(await add()).toEqual({ kind: "unfinished", deviceId: row.id, name: "core_901" });
     });
   });
 
-  it("doesn't keep a switch the monitor can't sign in to", async () => {
+  it("doesn't keep a switch the monitor can't sign in to by the row", async () => {
     await inRollback(async (tx) => {
-      // The first look works, the sign-in by the row doesn't: the row it needed goes again.
-      const result = await createDevice({
+      const result = await addSwitch({
         db: tx,
-        input: { ...fields, name: "s_903", mgmtIp: "192.0.2.22", buildingId: await newBuilding(tx) },
-        account: { username: "monitor", password: "secret" },
-        identify: async () => ({
-          kind: "found",
-          facts: { hostname: "s_903", model: null, osVersion: null, serial: null },
-        }),
+        input: { mgmtIp: "192.0.2.31", buildingId: null },
+        account,
+        identify: found("s_903", "WS-C2960G-24TC-L"),
         activate: async () => ({ kind: "failed", reason: "the switch refused the login" }),
       });
 
       expect(result).toEqual({ kind: "not-ready", cause: "failed", reason: "the switch refused the login" });
-      const rows = await tx.select({ id: device.id }).from(device).where(eq(device.mgmtIp, "192.0.2.22"));
+      const rows = await tx.select({ id: device.id }).from(device).where(eq(device.mgmtIp, "192.0.2.31"));
       expect(rows).toHaveLength(0);
     });
   });
+});
 
-  it("refuses a taken address and another building's floor", async () => {
+describe("addOtherDevice", () => {
+  it("stores a printer with its icon and no building, and refuses a taken address", async () => {
     await inRollback(async (tx) => {
-      const [mine, theirs] = await tx
-        .insert(building)
-        .values([{ name: `test-mine-${Date.now()}` }, { name: `test-theirs-${Date.now()}` }])
-        .returning({ id: building.id });
-      const [floor] = await tx.insert(area).values({ buildingId: theirs.id, name: "floor" }).returning({ id: area.id });
-      await tx.insert(device).values({ name: "test-old", kind: "switch", mgmtIp: "192.0.2.21", buildingId: mine.id });
+      const input = {
+        kind: "other",
+        name: " printer_1 ",
+        mgmtIp: "192.0.2.40",
+        icon: "printer",
+        buildingId: null,
+      } as const;
+      const result = await addOtherDevice({ db: tx, input });
 
-      const result = await createDevice({
-        db: tx,
-        input: { ...fields, name: "test-new", mgmtIp: "192.0.2.21", buildingId: mine.id, areaId: floor.id },
-      });
+      expect(result.kind).toBe("added");
+      const [row] = await tx.select().from(device).where(eq(device.mgmtIp, "192.0.2.40"));
+      expect(row).toMatchObject({ name: "printer_1", kind: "other", icon: "printer", buildingId: null });
 
-      expect(result.kind).toBe("invalid");
-      if (result.kind !== "invalid") return;
-      expect(Object.keys(result.fields).toSorted()).toEqual(["areaId", "mgmtIp"]);
+      const again = await addOtherDevice({ db: tx, input: { ...input, name: "" } });
+      expect(again.kind === "invalid" && Object.keys(again.fields).toSorted()).toEqual(["mgmtIp", "name"]);
     });
   });
 });
@@ -144,7 +147,7 @@ describe("addDeviceRange", () => {
 
 /*===== Moving Several =====*/
 describe("moveDevices", () => {
-  it("refuses a parent below a moved device, and lays a device out again when its floor changes", async () => {
+  it("lays a device out again when its floor changes, and leaves its upstream device", async () => {
     await inRollback(async (tx) => {
       const buildingId = await newBuilding(tx);
       const [floor] = await tx.insert(area).values({ buildingId, name: "1" }).returning({ id: area.id });
@@ -168,13 +171,6 @@ describe("moveDevices", () => {
       const top = await insert("s_top", "192.0.2.40", null);
       const middle = await insert("s_middle", "192.0.2.41", top);
       const bottom = await insert("s_bottom", "192.0.2.42", middle);
-
-      // Moving the top under the bottom would make a loop that never reaches the core.
-      const loop = await moveDevices({
-        db: tx,
-        input: { deviceIds: [top], buildingId, areaId: null, parentDeviceId: bottom },
-      });
-      expect(loop).toEqual({ kind: "invalid", fields: { parentDeviceId: expect.any(String) } });
 
       // Onto a floor, each keeping its parent: the old place on the map is dropped.
       const moved = await moveDevices({ db: tx, input: { deviceIds: [middle, bottom], buildingId, areaId: floor.id } });
@@ -201,26 +197,14 @@ describe("moveDevices", () => {
 
 /*===== Editing =====*/
 describe("updateDevice", () => {
-  it("marks a switch a core and records the change, and refuses an upstream device below it", async () => {
+  it("marks a switch a core and records the change", async () => {
     await inRollback(async (tx) => {
       const buildingId = await newBuilding(tx);
       const [core] = await tx
         .insert(device)
         .values({ name: "core_9", kind: "switch", mgmtIp: "192.0.2.50", buildingId, model: "WS-C4500X-32" })
         .returning({ id: device.id });
-      const [access] = await tx
-        .insert(device)
-        .values({ name: "s_951", kind: "switch", mgmtIp: "192.0.2.51", buildingId, parentDeviceId: core.id })
-        .returning({ id: device.id });
-      const edit = { deviceId: core.id, mgmtIp: "192.0.2.50", parentDeviceId: null, name: "", model: "" };
-
-      // The switch below it can't be its upstream device.
-      const loop = await updateDevice({
-        db: tx,
-        input: { ...edit, kind: "core", parentDeviceId: access.id },
-        actor: "admin",
-      });
-      expect(loop).toEqual({ kind: "invalid", fields: { parentDeviceId: expect.any(String) } });
+      const edit = { deviceId: core.id, mgmtIp: "192.0.2.50", name: "", model: "", icon: null };
 
       // A core keeps the name and model its own `show version` gave, whatever the form sends.
       const saved = await updateDevice({ db: tx, input: { ...edit, kind: "core" }, actor: "admin" });

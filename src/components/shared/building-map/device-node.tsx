@@ -1,23 +1,14 @@
 import type { NodeProps } from "@xyflow/react";
 import { useLayoutEffect, useRef } from "react";
-import {
-  ArrowLeftRightIcon,
-  BoxIcon,
-  KeyRoundIcon,
-  PencilLineIcon,
-  ServerIcon,
-  ShieldAlertIcon,
-  WifiIcon,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { KeyRoundIcon, PencilLineIcon, ShieldAlertIcon } from "lucide-react";
 
 import type { DeviceNode as DeviceNodeType } from "#/components/shared/building-map/build-map-graph";
 import { useFitDevice, useMapActions } from "#/components/shared/building-map/map-actions";
 import { PortHandle } from "#/components/shared/building-map/port-handle";
 import { UplinkCaps } from "#/components/shared/building-map/uplink-cap";
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { formatNumber } from "#/lib/locale";
-import type { DeviceKind } from "#/lib/network-constants";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
@@ -26,14 +17,6 @@ import { m } from "#/paraglide/messages";
 // The border and icon carry the state: green up, red down, grey unreachable, amber degraded, dashed before any data.
 // Small chips on the top edge count the last hour's logins, failed logins and configuration changes (PLAN.md 3.7); its
 // links to a core are caps at the edge's other end (`uplink-cap.tsx`).
-
-/** Each kind's icon, on its box and in the devices panel. */
-export const DEVICE_KIND_ICON: Record<DeviceKind, LucideIcon> = {
-  switch: ArrowLeftRightIcon,
-  core: ServerIcon,
-  ap: WifiIcon,
-  other: BoxIcon,
-};
 
 const BORDER = {
   up: "border-success",
@@ -113,7 +96,6 @@ export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>)
   }, [device.id, device.name, device.mgmtIp, width, fitDevice]);
 
   const isAp = device.kind === "ap";
-  const Icon = DEVICE_KIND_ICON[device.kind];
 
   const body = (
     <>
@@ -123,7 +105,7 @@ export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>)
           isAp ? "size-6" : "size-9",
         )}
       >
-        <Icon className={isAp ? "size-3.5" : "size-5"} />
+        <DeviceGlyph device={device} className={isAp ? "size-3.5" : "size-5"} />
       </span>
       <span ref={textRef} className="flex min-w-0 flex-1 flex-col text-start">
         <span className={cn("truncate font-medium text-foreground", isAp ? "text-caption" : "text-body-sm")}>

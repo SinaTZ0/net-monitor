@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { DEVICE_ICONS, DEVICE_KINDS, DEVICE_STATES } from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 
@@ -60,6 +61,57 @@ export type TopologyDrift = z.infer<typeof driftSchema>;
 
 const keyInputSchema = z.strictObject({ key: z.string().min(1).max(300) });
 
+/*===== Network Tree =====*/
+// `/network-tree`: each device's upstream device as CDP shows it (`buildNetworkTree`), and what keeps the tree from
+// being applied while it is incomplete.
+
+const treeNodeSchema = z.object({
+  id: z.int(),
+  name: z.string(),
+  kind: z.enum(DEVICE_KINDS),
+  icon: z.enum(DEVICE_ICONS).nullable(),
+  state: z.enum(DEVICE_STATES),
+  buildingName: z.string().nullable(),
+  /** The upstream device stored now. */
+  parentDeviceId: z.int().nullable(),
+  /** The tree's upstream device: the same as `parentDeviceId` once applied; null with no route. */
+  treeParentId: z.int().nullable(),
+  /** For a switch, hops to the nearest core (0 for a core); null with no route and for other kinds. */
+  hops: z.int().nullable(),
+  /** The cables to the tree's upstream device: this device's port, then the upstream device's. */
+  ports: z.array(z.object({ local: z.string().nullable(), remote: z.string().nullable() })),
+  twoPaths: z.boolean(),
+  noRoute: z.boolean(),
+});
+
+export type TreeNode = z.infer<typeof treeNodeSchema>;
+
+const treeBlockerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("no_core") }),
+  z.object({ kind: z.literal("no_route"), device: refSchema }),
+  z.object({
+    kind: z.literal("unknown_switch"),
+    device: refSchema,
+    localPort: z.string(),
+    name: z.string(),
+    platform: z.string().nullable(),
+  }),
+]);
+
+export type TreeBlocker = z.infer<typeof treeBlockerSchema>;
+
+const networkTreeSchema = z.object({
+  /** Whether the tree is complete, so it sets the upstream devices. */
+  open: z.boolean(),
+  blockers: z.array(treeBlockerSchema),
+  /** Every device, by name. */
+  nodes: z.array(treeNodeSchema),
+  /** When the switches' CDP was last read; null before the first read. */
+  readAt: z.date().nullable(),
+});
+
+export type NetworkTreeView = z.infer<typeof networkTreeSchema>;
+
 /*===== Errors =====*/
 const findingErrors = {
   // The difference is gone (someone else fixed it, or CDP changed) or can't be accepted.
@@ -84,7 +136,10 @@ export const topologyIgnoreContract = oc
 
 export const topologyRestoreContract = oc.errors(adminErrors).input(keyInputSchema).output(z.void());
 
+export const topologyTreeContract = oc.errors({ ...commonErrors, ...authErrors }).output(networkTreeSchema);
+
 export const topologyContract = {
+  tree: topologyTreeContract,
   drift: topologyDriftContract,
   accept: topologyAcceptContract,
   ignore: topologyIgnoreContract,

@@ -21,7 +21,10 @@ import {
 import {
   deviceAddRangeProcedure,
   deviceAllProcedure,
-  deviceCreateProcedure,
+  deviceAddOtherProcedure,
+  deviceAddSwitchProcedure,
+  deviceConfirmKindProcedure,
+  deviceSetStageProcedure,
   deviceDetailProcedure,
   deviceEditOptionsProcedure,
   deviceFormOptionsProcedure,
@@ -49,6 +52,7 @@ import {
   topologyDriftProcedure,
   topologyIgnoreProcedure,
   topologyRestoreProcedure,
+  topologyTreeProcedure,
 } from "#/orpc/topology/procedure";
 import { trafficLinkProcedure, trafficPortProcedure } from "#/orpc/traffic/procedure";
 import { tvViewProcedure } from "#/orpc/tv/procedure";
@@ -101,7 +105,10 @@ export const router = implementer.router({
     all: deviceAllProcedure,
     list: deviceListProcedure,
     formOptions: deviceFormOptionsProcedure,
-    create: deviceCreateProcedure,
+    addSwitch: deviceAddSwitchProcedure,
+    confirmKind: deviceConfirmKindProcedure,
+    setStage: deviceSetStageProcedure,
+    addOther: deviceAddOtherProcedure,
     addRange: deviceAddRangeProcedure,
     remove: deviceRemoveProcedure,
     move: deviceMoveProcedure,
@@ -133,6 +140,7 @@ export const router = implementer.router({
     origin: siteOriginProcedure,
   },
   topology: {
+    tree: topologyTreeProcedure,
     drift: topologyDriftProcedure,
     accept: topologyAcceptProcedure,
     ignore: topologyIgnoreProcedure,

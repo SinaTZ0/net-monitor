@@ -150,7 +150,7 @@ function DeviceRow({ entry, days }: { entry: AvailabilityDevice; days: string[] 
           <bdi dir="ltr">{entry.name}</bdi>
         </Link>
         <div className="text-caption text-muted-foreground">
-          {DEVICE_KIND_LABEL[entry.kind]()} · {entry.buildingName}
+          {DEVICE_KIND_LABEL[entry.kind]()} · {entry.buildingName ?? m.device_no_building()}
         </div>
       </th>
       <td className="px-4 py-2 text-end font-medium whitespace-nowrap tabular-nums">

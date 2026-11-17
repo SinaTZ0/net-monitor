@@ -1,7 +1,7 @@
-import { and, desc, eq, gt, isNull, max } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, max, sql } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
-import { cdpNeighbor, device, link, topologyIgnore } from "#/db/schema";
+import { building, cdpNeighbor, device, deviceStatus, link, networkInterface, topologyIgnore } from "#/db/schema";
 
 /*===== Topology Queries =====*/
 
@@ -108,18 +108,96 @@ export async function insertLink({
   await db.insert(link).values({ ...values, measureSide: "a" });
 }
 
-/** Sets a device's upstream device, unless an admin already picked one. */
-export async function setParentIfEmpty({
+/*===== Storing CDP =====*/
+
+/**
+ * Stores a switch's CDP neighbours as read (the collector's SNMP read, or the add flow's `show cdp neighbors detail`):
+ * a neighbour seen before keeps its first sighting and gets the new facts.
+ */
+export async function saveCdpNeighbors({
+  db,
+  rows,
+}: {
+  db: Database;
+  rows: Array<typeof cdpNeighbor.$inferInsert>;
+}): Promise<void> {
+  if (rows.length === 0) return;
+  await db
+    .insert(cdpNeighbor)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [cdpNeighbor.deviceId, cdpNeighbor.localPort, cdpNeighbor.remoteDeviceId],
+      set: {
+        remoteIp: sql`excluded.remote_ip`,
+        remotePort: sql`excluded.remote_port`,
+        remotePlatform: sql`excluded.remote_platform`,
+        lastSeenAt: sql`excluded.last_seen_at`,
+      },
+    });
+}
+
+/*===== Network Tree =====*/
+
+/** Every device with what the tree page shows beside it: its building and state. */
+export function findTreeDevices({ db }: { db: Database }) {
+  return db
+    .select({
+      id: device.id,
+      name: device.name,
+      mgmtIp: device.mgmtIp,
+      kind: device.kind,
+      icon: device.icon,
+      parentDeviceId: device.parentDeviceId,
+      buildingName: building.name,
+      state: deviceStatus.state,
+    })
+    .from(device)
+    .leftJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
+    .orderBy(asc(device.name));
+}
+
+/** Every port's speed, to prefer the faster of two equal paths. */
+export function findPortSpeeds({ db }: { db: Database }) {
+  return db
+    .select({
+      deviceId: networkInterface.deviceId,
+      ifName: networkInterface.ifName,
+      speedMbps: networkInterface.speedMbps,
+    })
+    .from(networkInterface);
+}
+
+/**
+ * Holds the tree's lock until the transaction ends: the collector and an admin's edit may both apply it at once, and
+ * each change must be recorded once.
+ */
+export async function lockNetworkTree({ db }: { db: Database }): Promise<void> {
+  await db.execute(sql`select pg_advisory_xact_lock(hashtext('network_tree'))`);
+}
+
+/**
+ * Sets a device's upstream device, if it is still `from`.
+ *
+ * @returns Whether it changed.
+ */
+export async function moveParent({
   db,
   deviceId,
-  parentDeviceId,
+  from,
+  to,
 }: {
   db: Database;
   deviceId: number;
-  parentDeviceId: number;
-}): Promise<void> {
-  await db
+  from: number | null;
+  to: number | null;
+}): Promise<boolean> {
+  const rows = await db
     .update(device)
-    .set({ parentDeviceId })
-    .where(and(eq(device.id, deviceId), isNull(device.parentDeviceId)));
+    .set({ parentDeviceId: to })
+    .where(
+      and(eq(device.id, deviceId), from === null ? isNull(device.parentDeviceId) : eq(device.parentDeviceId, from)),
+    )
+    .returning({ id: device.id });
+  return rows.length > 0;
 }

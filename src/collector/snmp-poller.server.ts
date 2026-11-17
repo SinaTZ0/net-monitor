@@ -7,8 +7,9 @@ import type { SnmpCredentials, SnmpSession, SnmpTarget, SnmpValue } from "#/coll
 import { trafficRate } from "#/collector/traffic-rate";
 import type { CounterReading, DiscardReason } from "#/collector/traffic-rate";
 import type { Database } from "#/db/client.server";
-import { cdpNeighbor, device, deviceStatus, link, networkInterface, trafficSample } from "#/db/schema";
+import { device, deviceStatus, link, networkInterface, trafficSample } from "#/db/schema";
 import { shortPortName } from "#/lib/port-names";
+import { saveCdpNeighbors } from "#/orpc/topology/repository";
 
 /*===== SNMP Poller =====*/
 // Everything the collector reads over SNMP (PLAN.md 3.4):
@@ -457,20 +458,7 @@ export function createSnmpPoller({
         },
       ];
     });
-    if (rows.length > 0) {
-      await db
-        .insert(cdpNeighbor)
-        .values(rows)
-        .onConflictDoUpdate({
-          target: [cdpNeighbor.deviceId, cdpNeighbor.localPort, cdpNeighbor.remoteDeviceId],
-          set: {
-            remoteIp: sql`excluded.remote_ip`,
-            remotePort: sql`excluded.remote_port`,
-            remotePlatform: sql`excluded.remote_platform`,
-            lastSeenAt: sql`excluded.last_seen_at`,
-          },
-        });
-    }
+    await saveCdpNeighbors({ db, rows });
     return rows.length;
   }
 

@@ -1,13 +1,11 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { CableIcon, CheckIcon, EyeOffIcon, HelpCircleIcon, PlusIcon, RotateCcwIcon, UnplugIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
+import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { toast } from "#/components/primitive/toast/toast";
-import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
-import type { DeviceFormInitial } from "#/components/shared/device-form/device-form";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatDate, formatNumber } from "#/lib/locale";
@@ -72,20 +70,16 @@ function acceptLabel(finding: TopologyFinding): string | null {
 }
 
 /**
- * The add form's start for an unknown neighbour: what CDP told about it, below the switch that sees it. CDP names a
- * model with its maker (`cisco WS-C2960-24TT-L`), and an access point's model starts with `AIR-`.
+ * The add page's start for an unknown neighbour: its address, and for an access point (its model starts with `AIR-`)
+ * the name the topology check matches devices by, so the new one settles this difference. A switch's name is its own.
  */
-function newDeviceFrom(finding: TopologyFinding): DeviceFormInitial {
+function newDeviceFrom(finding: TopologyFinding) {
   const neighbor = finding.neighbor;
   const platform = neighbor?.platform?.replace(/^cisco\s+/i, "") ?? "";
-  return {
-    // The name the topology check matches devices by, so the new one settles this difference.
-    name: neighbor ? cdpHostname(neighbor.name) : "",
-    mgmtIp: neighbor?.ip ?? "",
-    model: platform,
-    kind: /^AIR-/i.test(platform) ? "ap" : "switch",
-    parentDeviceId: String(finding.device.id),
-  };
+  const address = neighbor?.ip ?? undefined;
+  return /^AIR-/i.test(platform)
+    ? { type: "ap" as const, address, name: neighbor ? cdpHostname(neighbor.name) : undefined }
+    : { type: "switch" as const, address };
 }
 
 /*===== Page =====*/
@@ -112,7 +106,6 @@ function TopologyPage() {
   const ignore = useMutation(orpc.topology.ignore.mutationOptions({ onSuccess: refresh, onError: failed }));
   const restore = useMutation(orpc.topology.restore.mutationOptions({ onSuccess: refresh, onError: failed }));
   const busy = accept.isPending || ignore.isPending || restore.isPending;
-  const [adding, setAdding] = useState<DeviceFormInitial | null>(null);
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
@@ -157,10 +150,10 @@ function TopologyPage() {
                   )}
                   {/* Once it is a device, this difference turns into its link, to accept. */}
                   {finding.kind === "unknown" && (
-                    <Button size="sm" disabled={busy} onClick={() => setAdding(newDeviceFrom(finding))}>
+                    <Link to="/devices/add" search={newDeviceFrom(finding)} className={buttonVariants({ size: "sm" })}>
                       <PlusIcon data-icon="inline-start" />
                       {m.topology_add_device()}
-                    </Button>
+                    </Link>
                   )}
                   <Button
                     size="sm"
@@ -197,12 +190,6 @@ function TopologyPage() {
           </ul>
         </details>
       )}
-
-      <AddDeviceSheet
-        open={adding !== null}
-        onOpenChange={(open) => !open && setAdding(null)}
-        initial={adding ?? undefined}
-      />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import {
   BellIcon,
   CalendarCheckIcon,
   FileCodeIcon,
+  ListTreeIcon,
   MapIcon,
   NetworkIcon,
   ScrollTextIcon,
@@ -32,7 +33,15 @@ import { m } from "#/paraglide/messages";
 
 type NavItem = {
   label: () => string;
-  to: "/" | "/devices" | "/events" | "/availability" | "/configs" | "/settings/topology" | "/settings/notifications";
+  to:
+    | "/"
+    | "/devices"
+    | "/network-tree"
+    | "/events"
+    | "/availability"
+    | "/configs"
+    | "/settings/topology"
+    | "/settings/notifications";
   icon: LucideIcon;
 };
 
@@ -41,6 +50,7 @@ type NavItem = {
 const MONITOR_ITEMS: NavItem[] = [
   { label: m.nav_home, to: "/", icon: MapIcon },
   { label: m.nav_devices, to: "/devices", icon: ServerIcon },
+  { label: m.nav_tree, to: "/network-tree", icon: ListTreeIcon },
   { label: m.nav_events, to: "/events", icon: ScrollTextIcon },
   { label: m.nav_availability, to: "/availability", icon: CalendarCheckIcon },
 ];

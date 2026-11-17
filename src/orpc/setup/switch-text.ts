@@ -1,3 +1,5 @@
+import { shortPortName } from "#/lib/port-names";
+
 /*===== What a Switch Prints =====*/
 // Readers for the IOS output the setup page works from (PLAN.md 3.10): `show version`, `show ip access-lists`, `show
 // snmp user`, and the sections of a normalized running-config. Pure, so they're tested against captured text.
@@ -129,4 +131,39 @@ export function refusalOf(output: string): string | null {
     .split("\n")
     .find((entry) => REFUSAL.test(entry.trim()));
   return line ? line.trim().slice(0, 200) : null;
+}
+
+/*------ show cdp neighbors detail ------*/
+export type CdpEntry = {
+  /** This switch's port, short (`Gi0/24`). */
+  localPort: string;
+  /** CDP's device ID as sent: a hostname, sometimes with a domain. */
+  remoteDeviceId: string;
+  remoteIp: string | null;
+  /** The neighbour's port, short; null when it sent none. */
+  remotePort: string | null;
+  remotePlatform: string | null;
+};
+
+/**
+ * Each neighbour in `show cdp neighbors detail`, the same facts the collector reads over SNMP (`cdpCacheTable`), so a
+ * switch just added over SSH has its CDP before its first SNMP poll. Entries without a device ID or a local port are
+ * left out.
+ */
+export function parseCdpDetail(output: string): CdpEntry[] {
+  const entries: CdpEntry[] = [];
+  for (const block of output.replaceAll("\r", "").split(/^-{5,}$/m)) {
+    const remoteDeviceId = /^Device ID:\s*(\S+)/m.exec(block)?.[1];
+    const ports = /^Interface:\s*([^,]+),\s*Port ID \(outgoing port\):\s*(.*)$/m.exec(block);
+    if (!remoteDeviceId || !ports) continue;
+    const remotePort = ports[2].trim();
+    entries.push({
+      localPort: shortPortName(ports[1]),
+      remoteDeviceId,
+      remoteIp: /^\s*IP(?:v4)? address:\s*(\d+\.\d+\.\d+\.\d+)/m.exec(block)?.[1] ?? null,
+      remotePort: remotePort ? shortPortName(remotePort) : null,
+      remotePlatform: /^Platform:\s*([^,\n]+)/m.exec(block)?.[1].trim() ?? null,
+    });
+  }
+  return entries;
 }

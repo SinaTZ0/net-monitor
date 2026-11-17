@@ -1,4 +1,4 @@
-import type { DeviceKind, DeviceSide, EventType } from "#/lib/network-constants";
+import type { DeviceIcon, DeviceKind, DeviceSide, EventType } from "#/lib/network-constants";
 import type { SetupSection } from "#/orpc/setup/plan";
 import { m } from "#/paraglide/messages";
 
@@ -11,6 +11,22 @@ export const DEVICE_KIND_LABEL: Record<DeviceKind, () => string> = {
   ap: m.device_kind_ap,
   core: m.device_kind_core,
   other: m.device_kind_other,
+};
+
+export const DEVICE_ICON_LABEL: Record<DeviceIcon, () => string> = {
+  box: m.device_icon_box,
+  printer: m.device_icon_printer,
+  cctv: m.device_icon_cctv,
+  "hard-drive": m.device_icon_hard_drive,
+  server: m.device_icon_server,
+  monitor: m.device_icon_monitor,
+  phone: m.device_icon_phone,
+  "battery-charging": m.device_icon_battery_charging,
+  shield: m.device_icon_shield,
+  router: m.device_icon_router,
+  network: m.device_icon_network,
+  "door-closed": m.device_icon_door_closed,
+  clock: m.device_icon_clock,
 };
 
 export const DEVICE_SIDE_LABEL: Record<DeviceSide, () => string> = {

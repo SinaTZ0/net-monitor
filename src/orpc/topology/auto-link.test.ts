@@ -34,16 +34,14 @@ const cdp = (deviceId: number, localPort: string, remote: string, remotePort: st
 });
 
 describe("findAutoLinks", () => {
-  it("adds a link both ends report, away from the core, and gives the new switch its upstream device", () => {
+  it("adds a link both ends report, with its end away from the core as `a`", () => {
     const added = findAutoLinks({
       devices,
       links,
       ignoredKeys: new Set(),
       neighbors: [cdp(2, "Gi0/22", "s_213", "GigabitEthernet0/24"), cdp(3, "Gi0/24", "s_212", "GigabitEthernet0/22")],
     });
-    expect(added).toEqual([
-      { aDeviceId: 3, aPort: "Gi0/24", bDeviceId: 2, bPort: "Gi0/22", linkKind: "chain", setParent: true },
-    ]);
+    expect(added).toEqual([{ aDeviceId: 3, aPort: "Gi0/24", bDeviceId: 2, bPort: "Gi0/22", linkKind: "chain" }]);
   });
 
   it("links a switch to a core in another building, but not to another building's switch", () => {
@@ -58,9 +56,7 @@ describe("findAutoLinks", () => {
         cdp(4, "Gi0/1", "s_213", "GigabitEthernet0/1"),
       ],
     });
-    expect(added).toEqual([
-      { aDeviceId: 3, aPort: "Gi0/23", bDeviceId: 1, bPort: "Gi1/0/9", linkKind: "uplink", setParent: true },
-    ]);
+    expect(added).toEqual([{ aDeviceId: 3, aPort: "Gi0/23", bDeviceId: 1, bPort: "Gi1/0/9", linkKind: "uplink" }]);
   });
 
   it("leaves one-sided entries, port-channels, taken ports and ignored pairs to an admin", () => {

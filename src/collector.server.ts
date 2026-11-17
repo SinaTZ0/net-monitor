@@ -8,7 +8,7 @@ import { createSnmpPoller, FAST_POLL_MS, SLOW_POLL_MS } from "#/collector/snmp-p
 import type { PollSummary, SnmpPoller } from "#/collector/snmp-poller.server";
 import { startSyslogListener } from "#/collector/syslog.server";
 import { db } from "#/db/client.server";
-import { addLinksFromCdp } from "#/orpc/topology/service";
+import { addLinksFromCdp, applyNetworkTree } from "#/orpc/topology/service";
 import { env } from "#/env.server";
 import { createLogger } from "#/lib/logger.server";
 
@@ -189,6 +189,9 @@ const loops = [
       async () => {
         const added = await addLinksFromCdp({ db });
         if (added.length > 0) log.info({ links: added }, "links added from cdp");
+        // After the links: the tree reads the same CDP, and sets the upstream devices once it is complete.
+        const moved = await applyNetworkTree({ db });
+        if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
       },
     ),
   }),

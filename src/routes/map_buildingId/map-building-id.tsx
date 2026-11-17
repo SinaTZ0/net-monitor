@@ -9,7 +9,6 @@ import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { BuildingMapCanvas } from "#/components/shared/building-map/building-map";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
-import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
 import { collectorStatusQuery, mapSnapshotQuery } from "#/lib/live-queries";
 import { orNotFound } from "#/lib/not-found";
@@ -101,7 +100,6 @@ function BuildingMapPage() {
   const setLayout = useSetAtom(mapLayoutAtom);
   const placements = useAtomValue(mapPlacementsAtom);
   const placeDevice = useSetAtom(placeDeviceAtom);
-  const [adding, setAdding] = useState(false);
   // The device sheet steps aside while its edit sheet is open, and comes back when that closes.
   const [editingDeviceId, setEditingDeviceId] = useState<number>();
   const [floorSheet, setFloorSheet] = useAtom(mapFloorSheetAtom);
@@ -181,7 +179,8 @@ function BuildingMapPage() {
                 snapshot={snapshot}
                 placements={placements}
                 onPlace={placeDevice}
-                onAdd={() => setAdding(true)}
+                // The add page puts it in this building; the arrangement so far stays in memory meanwhile.
+                onAdd={() => void navigate({ to: "/devices/add", search: { building: buildingId } })}
               />
             )}
           </div>
@@ -208,7 +207,6 @@ function BuildingMapPage() {
         onClose={() => navigate({ search: (prev) => ({ ...prev, link: undefined, range: undefined }) })}
       />
       <FloorSheet snapshot={snapshot} state={floorSheet} onClose={() => setFloorSheet(null)} />
-      <AddDeviceSheet open={adding} onOpenChange={setAdding} initial={{ buildingId: String(buildingId) }} />
     </ReactFlowProvider>
   );
 }

@@ -1,7 +1,7 @@
 import { asyncIteratorObject, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { DEVICE_KINDS } from "#/lib/network-constants";
+import { DEVICE_KINDS, SETUP_STAGES } from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
@@ -28,10 +28,14 @@ const setupDeviceSchema = z.object({
   name: z.string(),
   mgmtIp: z.string(),
   kind: z.enum(DEVICE_KINDS),
-  buildingName: z.string(),
+  buildingName: z.string().nullable(),
   model: z.string().nullable(),
   osVersion: z.string().nullable(),
   serial: z.string().nullable(),
+  /** Where the add flow stopped; null once finished (`/devices/add`). */
+  setupStage: z.enum(SETUP_STAGES).nullable(),
+  /** Polled over SNMP: the switch has the monitor's SNMP user and lets it in. */
+  snmpEnabled: z.boolean(),
 });
 
 export type SetupDevice = z.infer<typeof setupDeviceSchema>;

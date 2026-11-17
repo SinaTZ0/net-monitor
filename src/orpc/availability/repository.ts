@@ -16,7 +16,7 @@ export async function findWatchedDevices({ db }: { db: Database }) {
       createdAt: device.createdAt,
     })
     .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(building, eq(building.id, device.buildingId))
     .orderBy(building.sort, building.id, device.name);
 }
 

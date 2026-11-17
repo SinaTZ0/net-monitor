@@ -4,6 +4,7 @@ import {
   CircleCheckIcon,
   ListPlusIcon,
   PencilIcon,
+  PlayIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -23,8 +24,7 @@ import { Label } from "#/components/primitive/label/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
-import { DEVICE_KIND_ICON } from "#/components/shared/building-map/device-node";
-import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { DEVICE_STATE_LOOK, DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { PageHeader } from "#/components/shared/page-header/page-header";
@@ -35,7 +35,7 @@ import { DEVICE_KIND_LABEL, SETUP_SECTION_LABEL } from "#/lib/device-labels";
 import { formatDate, formatList, formatNumber } from "#/lib/locale";
 import { cn } from "#/lib/utils";
 import { DEVICE_STATES, kindNeedsSetup } from "#/lib/network-constants";
-import type { DeviceState } from "#/lib/network-constants";
+import type { DeviceState, SetupStage } from "#/lib/network-constants";
 import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { DeviceRow } from "#/orpc/device/contract";
@@ -69,14 +69,17 @@ export const Route = createFileRoute("/_site-layout/_app-layout/devices")({
 
 const dateTime = { dateStyle: "short", timeStyle: "short" } as const;
 
+/** An unfinished switch, or one lacking parts of the template: what the "needs setup" filter shows. */
+const needsWork = (device: DeviceRow) => device.setupStage !== null || device.missing.length > 0;
+
 /** Whether a device passes the filters: the text matches its name, address, model or building. */
 function matches(device: DeviceRow, search: DevicesSearch) {
   if (search.state && device.state !== search.state) return false;
-  if (search.setup && device.missing.length === 0) return false;
+  if (search.setup && !needsWork(device)) return false;
   if (!search.q) return true;
   const text = search.q.toLocaleLowerCase();
-  return [device.name, device.mgmtIp, device.model ?? "", device.buildingName, device.areaName ?? ""].some((field) =>
-    field.toLocaleLowerCase().includes(text),
+  return [device.name, device.mgmtIp, device.model ?? "", device.buildingName ?? "", device.areaName ?? ""].some(
+    (field) => field.toLocaleLowerCase().includes(text),
   );
 }
 
@@ -86,7 +89,6 @@ function DevicesPage() {
   const navigate = Route.useNavigate();
   const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { data: devices } = useSuspenseQuery(devicesQuery());
-  const [adding, setAdding] = useState(false);
   const [addingRange, setAddingRange] = useState(false);
   const [editingId, setEditingId] = useState<number>();
   // The selection is the page's own: it isn't worth a link. Only the devices shown are acted on, so a filter that hides
@@ -113,10 +115,10 @@ function DevicesPage() {
                 <ListPlusIcon data-icon="inline-start" />
                 {m.device_range_open()}
               </Button>
-              <Button variant="highlight" onClick={() => setAdding(true)}>
+              <Link to="/devices/add" className={buttonVariants({ variant: "highlight" })}>
                 <PlusIcon data-icon="inline-start" />
                 {m.map_devices_add()}
-              </Button>
+              </Link>
             </>
           )
         }
@@ -130,7 +132,7 @@ function DevicesPage() {
         counts={{
           shown: shown.length,
           total: devices.length,
-          needingSetup: devices.filter((device) => device.missing.length > 0).length,
+          needingSetup: devices.filter(needsWork).length,
         }}
         onChange={setFilters}
       />
@@ -156,7 +158,6 @@ function DevicesPage() {
 
       {isAdmin && (
         <>
-          <AddDeviceSheet open={adding} onOpenChange={setAdding} />
           <AddRangeSheet open={addingRange} onOpenChange={setAddingRange} />
           <DeviceEditSheet deviceId={editingId} onClose={() => setEditingId(undefined)} />
         </>
@@ -369,7 +370,6 @@ function DeviceTableRow({
   selection: Selection | null;
   onEdit: (deviceId: number) => void;
 }) {
-  const Icon = DEVICE_KIND_ICON[device.kind];
   const isSelected = selection?.selected.has(device.id) ?? false;
 
   return (
@@ -393,7 +393,7 @@ function DeviceTableRow({
       {/*------ Device ------*/}
       <th scope="row" className="px-4 py-2.5 text-start font-normal">
         <div className="flex items-start gap-2.5">
-          <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-text" />
+          <DeviceGlyph device={device} aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-text" />
           <div className="flex min-w-0 flex-col">
             <Link
               to="/devices/$deviceId"
@@ -414,7 +414,7 @@ function DeviceTableRow({
         </bdi>
       </td>
       <td className="px-4 py-2.5 text-muted-foreground">
-        {[device.buildingName, device.areaName].filter(Boolean).join(" · ")}
+        {[device.buildingName ?? m.device_no_building(), device.areaName].filter(Boolean).join(" · ")}
       </td>
       <td className="px-4 py-2.5 text-muted-foreground">{device.model ? <bdi dir="ltr">{device.model}</bdi> : "—"}</td>
 
@@ -460,11 +460,32 @@ function DeviceTableRow({
  * A switch's setup: complete, or the sections it lacks with Check again and Set up. Only switches and cores are set
  * up; the rest are only pinged.
  */
+/** The add flow's stage an unfinished switch stopped at. */
+const STAGE_LABEL: Record<SetupStage, () => string> = {
+  kind: m.add_stage_kind,
+  setup: m.add_stage_setup,
+  check: m.add_stage_check,
+};
+
 function SetupCell({ device }: { device: DeviceRow }) {
   // Loaded with the page for admins, the only ones this column is shown to.
   const { data: settings } = useSuspenseQuery(settingsQuery());
   const check = useCheckAgain(device.name);
   if (!kindNeedsSetup(device.kind)) return <span className="text-muted-foreground">—</span>;
+  if (device.setupStage !== null) {
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <Badge variant="warning">{m.devices_unfinished()}</Badge>
+        <span className="text-caption text-muted-foreground">
+          {m.devices_unfinished_stage({ stage: STAGE_LABEL[device.setupStage]() })}
+        </span>
+        <Link to="/devices/add" search={{ device: device.id }} className={buttonVariants({ size: "sm" })}>
+          <PlayIcon data-icon="inline-start" />
+          {m.devices_continue()}
+        </Link>
+      </div>
+    );
+  }
   if (device.missing.length === 0) {
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">

@@ -11,26 +11,31 @@ export async function findDeviceNames({ db }: { db: Database }) {
 
 /** Every device with its building, floor and state, by building and name. */
 export function findDeviceRows({ db }: { db: Database }) {
-  return db
-    .select({
-      id: device.id,
-      name: device.name,
-      kind: device.kind,
-      mgmtIp: device.mgmtIp,
-      model: device.model,
-      buildingId: device.buildingId,
-      buildingName: building.name,
-      areaName: area.name,
-      state: deviceStatus.state,
-      since: deviceStatus.since,
-      missing: device.setupMissing,
-      sshEnabled: device.sshEnabled,
-    })
-    .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
-    .leftJoin(area, eq(area.id, device.areaId))
-    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
-    .orderBy(asc(building.name), asc(device.name));
+  return (
+    db
+      .select({
+        id: device.id,
+        name: device.name,
+        kind: device.kind,
+        mgmtIp: device.mgmtIp,
+        model: device.model,
+        buildingId: device.buildingId,
+        buildingName: building.name,
+        areaName: area.name,
+        state: deviceStatus.state,
+        since: deviceStatus.since,
+        missing: device.setupMissing,
+        sshEnabled: device.sshEnabled,
+        setupStage: device.setupStage,
+        icon: device.icon,
+      })
+      .from(device)
+      .leftJoin(building, eq(building.id, device.buildingId))
+      .leftJoin(area, eq(area.id, device.areaId))
+      .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
+      // Not in a building yet first: most likely just added.
+      .orderBy(sql`${building.name} asc nulls first`, asc(device.name))
+  );
 }
 
 /*===== Device =====*/
@@ -49,6 +54,8 @@ export async function findDeviceSummary({ db, deviceId }: { db: Database; device
       side: device.side,
       notes: device.notes,
       snmpEnabled: device.snmpEnabled,
+      icon: device.icon,
+      setupStage: device.setupStage,
       parentDeviceId: device.parentDeviceId,
       state: deviceStatus.state,
       since: deviceStatus.since,
@@ -58,7 +65,7 @@ export async function findDeviceSummary({ db, deviceId }: { db: Database; device
       uptimeSeconds: deviceStatus.sysUptimeSeconds,
     })
     .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(building, eq(building.id, device.buildingId))
     .leftJoin(area, eq(area.id, device.areaId))
     .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
     .where(eq(device.id, deviceId));
@@ -208,7 +215,10 @@ export async function deviceExists({ db, deviceId }: { db: Database; deviceId: n
 
 /** The device that has this management address, if any. */
 export async function findDeviceByIp({ db, mgmtIp }: { db: Database; mgmtIp: string }) {
-  const [row] = await db.select({ id: device.id, name: device.name }).from(device).where(eq(device.mgmtIp, mgmtIp));
+  const [row] = await db
+    .select({ id: device.id, name: device.name, setupStage: device.setupStage })
+    .from(device)
+    .where(eq(device.mgmtIp, mgmtIp));
   return row ?? null;
 }
 
@@ -239,14 +249,8 @@ export async function deleteDevices({ db, deviceIds }: { db: Database; deviceIds
   return rows.length;
 }
 
-/** Every device's parent, to walk a chain toward the core. */
-export async function findParents({ db }: { db: Database }): Promise<Map<number, number | null>> {
-  const rows = await db.select({ id: device.id, parentId: device.parentDeviceId }).from(device);
-  return new Map(rows.map((row) => [row.id, row.parentId]));
-}
-
 /**
- * Puts the devices in a building and floor (and under a parent when given). One whose floor changes loses its place
+ * Puts the devices in a building and floor. One whose floor changes loses its place
  * and side on the map, which were relative to the old floor's box, so the map lays it out again.
  */
 export async function updatePlacement({
@@ -254,13 +258,11 @@ export async function updatePlacement({
   deviceIds,
   buildingId,
   areaId,
-  parentDeviceId,
 }: {
   db: Database;
   deviceIds: number[];
   buildingId: number;
   areaId: number | null;
-  parentDeviceId?: number | null;
 }): Promise<number> {
   const floorChanged = sql`${device.areaId} is distinct from ${areaId}`;
   const rows = await db
@@ -268,7 +270,6 @@ export async function updatePlacement({
     .set({
       buildingId,
       areaId,
-      ...(parentDeviceId === undefined ? {} : { parentDeviceId }),
       positionX: sql`case when ${floorChanged} then null else ${device.positionX} end`,
       positionY: sql`case when ${floorChanged} then null else ${device.positionY} end`,
       side: sql`case when ${floorChanged} then null else ${device.side} end`,
@@ -281,6 +282,7 @@ export async function updatePlacement({
 /*===== Editing a Device =====*/
 /** The fields the edit sheet changes, and where the device is, which it only shows. */
 export async function findEditableDevice({ db, deviceId }: { db: Database; deviceId: number }) {
+  const parent = alias(device, "parent");
   const [row] = await db
     .select({
       id: device.id,
@@ -288,28 +290,17 @@ export async function findEditableDevice({ db, deviceId }: { db: Database; devic
       kind: device.kind,
       mgmtIp: device.mgmtIp,
       model: device.model,
-      parentDeviceId: device.parentDeviceId,
       buildingName: building.name,
       areaName: area.name,
+      parentName: parent.name,
+      icon: device.icon,
     })
     .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(building, eq(building.id, device.buildingId))
     .leftJoin(area, eq(area.id, device.areaId))
+    .leftJoin(parent, eq(parent.id, device.parentDeviceId))
     .where(eq(device.id, deviceId));
   return row ?? null;
-}
-
-/** Every device with what the upstream choices need: its name and address to match CDP by, and its parent. */
-export function findUpstreamDevices({ db }: { db: Database }) {
-  return db
-    .select({
-      id: device.id,
-      name: device.name,
-      kind: device.kind,
-      mgmtIp: device.mgmtIp,
-      parentDeviceId: device.parentDeviceId,
-    })
-    .from(device);
 }
 
 export async function updateDeviceFields({
@@ -319,7 +310,31 @@ export async function updateDeviceFields({
 }: {
   db: Database;
   deviceId: number;
-  values: Pick<typeof device.$inferInsert, "kind" | "mgmtIp" | "parentDeviceId" | "name" | "model">;
+  values: Pick<typeof device.$inferInsert, "kind" | "mgmtIp" | "name" | "model" | "icon">;
 }): Promise<void> {
   await db.update(device).set(values).where(eq(device.id, deviceId));
+}
+
+/*===== The Add Flow =====*/
+/**
+ * Sets where an unfinished switch's add flow is (`device.setup_stage`), and its kind when given. Null marks it
+ * finished. Returns whether the device exists.
+ */
+export async function updateSetupStage({
+  db,
+  deviceId,
+  stage,
+  kind,
+}: {
+  db: Database;
+  deviceId: number;
+  stage: string | null;
+  kind?: string;
+}): Promise<boolean> {
+  const rows = await db
+    .update(device)
+    .set({ setupStage: stage, ...(kind ? { kind } : {}) })
+    .where(eq(device.id, deviceId))
+    .returning({ id: device.id });
+  return rows.length > 0;
 }

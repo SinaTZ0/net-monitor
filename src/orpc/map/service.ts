@@ -39,6 +39,7 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
 
   const summaries = new Map(buildings.map((row) => [row.id, { ...row, switches: emptyCounts(), aps: emptyCounts() }]));
   for (const row of counts) {
+    if (row.buildingId === null) continue;
     const summary = summaries.get(row.buildingId);
     if (!summary) continue;
     const group = row.kind === "ap" ? summary.aps : summary.switches;
@@ -47,24 +48,29 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
 
   return {
     buildings: [...summaries.values()],
-    links: links.map((row) => ({
-      id: row.id,
-      a: {
-        deviceId: row.aDeviceId,
-        deviceName: row.aName,
-        buildingId: row.aBuildingId,
-        port: row.aPort,
-        state: (row.aState ?? "unknown") as DeviceState,
-      },
-      b: {
-        deviceId: row.bDeviceId,
-        deviceName: row.bName,
-        buildingId: row.bBuildingId,
-        port: row.bPort,
-        state: (row.bState ?? "unknown") as DeviceState,
-      },
-      traffic: traffic.get(row.id) ?? null,
-    })),
+    // Both ends are in a building: the query compares them, and a missing building never differs.
+    links: links
+      .flatMap(({ aBuildingId, bBuildingId, ...row }) =>
+        aBuildingId === null || bBuildingId === null ? [] : [{ ...row, aBuildingId, bBuildingId }],
+      )
+      .map((row) => ({
+        id: row.id,
+        a: {
+          deviceId: row.aDeviceId,
+          deviceName: row.aName,
+          buildingId: row.aBuildingId,
+          port: row.aPort,
+          state: (row.aState ?? "unknown") as DeviceState,
+        },
+        b: {
+          deviceId: row.bDeviceId,
+          deviceName: row.bName,
+          buildingId: row.bBuildingId,
+          port: row.bPort,
+          state: (row.bState ?? "unknown") as DeviceState,
+        },
+        traffic: traffic.get(row.id) ?? null,
+      })),
   };
 }
 

@@ -7,7 +7,7 @@ import ssh2 from "ssh2";
 import type { Server, ServerChannel } from "ssh2";
 
 import type { Database } from "#/db/client.server";
-import { device } from "#/db/schema";
+import { device, link } from "#/db/schema";
 import type { SshCredentials } from "#/orpc/config/ssh.server";
 import {
   readSimConfig,
@@ -22,6 +22,8 @@ import {
 } from "#/sim/config.server";
 import { SimConfigSession, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
 import { reachableDevices } from "#/sim/network";
+import { longPortName, simCdpOf } from "#/sim/snmp-model";
+import type { SimCdpNeighbor } from "#/sim/snmp-model";
 import { SIM_ADMIN, SIM_SSH_BASE_PORT, SIM_UNLISTED, simAddressTarget, simUnlisted } from "#/sim/ssh-target";
 import { readSimOutages, readSimState } from "#/sim/state.server";
 import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslog.server";
@@ -125,9 +127,37 @@ export async function startSimulatedSsh({
     return simUnlisted(entry.address)?.monitorAccount ?? true;
   };
 
+  /** The switch's CDP neighbours as the network is now: links and devices change while the simulation runs. */
+  const cdpOf = async (name: string) => {
+    const [rows, links] = await Promise.all([
+      db
+        .select({
+          id: device.id,
+          name: device.name,
+          kind: device.kind,
+          address: device.mgmtIp,
+          model: device.model,
+          parentId: device.parentDeviceId,
+        })
+        .from(device),
+      db
+        .select({
+          aDeviceId: link.aDeviceId,
+          aPort: link.aPort,
+          bDeviceId: link.bDeviceId,
+          bPort: link.bPort,
+          bLabel: link.bLabel,
+          members: link.members,
+        })
+        .from(link),
+    ]);
+    return simCdpOf({ devices: rows, links, name });
+  };
+
   const serve = async ({ entry, port }: { entry: SimDevice; port: number }) => {
     const key = await hostKey(entry.name);
     const ref = { name: entry.name, address: entry.address };
+    const cdp = () => cdpOf(entry.name);
     const server = new ssh2.Server({ hostKeys: [key], algorithms: IOS_ALGORITHMS }, (client, info) => {
       const from = info.ip.replace(/^::ffff:/, "");
       let user = "";
@@ -161,13 +191,13 @@ export async function startSimulatedSsh({
           session.on("exec", (acceptExec, _reject, request) => {
             const stream = acceptExec();
             void (async () => {
-              stream.write(await execCommand({ entry, ref, command: request.command.trim(), user }));
+              stream.write(await execCommand({ entry, ref, cdp, command: request.command.trim(), user }));
               stream.exit(0);
               stream.end();
             })().catch(() => stream.end());
           });
           session.on("shell", (acceptShell) => {
-            runShell({ stream: acceptShell(), entry, ref, user, from, log });
+            runShell({ stream: acceptShell(), entry, ref, cdp, user, from, log });
           });
         });
       });
@@ -219,11 +249,13 @@ const crlf = (text: string) => text.replaceAll("\r\n", "\n").replaceAll("\n", "\
 async function execCommand({
   entry,
   ref,
+  cdp,
   command,
   user,
 }: {
   entry: SimDevice;
   ref: { name: string; address: string };
+  cdp: () => Promise<SimCdpNeighbor[]>;
   command: string;
   user: string;
 }): Promise<string> {
@@ -242,6 +274,7 @@ async function execCommand({
     return crlf(text ? `${text}\n` : "");
   }
   if (command === "show snmp user") return crlf(showSnmpUsers(await readSimExtras(entry.name)));
+  if (command === "show cdp neighbors detail") return crlf(showCdpDetail(await cdp()));
   if (command === "show clock") return crlf(`*${new Date().toUTCString()}\n`);
   if (command === "write memory" || command === "write") {
     await saveSimConfig(ref);
@@ -251,11 +284,29 @@ async function execCommand({
   return INVALID;
 }
 
+/** `show cdp neighbors detail` as IOS 15.0 prints it, the lines the monitor reads and little else. */
+const showCdpDetail = (neighbors: SimCdpNeighbor[]) =>
+  neighbors
+    .map((entry) =>
+      [
+        "-------------------------",
+        `Device ID: ${entry.deviceId}`,
+        "Entry address(es): ",
+        `  IP address: ${entry.address}`,
+        `Platform: ${entry.platform},  Capabilities: Switch IGMP `,
+        `Interface: ${longPortName(entry.localPort)},  Port ID (outgoing port): ${entry.port}`,
+        "Holdtime : 150 sec",
+        "",
+      ].join("\n"),
+    )
+    .join("\n");
+
 /** An interactive shell: exec mode, and configuration mode after `configure terminal`. */
 function runShell({
   stream,
   entry,
   ref,
+  cdp,
   user,
   from,
   log,
@@ -263,6 +314,7 @@ function runShell({
   stream: ServerChannel;
   entry: SimDevice;
   ref: { name: string; address: string };
+  cdp: () => Promise<SimCdpNeighbor[]>;
   user: string;
   from: string;
   log: Logger;
@@ -323,7 +375,7 @@ function runShell({
       stream.end();
       return;
     }
-    const output = command === "" ? "" : await execCommand({ entry, ref, command, user });
+    const output = command === "" ? "" : await execCommand({ entry, ref, cdp, command, user });
     stream.write(`\r\n${output.replace(/(\r\n)+$/, "")}${output ? "\r\n" : ""}${await prompt()}`);
   };
 

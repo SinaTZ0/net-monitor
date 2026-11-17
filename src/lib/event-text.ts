@@ -1,6 +1,6 @@
 import { formatDate, formatNumber } from "#/lib/locale";
-import { DEVICE_KINDS } from "#/lib/network-constants";
-import type { DeviceKind, EventType } from "#/lib/network-constants";
+import { DEVICE_ICONS, DEVICE_KINDS } from "#/lib/network-constants";
+import type { DeviceIcon, DeviceKind, EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
 import type { Locale } from "#/paraglide/runtime";
 
@@ -37,6 +37,7 @@ const EDIT_FIELD_LABEL: Record<string, (inputs: Record<string, never>, options: 
   parentDeviceId: m.device_field_parent,
   name: m.device_edit_name,
   model: m.device_field_model,
+  icon: m.device_edit_field_icon,
 };
 
 const KIND_LABEL: Record<DeviceKind, (inputs: Record<string, never>, options: { locale?: Locale }) => string> = {
@@ -44,6 +45,22 @@ const KIND_LABEL: Record<DeviceKind, (inputs: Record<string, never>, options: { 
   ap: m.device_kind_ap,
   core: m.device_kind_core,
   other: m.device_kind_other,
+};
+
+const ICON_LABEL: Record<DeviceIcon, (inputs: Record<string, never>, options: { locale?: Locale }) => string> = {
+  box: m.device_icon_box,
+  printer: m.device_icon_printer,
+  cctv: m.device_icon_cctv,
+  "hard-drive": m.device_icon_hard_drive,
+  server: m.device_icon_server,
+  monitor: m.device_icon_monitor,
+  phone: m.device_icon_phone,
+  "battery-charging": m.device_icon_battery_charging,
+  shield: m.device_icon_shield,
+  router: m.device_icon_router,
+  network: m.device_icon_network,
+  "door-closed": m.device_icon_door_closed,
+  clock: m.device_icon_clock,
 };
 
 /**
@@ -60,7 +77,9 @@ export function deviceEditChanges(data: Record<string, unknown>, locale?: Locale
     if (!label) return [];
     const value = (raw: unknown) => {
       if (typeof raw !== "string" || raw === "") return m.device_edit_value_none({}, o);
-      return field === "kind" && DEVICE_KINDS.includes(raw as DeviceKind) ? KIND_LABEL[raw as DeviceKind]({}, o) : raw;
+      if (field === "kind" && DEVICE_KINDS.includes(raw as DeviceKind)) return KIND_LABEL[raw as DeviceKind]({}, o);
+      if (field === "icon" && DEVICE_ICONS.includes(raw as DeviceIcon)) return ICON_LABEL[raw as DeviceIcon]({}, o);
+      return raw;
     };
     return [m.event_detail_edit_change({ field: label({}, o), from: value(from), to: value(to) }, o)];
   });

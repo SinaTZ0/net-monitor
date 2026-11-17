@@ -16,7 +16,7 @@ const archiveDeviceSchema = z.object({
   id: z.int(),
   name: z.string(),
   mgmtIp: z.string(),
-  buildingName: z.string(),
+  buildingName: z.string().nullable(),
   sshEnabled: z.boolean(),
   versionCount: z.number().nullable(),
   /** When the latest version was fetched: the last time the config was seen to change. */
