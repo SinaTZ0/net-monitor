@@ -5,9 +5,14 @@ import type { ComponentProps } from "react";
 
 import {
   dropdownMenuContentClasses,
+  dropdownMenuFooterClasses,
   dropdownMenuIndicatorClasses,
   dropdownMenuIndicatorItemClasses,
   dropdownMenuItemClasses,
+  dropdownMenuItemContentClasses,
+  dropdownMenuItemDescriptionClasses,
+  dropdownMenuItemMediaClasses,
+  dropdownMenuItemTitleClasses,
   dropdownMenuLabelClasses,
   dropdownMenuSeparatorClasses,
   dropdownMenuShortcutClasses,
@@ -66,14 +71,18 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
 function DropdownMenuLabel({
   className,
   inset,
+  variant = "default",
   ...props
 }: MenuPrimitive.GroupLabel.Props & {
   inset?: boolean;
+  /** `header`: the menu's heading, a darker band at the top with a rule under it. Put it first in the menu. */
+  variant?: "default" | "header";
 }) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
+      data-variant={variant}
       className={cn(dropdownMenuLabelClasses, className)}
       {...props}
     />
@@ -98,6 +107,53 @@ function DropdownMenuItem({
       {...props}
     />
   );
+}
+
+/*------ Item Parts ------*/
+// For an item that explains itself: `<DropdownMenuItem><DropdownMenuItemMedia><Icon /></DropdownMenuItemMedia>
+// <DropdownMenuItemContent><DropdownMenuItemTitle>…</DropdownMenuItemTitle><DropdownMenuItemDescription>…`.
+
+/** The item's icon, in a small tile that lights mint while the item is focused. */
+function DropdownMenuItemMedia({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      aria-hidden
+      data-slot="dropdown-menu-item-media"
+      className={cn(dropdownMenuItemMediaClasses, className)}
+      {...props}
+    />
+  );
+}
+
+/** The item's words: its title over its description. */
+function DropdownMenuItemContent({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span data-slot="dropdown-menu-item-content" className={cn(dropdownMenuItemContentClasses, className)} {...props} />
+  );
+}
+
+function DropdownMenuItemTitle({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span data-slot="dropdown-menu-item-title" className={cn(dropdownMenuItemTitleClasses, className)} {...props} />
+  );
+}
+
+/** One short line on what the item does. */
+function DropdownMenuItemDescription({ className, ...props }: ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="dropdown-menu-item-description"
+      className={cn(dropdownMenuItemDescriptionClasses, className)}
+      {...props}
+    />
+  );
+}
+
+/*------ Footer ------*/
+
+/** A note at the menu's foot, under a rule: a tip or a shortcut. Put it last in the menu. */
+function DropdownMenuFooter({ className, ...props }: ComponentProps<"div">) {
+  return <div data-slot="dropdown-menu-footer" className={cn(dropdownMenuFooterClasses, className)} {...props} />;
 }
 
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
@@ -225,6 +281,11 @@ export {
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
+  DropdownMenuItemMedia,
+  DropdownMenuItemContent,
+  DropdownMenuItemTitle,
+  DropdownMenuItemDescription,
+  DropdownMenuFooter,
   DropdownMenuCheckboxItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,

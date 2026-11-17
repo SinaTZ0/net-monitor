@@ -181,6 +181,18 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr);
 }
 
+/* The status wall's cells (the map's compact view): as many columns as fit, each at least a hostname wide. On the wall
+   screen the rows share its height, so the cells grow to fill it; on the page they keep a height and the page scrolls. */
+@utility grid-cols-status-wall {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+@utility grid-cols-status-wall-tv {
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+}
+@utility auto-rows-status-wall {
+  grid-auto-rows: minmax(4rem, auto);
+}
+
 /* A panel that slides open and shut: its row grows from nothing to the panel's own height, so what is below moves down
    with it rather than jumping. The panel inside needs `min-h-0 overflow-hidden`; `data-open` opens it. */
 @utility grid-reveal {
@@ -241,6 +253,25 @@
     box-shadow:
       inset 0 0 0 2px var(--primary),
       inset 0 0 24px -6px color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+}
+
+/* The wall screen's alarm (`/tv`): while a device or link is down, or the data can't be trusted, the whole screen
+   breathes red, so someone across the room looks up. Laid over everything and click-through. With reduced motion it
+   stays a steady faint tint instead. */
+@utility alarm-blink {
+  background-color: var(--destructive);
+  opacity: 0;
+  animation: alarm-blink 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.12;
+  }
+}
+
+@keyframes alarm-blink {
+  50% {
+    opacity: 0.22;
   }
 }
 

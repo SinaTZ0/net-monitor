@@ -12,6 +12,7 @@ import { BuildingMapCanvas } from "#/components/shared/building-map/building-map
 import type { Placement } from "#/components/shared/building-map/building-map";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
+import { StatusWall } from "#/components/shared/status-wall/status-wall";
 import { describeApiFailure } from "#/lib/api-error";
 import { collectorStatusQuery, mapSnapshotQuery } from "#/lib/live-queries";
 import { orNotFound } from "#/lib/not-found";
@@ -85,7 +86,8 @@ function BuildingMapPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const { data: snapshot } = useSuspenseQuery(mapSnapshotQuery(buildingId));
+  // `dataUpdatedAt` is the compact view's "now": the server and the browser agree on it, and it moves with each poll.
+  const { data: snapshot, dataUpdatedAt } = useSuspenseQuery(mapSnapshotQuery(buildingId));
 
   /*------ Map Actions ------*/
   const openDevice = useCallback(
@@ -160,78 +162,91 @@ function BuildingMapPage() {
     // As tall as the window below the top bar: the panel, and in it the canvas, take whatever height is left. One
     // React Flow store for the canvas and the devices panel, which brings a device into view.
     <ReactFlowProvider>
-      <div className="flex min-h-map-page flex-col p-4 sm:px-6">
-        <section
-          aria-labelledby="map-title"
-          className="flex flex-1 flex-col overflow-hidden rounded-xl bg-card shadow-sm ring-1 ring-border"
-        >
-          <div className="flex min-h-map-canvas-min flex-1 border-b">
-            {/*------ Canvas ------*/}
-            {/* The map is laid absolutely inside: a flex item's stretched height is no size React Flow can measure. */}
-            <div className="relative flex-1 overflow-hidden bg-muted">
-              <div className="absolute inset-0">
-                <ClientOnly
-                  fallback={
-                    <div className="flex size-full items-center justify-center text-muted-foreground">
-                      <Spinner aria-label={m.common_loading()} />
-                    </div>
-                  }
-                >
-                  <BuildingMapCanvas
-                    snapshot={snapshot}
-                    filters={{ aps: search.aps, problems: search.problems }}
-                    editing={editing}
-                    onOpenDevice={openDevice}
-                    onOpenBuilding={openBuilding}
-                    onOpenLink={openLink}
-                    onEditArea={editArea}
-                    onDrawLink={drawLink}
-                    deviceMenu={viewer.role === "admin"}
-                    onLayoutChange={setLayout}
-                    placements={placements}
-                    onPlace={placeDevice}
-                    onBringHere={placeHere}
-                  />
-                </ClientOnly>
+      {search.view === "compact" ? (
+        /*===== Compact =====*/
+        // Every device a cell, problems first and saying what is wrong: the wall screen's view (`/tv`), for a glance.
+        <div className="flex min-h-map-page flex-col p-4 sm:px-6">
+          <section
+            aria-labelledby="map-title"
+            className="flex flex-1 flex-col rounded-xl bg-card p-4 shadow-sm ring-1 ring-border"
+          >
+            <StatusWall snapshots={[snapshot]} now={dataUpdatedAt} onOpenDevice={openDevice} onOpenLink={openLink} />
+          </section>
+        </div>
+      ) : (
+        <div className="flex min-h-map-page flex-col p-4 sm:px-6">
+          <section
+            aria-labelledby="map-title"
+            className="flex flex-1 flex-col overflow-hidden rounded-xl bg-card shadow-sm ring-1 ring-border"
+          >
+            <div className="flex min-h-map-canvas-min flex-1 border-b">
+              {/*------ Canvas ------*/}
+              {/* The map is laid absolutely inside: a flex item's stretched height is no size React Flow can measure. */}
+              <div className="relative flex-1 overflow-hidden bg-muted">
+                <div className="absolute inset-0">
+                  <ClientOnly
+                    fallback={
+                      <div className="flex size-full items-center justify-center text-muted-foreground">
+                        <Spinner aria-label={m.common_loading()} />
+                      </div>
+                    }
+                  >
+                    <BuildingMapCanvas
+                      snapshot={snapshot}
+                      filters={{ aps: search.aps, problems: search.problems }}
+                      editing={editing}
+                      onOpenDevice={openDevice}
+                      onOpenBuilding={openBuilding}
+                      onOpenLink={openLink}
+                      onEditArea={editArea}
+                      onDrawLink={drawLink}
+                      deviceMenu={viewer.role === "admin"}
+                      onLayoutChange={setLayout}
+                      placements={placements}
+                      onPlace={placeDevice}
+                      onBringHere={placeHere}
+                    />
+                  </ClientOnly>
+                </div>
+
+                {/*------ Empty Building ------*/}
+                {empty && !editing && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <p className="text-h4">{m.map_empty()}</p>
+                    {viewer.role === "admin" && (
+                      <>
+                        <p className="max-w-sm text-body-sm text-muted-foreground">{m.map_empty_admin()}</p>
+                        <Button onClick={() => setFloorSheet({ kind: "add" })}>
+                          <LayersIcon data-icon="inline-start" />
+                          {m.floor_add()}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/*------ Empty Building ------*/}
-              {empty && !editing && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <p className="text-h4">{m.map_empty()}</p>
-                  {viewer.role === "admin" && (
-                    <>
-                      <p className="max-w-sm text-body-sm text-muted-foreground">{m.map_empty_admin()}</p>
-                      <Button onClick={() => setFloorSheet({ kind: "add" })}>
-                        <LayersIcon data-icon="inline-start" />
-                        {m.floor_add()}
-                      </Button>
-                    </>
-                  )}
-                </div>
+              {/*------ Devices ------*/}
+              {editing && (
+                <DevicesPanel
+                  snapshot={snapshot}
+                  placements={placements}
+                  onPlace={placeDevice}
+                  onBringHere={placeHere}
+                  onLink={(deviceId) => setLinkDraft({ deviceId })}
+                  // The add page puts it in this building; the arrangement so far stays in memory meanwhile.
+                  onAdd={() => void navigate({ to: "/devices/add", search: { building: buildingId } })}
+                />
               )}
             </div>
 
-            {/*------ Devices ------*/}
-            {editing && (
-              <DevicesPanel
-                snapshot={snapshot}
-                placements={placements}
-                onPlace={placeDevice}
-                onBringHere={placeHere}
-                onLink={(deviceId) => setLinkDraft({ deviceId })}
-                // The add page puts it in this building; the arrangement so far stays in memory meanwhile.
-                onAdd={() => void navigate({ to: "/devices/add", search: { building: buildingId } })}
-              />
-            )}
-          </div>
-
-          {/*------ Legend ------*/}
-          <div className="px-4 py-3">
-            <MapLegend />
-          </div>
-        </section>
-      </div>
+            {/*------ Legend ------*/}
+            <div className="px-4 py-3">
+              <MapLegend />
+            </div>
+          </section>
+        </div>
+      )}
 
       <DeviceSheet
         snapshot={snapshot}

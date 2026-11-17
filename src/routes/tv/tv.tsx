@@ -10,6 +10,8 @@ import { BuildingMap } from "#/components/shared/building-map/building-map";
 import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
 import { DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { PageMessage } from "#/components/shared/page-message/page-message";
+import { StatusWall } from "#/components/shared/status-wall/status-wall";
+import { buildWall, isBroken } from "#/components/shared/status-wall/status-wall-model";
 import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
 import { LIVE_REFETCH_MS } from "#/lib/live-queries";
 import { formatNumber } from "#/lib/locale";
@@ -18,15 +20,19 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { MapSnapshot } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
+import { MAP_VIEWS } from "#/routes/map_buildingId/search-params";
 
 /*===== Route =====*/
-// The wall screen (PLAN.md 3.7): every building's map, dark, full screen, no chrome, signed in by the read-only key in
-// its link (`TV_TOKEN`) instead of an account. `?rotate=<seconds>` shows one building at a time, in turn.
+// The wall screen (PLAN.md 3.7): every building, dark, full screen, no chrome, signed in by the read-only key in its
+// link (`TV_TOKEN`) instead of an account. It shows the map's compact view, every device a cell and problems first,
+// which reads from across a room where the diagram shrinks to unreadable; `?view=map` shows the diagrams instead.
+// `?rotate=<seconds>` shows one building at a time, in turn.
 
-const tvSearchDefaults = { rotate: 0 } as const;
+const tvSearchDefaults = { view: "compact", rotate: 0 } as const;
 
 const tvSearchSchema = z.object({
   token: z.string().max(200).optional().catch(undefined),
+  view: z.enum(MAP_VIEWS).default(tvSearchDefaults.view).catch(tvSearchDefaults.view),
   rotate: z.number().int().min(0).max(3600).default(tvSearchDefaults.rotate).catch(tvSearchDefaults.rotate),
 });
 
@@ -54,13 +60,13 @@ export const Route = createFileRoute("/tv")({
 /*===== TV Page =====*/
 function TvPage() {
   const { access } = Route.useLoaderData();
-  const { token, rotate } = Route.useSearch();
+  const { token, view, rotate } = Route.useSearch();
 
   return (
     // `dark` here, whatever the viewer's theme: a wall screen is dark (PLAN.md 3.7).
     <main className="dark fixed inset-0 flex flex-col bg-background text-foreground">
       {access === "granted" && token ? (
-        <TvScreen token={token} rotate={rotate} />
+        <TvScreen token={token} view={view} rotate={rotate} />
       ) : (
         <PageMessage
           title={access === "missing" ? m.tv_missing_title() : m.tv_denied_title()}
@@ -71,9 +77,9 @@ function TvPage() {
   );
 }
 
-function TvScreen({ token, rotate }: { token: string; rotate: number }) {
+function TvScreen({ token, view, rotate }: { token: string; view: (typeof MAP_VIEWS)[number]; rotate: number }) {
   // Not the loader's snapshot: the query keeps polling, and the screen follows it. A failed poll keeps the last data.
-  const { data, isError } = useSuspenseQuery(tvViewQuery(token));
+  const { data, dataUpdatedAt, isError } = useSuspenseQuery(tvViewQuery(token));
   const count = data.buildings.length;
 
   /*------ Rotation ------*/
@@ -84,6 +90,11 @@ function TvScreen({ token, rotate }: { token: string; rotate: number }) {
     return () => clearInterval(timer);
   }, [rotate, count]);
   const buildings = rotate > 0 ? data.buildings.slice(shown % count, (shown % count) + 1) : data.buildings;
+
+  /*------ Alarm ------*/
+  // Every building counts, not only the one rotated in, and so does data the screen can't trust: a silent collector or
+  // a server it can't reach would otherwise show a calm screen over a fault.
+  const alarm = isBroken(buildWall(data.buildings)) || isError || data.collector.stale;
 
   return (
     <>
@@ -105,11 +116,18 @@ function TvScreen({ token, rotate }: { token: string; rotate: number }) {
           <StaleBanner status={data.collector} />
         </div>
       )}
-      <div className={`grid min-h-0 flex-1 gap-3 p-3 ${buildings.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {buildings.map((snapshot) => (
-          <BuildingPanel key={snapshot.building.id} snapshot={snapshot} />
-        ))}
-      </div>
+      {alarm && <div aria-hidden className="pointer-events-none fixed inset-0 z-50 alarm-blink" />}
+      {view === "compact" ? (
+        <div className="flex min-h-0 flex-1 flex-col px-6 py-3">
+          <StatusWall snapshots={buildings} now={dataUpdatedAt} size="wall" />
+        </div>
+      ) : (
+        <div className={`grid min-h-0 flex-1 gap-3 p-3 ${buildings.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {buildings.map((snapshot) => (
+            <BuildingPanel key={snapshot.building.id} snapshot={snapshot} />
+          ))}
+        </div>
+      )}
     </>
   );
 }

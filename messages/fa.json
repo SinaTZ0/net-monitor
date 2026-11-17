@@ -159,12 +159,44 @@
   "map_edit_save": "ذخیرهٔ چیدمان",
   "map_saved": "چیدمان ذخیره شد.",
   "map_save_failed": "چیدمان ذخیره نشد. دوباره تلاش کنید.",
+  "map_view_nav": "نمای نقشه",
+  "map_view_map": "نقشه",
+  "map_view_compact": "فشرده",
   "tv_title": "نمایشگر دیواری",
   "tv_missing_title": "پیوند نمایشگر کامل نیست",
   "tv_missing_details": "این صفحه با پیوندی که کلید نمایشگر را دارد باز می‌شود. پیوند را از مدیر سامانه بگیرید.",
   "tv_denied_title": "پیوند نمایشگر معتبر نیست",
   "tv_denied_details": "کلید این پیوند اشتباه است یا باطل شده است. پیوند تازه را از مدیر سامانه بگیرید.",
   "tv_offline": "ارتباط با سرور برقرار نیست؛ آخرین داده‌های دریافت‌شده نمایش داده می‌شوند.",
+  "status_wall_up_of": [
+    {
+      "declarations": ["input total", "local totalText = total: number"],
+      "match": {
+        "": "از {totalText} برقرار"
+      }
+    }
+  ],
+  "status_wall_all_clear": "مشکلی نیست",
+  "status_wall_problems": "مشکل‌ها",
+  "status_wall_cells": "دستگاه‌ها و لینک‌ها، اول مشکل‌ها",
+  "status_wall_reason_down": "به پینگ پاسخ نمی‌دهد",
+  "status_wall_reason_unreachable": "پشت {name} از دسترس بیرون است",
+  "status_wall_reason_unreachable_plain": "مسیر بالادستش قطع است",
+  "status_wall_reason_degraded": "به پینگ پاسخ می‌دهد، به SNMP نه",
+  "status_wall_reason_unknown": "هنوز بررسی نشده",
+  "status_wall_link_down": "لینک قطع",
+  "status_wall_logins": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} ورود ناموفق در یک ساعت گذشته"
+      }
+    }
+  ],
+  "status_wall_count_link_down": "لینک قطع",
+  "status_wall_count_link_full": "لینک پر",
+  "status_wall_count_logins": "ورود ناموفق",
+  "status_wall_link_open": "{name}: {problem}. نمودار ترافیک را باز کنید",
   "traffic_unit_kbps": "کیلوبیت/ث",
   "traffic_unit_mbps": "مگابیت/ث",
   "traffic_unit_gbps": "گیگابیت/ث",
@@ -1318,6 +1350,11 @@
   "device_menu_open": "کارهای {name}",
   "device_menu_ssh": "باز کردن SSH",
   "device_menu_ssh_monitor": "باز کردن SSH با terminal monitor",
+  "device_menu_ssh_hint": "خط فرمان سوئیچ، در پنل ترمینال",
+  "device_menu_ssh_monitor_hint": "پیام‌های سوئیچ همان لحظه در ترمینال می‌آید",
+  "device_menu_not_answering": "این سوئیچ پاسخ نمی‌دهد؛ ممکن است SSH وصل نشود.",
+  "device_menu_right_click": "کلیک راست",
+  "device_menu_browser_menu": "برای منوی مرورگر",
   "event_type_terminal_opened": "ترمینال باز شد",
   "notify_terminal_opened": "🖥️ ترمینالی روی {device} باز شد",
   "terminal_dock_label": "ترمینال‌ها",

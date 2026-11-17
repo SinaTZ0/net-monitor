@@ -175,7 +175,8 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
           >
             {body}
           </button>
-          <DeviceMenu device={device} state={menu} triggerClassName="-ms-1.5 shrink-0" />
+          {/* `nodrag`: React Flow would take the press for a pan and swallow it (`noPanClassName` in `BuildingMap`). */}
+          <DeviceMenu device={device} state={menu} triggerClassName="nodrag -ms-1.5 shrink-0" />
         </div>
       ) : (
         <button

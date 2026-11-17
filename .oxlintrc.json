@@ -27,7 +27,7 @@
     "shadcn/no-restyle": [
       "error",
       {
-        "allow": ["layout"]
+        "allow": ["layout", "nodrag"]
       }
     ],
     "shadcn/no-raw-colors": "error",

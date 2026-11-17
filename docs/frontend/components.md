@@ -95,7 +95,9 @@ type-checking. A group with a distinct sub-concern can take a capitalized suffix
 `pnpm lint` runs [`@shadcn/lint`](https://github.com/shadcn-ui/lint) (configured in `.oxlintrc.json`):
 
 - `no-restyle`: outside `primitive/`, a primitive's `className` may only hold layout (margin, width, flex and grid
-  placement). A different look belongs in the primitive, as a variant or a changed base style.
+  placement). A different look belongs in the primitive, as a variant or a changed base style. One marker class is
+  allowed too: React Flow's `nodrag`, which keeps a button inside a map node from starting a drag or a pan (the map's
+  `noPanClassName`); it changes behaviour, not the look.
 - `no-raw-colors`: use theme colors from `src/styles.css`, not the Tailwind palette (`bg-pink-500`).
 - `no-arbitrary-values`: stay on the scale (`w-88`, not `w-[22rem]`), or add the value to `styles.css` as a token.
 - `no-inline-styles`: put dynamic values in a CSS custom property and read them from a class:

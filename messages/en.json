@@ -159,12 +159,44 @@
   "map_edit_save": "Save layout",
   "map_saved": "Layout saved.",
   "map_save_failed": "Couldn't save the layout. Try again.",
+  "map_view_nav": "Map view",
+  "map_view_map": "Map",
+  "map_view_compact": "Compact",
   "tv_title": "Wall screen",
   "tv_missing_title": "This screen's link is incomplete",
   "tv_missing_details": "This page opens with a link that holds the screen's key. Ask the system's administrator for it.",
   "tv_denied_title": "This screen's link doesn't work",
   "tv_denied_details": "Its key is wrong or has been revoked. Ask the system's administrator for a new link.",
   "tv_offline": "Can't reach the server; showing the last data received.",
+  "status_wall_up_of": [
+    {
+      "declarations": ["input total", "local totalText = total: number"],
+      "match": {
+        "": "of {totalText} up"
+      }
+    }
+  ],
+  "status_wall_all_clear": "No problems",
+  "status_wall_problems": "Problems",
+  "status_wall_cells": "Devices and links, problems first",
+  "status_wall_reason_down": "Doesn't answer ping",
+  "status_wall_reason_unreachable": "Cut off behind {name}",
+  "status_wall_reason_unreachable_plain": "Its uplink is down",
+  "status_wall_reason_degraded": "Answers ping, but not SNMP",
+  "status_wall_reason_unknown": "Not checked yet",
+  "status_wall_link_down": "Link down",
+  "status_wall_logins": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} failed logins in the last hour"
+      }
+    }
+  ],
+  "status_wall_count_link_down": "Links down",
+  "status_wall_count_link_full": "Links full",
+  "status_wall_count_logins": "Failed logins",
+  "status_wall_link_open": "{name}: {problem}. Open its traffic chart",
   "traffic_unit_kbps": "kb/s",
   "traffic_unit_mbps": "Mb/s",
   "traffic_unit_gbps": "Gb/s",
@@ -1318,6 +1350,11 @@
   "device_menu_open": "Actions for {name}",
   "device_menu_ssh": "Open SSH",
   "device_menu_ssh_monitor": "Open SSH with terminal monitor",
+  "device_menu_ssh_hint": "The switch's command line, in the terminal panel",
+  "device_menu_ssh_monitor_hint": "The switch's log messages appear as they happen",
+  "device_menu_not_answering": "This switch isn't answering, so SSH may not connect.",
+  "device_menu_right_click": "Right-click",
+  "device_menu_browser_menu": "for the browser's menu",
   "event_type_terminal_opened": "Terminal opened",
   "notify_terminal_opened": "🖥️ A terminal was opened on {device}",
   "terminal_dock_label": "Terminals",

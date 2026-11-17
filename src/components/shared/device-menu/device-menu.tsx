@@ -1,5 +1,5 @@
 import { useSetAtom } from "jotai";
-import { EllipsisVerticalIcon, ScrollTextIcon, SquareTerminalIcon } from "lucide-react";
+import { EllipsisVerticalIcon, ScrollTextIcon, SquareTerminalIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import type { MouseEvent } from "react";
 
@@ -8,11 +8,20 @@ import { Button } from "#/components/primitive/button/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuFooter,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuItemContent,
+  DropdownMenuItemDescription,
+  DropdownMenuItemMedia,
+  DropdownMenuItemTitle,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "#/components/primitive/dropdown-menu/dropdown-menu";
+import { Kbd, KbdGroup } from "#/components/primitive/kbd/kbd";
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
+import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
+import type { DeviceIcon, DeviceKind, DeviceState } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
 
 /*===== Device Menu =====*/
@@ -108,21 +117,37 @@ export function useDeviceMenu(): DeviceMenuState {
   return { open, anchor, onOpenChange, onContextMenu };
 }
 
+/** What the menu shows of its device: who it is in the header, and whether it is answering. */
+export type DeviceMenuDevice = {
+  id: number;
+  name: string;
+  kind: DeviceKind;
+  icon?: DeviceIcon | null;
+  mgmtIp: string;
+  model?: string | null;
+  state: DeviceState;
+};
+
 /**
  * The ⋮ button and the menu it opens. Pass the state `useDeviceMenu` made, whose `onContextMenu` the device's element
  * takes too.
+ *
+ * The menu is headed by the device as a card (its icon, name, address, model and state), so a right-click far from
+ * the device's name still says which switch it is about. Each action says in a line what it opens.
  */
 export function DeviceMenu({
   device,
   state,
   triggerClassName,
 }: {
-  device: { id: number; name: string };
+  device: DeviceMenuDevice;
   state: DeviceMenuState;
   triggerClassName?: string;
 }) {
   const openTerminal = useSetAtom(openTerminalAtom);
   const open = (monitor: boolean) => openTerminal({ deviceId: device.id, deviceName: device.name, monitor });
+  // Down, or cut off behind one: SSH will most likely time out. The actions stay: the state may be a poll behind.
+  const notAnswering = device.state === "down" || device.state === "unreachable";
 
   return (
     // Not modal: a modal menu covers the page, and the right-click that should reach the browser would land on it.
@@ -139,20 +164,68 @@ export function DeviceMenu({
       >
         <EllipsisVerticalIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" anchor={state.anchor ?? undefined} className="min-w-56 whitespace-nowrap">
+      <DropdownMenuContent align="end" anchor={state.anchor ?? undefined} className="w-auto max-w-sm min-w-72">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            <bdi dir="ltr">{device.name}</bdi>
+          {/*===== Device =====*/}
+          <DropdownMenuLabel variant="header">
+            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-card text-brand-text ring-1 ring-border">
+              <DeviceGlyph device={device} aria-hidden className="size-5" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <bdi dir="ltr" className="truncate text-body-sm">
+                {device.name}
+              </bdi>
+              <span className="truncate text-caption font-normal text-muted-foreground">
+                <bdi dir="ltr" className="font-mono tabular-nums">
+                  {device.mgmtIp}
+                </bdi>
+                {device.model && (
+                  <>
+                    {" · "}
+                    <bdi dir="ltr">{device.model}</bdi>
+                  </>
+                )}
+              </span>
+            </span>
+            <DeviceStateBadge state={device.state} className="self-start" />
+            {notAnswering && (
+              <span className="flex basis-full items-start gap-2 text-caption font-normal text-warning">
+                <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                {m.device_menu_not_answering()}
+              </span>
+            )}
           </DropdownMenuLabel>
+
+          {/*===== Actions =====*/}
           <DropdownMenuItem onClick={() => open(false)}>
-            <SquareTerminalIcon />
-            {m.device_menu_ssh()}
+            <DropdownMenuItemMedia>
+              <SquareTerminalIcon />
+            </DropdownMenuItemMedia>
+            <DropdownMenuItemContent>
+              <DropdownMenuItemTitle>{m.device_menu_ssh()}</DropdownMenuItemTitle>
+              <DropdownMenuItemDescription>{m.device_menu_ssh_hint()}</DropdownMenuItemDescription>
+            </DropdownMenuItemContent>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => open(true)}>
-            <ScrollTextIcon />
-            {m.device_menu_ssh_monitor()}
+            <DropdownMenuItemMedia>
+              <ScrollTextIcon />
+            </DropdownMenuItemMedia>
+            <DropdownMenuItemContent>
+              <DropdownMenuItemTitle>{m.device_menu_ssh_monitor()}</DropdownMenuItemTitle>
+              <DropdownMenuItemDescription>{m.device_menu_ssh_monitor_hint()}</DropdownMenuItemDescription>
+            </DropdownMenuItemContent>
           </DropdownMenuItem>
         </DropdownMenuGroup>
+
+        {/*===== Browser Menu =====*/}
+        {/* For a mouse only: on touch there is no right-click to change. The words are for sighted users; the
+            behaviour is the browser's own convention. */}
+        <DropdownMenuFooter aria-hidden className="pointer-coarse:hidden">
+          <KbdGroup>
+            <Kbd>Shift</Kbd>+<Kbd>{m.device_menu_right_click()}</Kbd>
+          </KbdGroup>
+          {m.device_menu_browser_menu()}
+        </DropdownMenuFooter>
       </DropdownMenuContent>
     </DropdownMenu>
   );

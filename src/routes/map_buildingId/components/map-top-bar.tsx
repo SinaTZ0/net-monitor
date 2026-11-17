@@ -4,8 +4,10 @@ import {
   EyeOffIcon,
   LayersIcon,
   LayoutDashboardIcon,
+  LayoutGridIcon,
   LightbulbIcon,
   MoveIcon,
+  NetworkIcon,
   TriangleAlertIcon,
   WifiIcon,
 } from "lucide-react";
@@ -97,6 +99,8 @@ export function MapTopBar(): ReactNode {
               key={building.id}
               to="/map/$buildingId"
               params={{ buildingId: String(building.id) }}
+              // The other building opens in the same view.
+              search={{ view: search.view }}
               className={segmentLinkClasses}
             >
               <LayoutDashboardIcon />
@@ -128,11 +132,35 @@ export function MapTopBar(): ReactNode {
         <LastUpdated status={status} />
       </div>
 
+      {/*===== View =====*/}
+      {/* Not while arranging: arranging is the diagram's. */}
+      {!editing && (
+        <SegmentedNav label={m.map_view_nav()} className="shrink-0">
+          {(
+            [
+              { view: "map", label: m.map_view_map(), icon: <NetworkIcon /> },
+              { view: "compact", label: m.map_view_compact(), icon: <LayoutGridIcon /> },
+            ] as const
+          ).map((option) => (
+            <Link
+              key={option.view}
+              to="."
+              search={(prev) => ({ ...prev, view: option.view })}
+              aria-current={search.view === option.view ? "page" : undefined}
+              className={segmentLinkClasses}
+            >
+              {option.icon}
+              <span className="@max-6xl/tools:sr-only">{option.label}</span>
+            </Link>
+          ))}
+        </SegmentedNav>
+      )}
+
       {/*===== Tools =====*/}
       {/* As the bar narrows (`@container/tools` in `SiteHeader`), labels give way to icons, kept for screen readers,
           then the last check's time goes. */}
       <div className="ms-auto flex shrink-0 items-center gap-2">
-        <MapHint text={editing ? m.map_edit_hint() : m.map_hint()} />
+        {search.view === "map" && <MapHint text={editing ? m.map_edit_hint() : m.map_hint()} />}
         {editing ? (
           <>
             {/* Stored at once, not with the arrangement: the new floor appears ready to drag and resize. */}
@@ -150,7 +178,7 @@ export function MapTopBar(): ReactNode {
               {m.map_edit_save()}
             </Button>
           </>
-        ) : (
+        ) : search.view === "compact" ? null : (
           <>
             {/* Filters are toggles: pressed lights the edge and label mint. */}
             <ToolButton
