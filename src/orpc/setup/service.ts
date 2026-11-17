@@ -15,7 +15,6 @@ import {
   countSyslogSince,
   findIncompleteDevices,
   findSetupDevice,
-  findWaitingDevices,
   saveDeviceFacts,
 } from "#/orpc/setup/repository";
 import {
@@ -30,8 +29,8 @@ import { m } from "#/paraglide/messages";
 import { waitForSimSsh } from "#/sim/ssh-target";
 
 /*===== Device Setup =====*/
-// The setup page's work (PLAN.md 3.10): read a waiting switch with an admin's own account, back it up, plan the
-// template's missing lines (`plan.ts`), type them, check them, undo them if anything fails, and start monitoring.
+// The setup page's work (PLAN.md 3.10): read a monitored switch with an admin's own account, back it up, plan the
+// template's missing lines (`plan.ts`), type them, check them, undo them if anything fails, and monitor it with them.
 
 /*===== Settings =====*/
 /** IOS takes a `?` as a request for help and a space as the end of a word: a secret with either can't be typed. */
@@ -64,11 +63,11 @@ const settingsView = () => {
 };
 
 /*===== Reading =====*/
-export async function listWaitingDevices({ db }: { db: Database }) {
-  const [devices, incomplete] = await Promise.all([findWaitingDevices({ db }), findIncompleteDevices({ db })]);
+/** The setup page: its settings and the monitored switches that lack some of the template. */
+export async function listIncompleteDevices({ db }: { db: Database }) {
+  const incomplete = await findIncompleteDevices({ db });
   return {
     settings: settingsView(),
-    devices: devices.map((row) => ({ ...row, kind: row.kind as DeviceKind })),
     incomplete: incomplete.map((row) => ({
       ...row,
       kind: row.kind as DeviceKind,
@@ -537,8 +536,8 @@ export type MonitorCheck =
   | { kind: "not-found" };
 
 /**
- * For a switch that should already have the monitor's lines (added with "Add", or set up by hand): signs in with the
- * monitor's own account and, if that works, starts monitoring it. The sign-in backs the config up and pins the host
+ * For a switch that should already have the monitor's lines (just added, or set up by hand): signs in with the
+ * monitor's own account and, if that works, monitors it. The sign-in backs the config up and pins the host
  * key, `show version` fills in the model, and the template's sections the switch still lacks are kept on the device,
  * which lists it on the setup page until they're added. The clock lines are optional, so they don't count as missing.
  * SNMP is polled only when the switch has the monitor's SNMP user and lets it in.

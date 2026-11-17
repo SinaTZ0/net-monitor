@@ -7,21 +7,17 @@ import { building, device, event } from "#/db/schema";
 const STATE_TYPES = ["device_down", "device_up"];
 
 export async function findWatchedDevices({ db }: { db: Database }) {
-  return (
-    db
-      .select({
-        id: device.id,
-        name: device.name,
-        kind: device.kind,
-        buildingName: building.name,
-        createdAt: device.createdAt,
-      })
-      .from(device)
-      .innerJoin(building, eq(building.id, device.buildingId))
-      // A device waiting for setup isn't watched yet, so it has no availability to show.
-      .where(eq(device.pending, false))
-      .orderBy(building.sort, building.id, device.name)
-  );
+  return db
+    .select({
+      id: device.id,
+      name: device.name,
+      kind: device.kind,
+      buildingName: building.name,
+      createdAt: device.createdAt,
+    })
+    .from(device)
+    .innerJoin(building, eq(building.id, device.buildingId))
+    .orderBy(building.sort, building.id, device.name);
 }
 
 /** Each device's last down or up before `start`: the state it entered the range in. */

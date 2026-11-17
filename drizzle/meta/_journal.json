@@ -50,6 +50,13 @@
       "when": 1794871688174,
       "tag": "0006_device_setup_missing",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794877964812,
+      "tag": "0007_drop_device_pending",
+      "breakpoints": true
     }
   ]
 }

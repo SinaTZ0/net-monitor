@@ -52,15 +52,21 @@ describe("createDevice", () => {
       expect(result.kind).toBe("added");
       if (result.kind !== "added") return;
       const [row] = await tx.select().from(device).where(eq(device.id, result.id));
-      expect(row).toMatchObject({ name: "ap_901", mgmtIp: "192.0.2.20", source: "manual", pending: false });
+      expect(row).toMatchObject({ name: "ap_901", mgmtIp: "192.0.2.20", source: "manual" });
     });
   });
 
   it("doesn't keep a switch the monitor can't sign in to", async () => {
     await inRollback(async (tx) => {
+      // The first look works, the sign-in by the row doesn't: the row it needed goes again.
       const result = await createDevice({
         db: tx,
         input: { ...fields, name: "s_903", mgmtIp: "192.0.2.22", buildingId: await newBuilding(tx) },
+        account: { username: "monitor", password: "secret" },
+        identify: async () => ({
+          kind: "found",
+          facts: { hostname: "s_903", model: null, osVersion: null, serial: null },
+        }),
         activate: async () => ({ kind: "failed", reason: "the switch refused the login" }),
       });
 

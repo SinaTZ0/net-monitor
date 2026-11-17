@@ -4,26 +4,6 @@ import type { Database } from "#/db/client.server";
 import { area, building, device, syslogMessage } from "#/db/schema";
 
 /*===== Devices =====*/
-/** The devices waiting for setup, oldest first. */
-export function findWaitingDevices({ db }: { db: Database }) {
-  return db
-    .select({
-      id: device.id,
-      name: device.name,
-      mgmtIp: device.mgmtIp,
-      kind: device.kind,
-      buildingId: device.buildingId,
-      buildingName: building.name,
-      areaName: area.name,
-      createdAt: device.createdAt,
-    })
-    .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
-    .leftJoin(area, eq(area.id, device.areaId))
-    .where(eq(device.pending, true))
-    .orderBy(asc(device.createdAt), asc(device.id));
-}
-
 /** Monitored devices the monitor's own sign-in found lines missing on, oldest first. */
 export function findIncompleteDevices({ db }: { db: Database }) {
   return db
@@ -39,7 +19,7 @@ export function findIncompleteDevices({ db }: { db: Database }) {
     .from(device)
     .innerJoin(building, eq(building.id, device.buildingId))
     .leftJoin(area, eq(area.id, device.areaId))
-    .where(and(eq(device.pending, false), isNotNull(device.setupMissing)))
+    .where(isNotNull(device.setupMissing))
     .orderBy(asc(device.createdAt), asc(device.id));
 }
 
@@ -51,7 +31,6 @@ export async function findSetupDevice({ db, deviceId }: { db: Database; deviceId
       mgmtIp: device.mgmtIp,
       kind: device.kind,
       buildingName: building.name,
-      pending: device.pending,
       model: device.model,
       osVersion: device.osVersion,
       serial: device.serial,
@@ -78,7 +57,7 @@ export async function saveDeviceFacts({
 }
 
 /**
- * Monitoring starts: pinged from the next round, read over SSH, and polled over SNMP when it has the user.
+ * The monitor's sign-in worked: the switch is read over SSH from now on, and polled over SNMP when it has the user.
  *
  * @param missing The template's sections the switch still lacks; empty (the default) takes it off the setup page.
  */
@@ -95,7 +74,7 @@ export async function activateDevice({
 }): Promise<boolean> {
   const rows = await db
     .update(device)
-    .set({ pending: false, sshEnabled: true, snmpEnabled: snmp, setupMissing: missing.length > 0 ? missing : null })
+    .set({ sshEnabled: true, snmpEnabled: snmp, setupMissing: missing.length > 0 ? missing : null })
     .where(eq(device.id, deviceId))
     .returning({ id: device.id });
   return rows.length > 0;

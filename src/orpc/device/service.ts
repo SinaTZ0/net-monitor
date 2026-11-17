@@ -161,28 +161,30 @@ async function checkPlace({
  * Stores a device an admin typed in (`source` `manual`). Without a floor it waits in the map's devices panel.
  *
  * - An access point or other device is only pinged, from the collector's next round.
- * - A switch or core is kept only if the monitor's own SSH sign-in works (PLAN.md 3.10): the device is stored
- *   waiting, the monitor signs in (backing its config up, reading its model and the template's lines it lacks), and
- *   it's activated. When the sign-in fails it is deleted again, nothing having watched it, and `not-ready` says why.
- *   The sign-in needs the row first: a simulated switch's SSH server is found by the device's ID.
- * - A switch or core with no name is named by its own hostname: the monitor reads its `show version` at the address
- *   first, and nothing is stored when that fails (`not-ready`).
+ * - A switch or core is added only if the monitor's own SSH sign-in works (PLAN.md 3.10). The monitor first reads its
+ *   `show version` at the address, which names a switch left without a name by its hostname; when that fails nothing
+ *   is stored and `not-ready` says why. Then the device is stored and the monitor signs in again by the row (backing
+ *   its config up, reading the template's lines it lacks): a simulated switch's SSH server is found by the device's
+ *   ID. Should that second sign-in fail, the device is deleted again.
  *
- * @param activate Replaces the monitor's sign-in and activation (tests).
- * @param identify Replaces the first look at the address, for a switch without a name (tests).
+ * @param account The monitor's own account; null when it isn't set (`not-ready` `off` for a switch).
+ * @param identify Replaces the first look at the address (tests, or a range that has looked already).
+ * @param activate Replaces the monitor's sign-in by the row and the start of monitoring (tests).
  * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, a
  * building, floor or parent that doesn't exist or doesn't fit.
  */
 export async function createDevice({
   db,
   input,
-  activate = activateWithMonitorAccount,
+  account = archiveAccount(),
   identify = identifySwitch,
+  activate = activateWithMonitorAccount,
 }: {
   db: Database;
   input: DeviceCreateInput;
-  activate?: typeof activateWithMonitorAccount;
+  account?: SshCredentials | null;
   identify?: typeof identifySwitch;
+  activate?: typeof activateWithMonitorAccount;
 }): Promise<CreateDeviceResult> {
   const setup = kindNeedsSetup(input.kind);
   const parsed = deviceFieldsSchema.safeParse(input);
@@ -197,15 +199,14 @@ export async function createDevice({
   if (taken) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
-  /*------ Its Own Name ------*/
-  if (!named) {
-    const account = archiveAccount();
+  /*------ The Monitor's First Look ------*/
+  if (setup) {
     if (!account) return { kind: "not-ready", cause: "off", reason: "" };
     const found = await identify({ address: mgmtIp, account });
     if (found.kind === "silent")
       return { kind: "not-ready", cause: "failed", reason: "nothing answered SSH (port 22)" };
     if (found.kind === "failed") return { kind: "not-ready", cause: "failed", reason: found.reason };
-    name = found.facts.hostname;
+    if (!named) name = found.facts.hostname;
     model ??= found.facts.model;
   }
 
@@ -216,15 +217,13 @@ export async function createDevice({
       db,
       values: {
         name,
-        // A switch's own `show version` replaces it when the monitor signs in (or setup does).
         model,
         mgmtIp,
         kind: input.kind,
         buildingId: input.buildingId,
         areaId: input.areaId,
         parentDeviceId: input.parentDeviceId,
-        // Activating turns these on once the monitor has signed in.
-        pending: setup,
+        // The monitor's sign-in by the row turns these on.
         snmpEnabled: false,
         sshEnabled: false,
         source: "manual",
@@ -237,7 +236,7 @@ export async function createDevice({
   }
   if (!setup) return { kind: "added", id, name, missing: [] };
 
-  /*------ The Monitor's Sign-In ------*/
+  /*------ The Monitor's Sign-In by the Row ------*/
   const checked = await activate({ db, deviceId: id });
   if (checked.kind === "ready") return { kind: "added", id, name, missing: checked.missing };
   await deleteDevice({ db, deviceId: id });
@@ -335,7 +334,7 @@ const outcome = (address: string, rest: Partial<RangeAddress> & Pick<RangeAddres
  * where nothing answers, or the sign-in fails, nothing is stored.
  *
  * @param identify Replaces the first look at each address (tests).
- * @param activate Replaces the monitor's sign-in and activation (tests).
+ * @param activate Replaces the monitor's sign-in by the row and the start of monitoring (tests).
  */
 export async function* addDeviceRange({
   db,
@@ -374,8 +373,11 @@ export async function* addDeviceRange({
             buildingId: input.buildingId,
             areaId: input.areaId,
             parentDeviceId: input.parentDeviceId,
-            model: found.facts.model ?? "",
+            model: "",
           },
+          account,
+          // Looked at already: the switch isn't asked twice.
+          identify: async () => found,
           activate,
         }),
       );

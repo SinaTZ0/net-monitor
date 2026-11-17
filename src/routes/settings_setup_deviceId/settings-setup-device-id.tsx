@@ -4,7 +4,6 @@ import { ArrowRightIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
-import { Badge } from "#/components/primitive/badge/badge";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
 import { describeApiFailure } from "#/lib/api-error";
@@ -95,7 +94,7 @@ function SetupDevicePage() {
         error: describeApiFailure({ error, fallback: m.setup_failed() }).message ?? m.setup_failed(),
       }));
     } finally {
-      // The device may be watched now: on the map, the wall screen, the archive and the list of waiting ones.
+      // What the switch lacks may have changed: on the setup page, and its SNMP polling on the map and the archive.
       await Promise.all(
         [orpc.setup.key(), orpc.map.key(), orpc.config.key(), orpc.availability.key()].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
@@ -124,9 +123,6 @@ function SetupDevicePage() {
             {device.mgmtIp}
           </bdi>
           <span>{device.buildingName}</span>
-          <Badge variant={device.pending ? "warning" : "success"}>
-            {device.pending ? m.setup_state_pending() : m.setup_state_active()}
-          </Badge>
         </div>
       </div>
 
@@ -138,7 +134,7 @@ function SetupDevicePage() {
         </Alert>
       )}
       {/* Not after this page's own setup, whose outcome says it already. */}
-      {!device.pending && !applying && (
+      {!applying && (
         <Alert variant="info">
           <AlertTitle>{m.setup_again_title()}</AlertTitle>
           <AlertDescription>{m.setup_again_body()}</AlertDescription>

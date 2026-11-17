@@ -177,11 +177,6 @@ export const device = pgTable(
     snmpEnabled: boolean("snmp_enabled").notNull().default(false),
     sshEnabled: boolean("ssh_enabled").notNull().default(false),
     /**
-     * Added, but not set up for the monitor yet (PLAN.md 3.10): not pinged, polled or alerted on, and left off the wall
-     * screen until the setup page has given the switch the monitor's lines (or an admin says it already has them).
-     */
-    pending: boolean("pending").notNull().default(false),
-    /**
      * Monitored, but the monitor's own sign-in found these sections of the template (PLAN.md 4.1, `SETUP_SECTIONS`)
      * missing on the switch; null when nothing is missing or it wasn't checked. The setup page lists it until set up.
      */

@@ -7,27 +7,14 @@ import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
 
 /*===== Device Setup =====*/
-// `/settings/setup` (PLAN.md 3.10): an admin signs in to a waiting switch with their own account, the monitor backs its
-// config up, shows the lines of the template (PLAN.md 4.1) it lacks, types them once the admin agrees, checks them,
-// and starts monitoring it. Saving to the startup-config is a separate step. The admin's password is sent with each
+// `/settings/setup` (PLAN.md 3.10): an admin signs in to a monitored switch that lacks some of the template (PLAN.md
+// 4.1) with their own account, the monitor backs its config up, shows the lines it lacks, types them once the admin
+// agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step. The admin's password is sent with each
 // step and used for that step only: never stored, queued or logged.
 
 const idSchema = z.int().positive();
 
-/*------ Waiting Devices ------*/
-const waitingDeviceSchema = z.object({
-  id: z.int(),
-  name: z.string(),
-  mgmtIp: z.string(),
-  kind: z.enum(DEVICE_KINDS),
-  buildingId: z.int(),
-  buildingName: z.string(),
-  areaName: z.string().nullable(),
-  createdAt: z.date(),
-});
-
-export type WaitingDevice = z.infer<typeof waitingDeviceSchema>;
-
+/*------ Incomplete Devices ------*/
 /** Monitored, but the monitor's own sign-in found these sections of the template missing on the switch. */
 const incompleteDeviceSchema = z.object({
   id: z.int(),
@@ -57,7 +44,6 @@ const setupDeviceSchema = z.object({
   mgmtIp: z.string(),
   kind: z.enum(DEVICE_KINDS),
   buildingName: z.string(),
-  pending: z.boolean(),
   model: z.string().nullable(),
   osVersion: z.string().nullable(),
   serial: z.string().nullable(),
@@ -140,7 +126,6 @@ const credentialsSchema = {
 export const setupDevicesContract = oc.errors(adminErrors).output(
   z.object({
     settings: settingsSchema,
-    devices: z.array(waitingDeviceSchema),
     incomplete: z.array(incompleteDeviceSchema),
   }),
 );
@@ -166,9 +151,8 @@ export const setupSaveContract = oc
   .output(z.object({ unsaved: z.boolean().nullable() }));
 
 /**
- * Starts monitoring a device that should already have the monitor's lines: the monitor signs in with its own account
- * first (`SWITCH_FAILED` when it can't) and returns the template's sections still missing. Run again on a monitored
- * device, it checks the switch again.
+ * Checks a monitored switch again: the monitor signs in with its own account (`SWITCH_FAILED` when it can't) and returns
+ * the template's sections still missing.
  */
 export const setupActivateContract = oc
   .errors({ ...adminErrors, ...notFoundErrors, ...setupErrors })

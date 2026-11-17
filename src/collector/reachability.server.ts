@@ -50,9 +50,7 @@ export async function runPingRound({
       misses: deviceStatus.consecutiveFail,
     })
     .from(device)
-    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
-    // A device waiting for setup (PLAN.md 3.10) may not answer the monitor yet: it isn't watched until it's set up.
-    .where(eq(device.pending, false));
+    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id));
 
   const summary: RoundSummary = { devices: rows.length, unknown: 0, up: 0, down: 0, unreachable: 0, degraded: 0 };
   // A deleted device's count would otherwise stay forever.

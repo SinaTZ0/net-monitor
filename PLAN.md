@@ -361,28 +361,26 @@ one template.
 
 - **Adding a device** (map arrange mode, `/settings/topology`, `/settings/setup`, whose page and nav are titled "Add
   device"): access points and the rest are only pinged, watched at once. A switch or core is only added when the
-  monitor's SSH works (the user's call, 2026-11-17: "Add without activating" was dropped). **Add** stores it, then the
-  monitor signs in with its own account (`SWITCH_SSH_USER`): the sign-in backs the config up, pins the host key, and
-  `show version` fills in the model, so the form has no model field for them. If the sign-in fails, the device is
-  deleted again and a dialog says why (the SSH side's reason). If it works, the device is monitored, and the template's
-  sections it still lacks (planned as below, the clock left out, the account counted as there) are kept in
-  `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with Check again and Set up, and
-  SNMP is polled only when neither `snmp` nor `access` is missing. A switch's name may be left empty: the monitor first
-  reads `show version` at the address with its own account and names the device by the switch's hostname (nothing is
-  stored when that fails).
+  monitor's SSH works (the user's call, 2026-11-17: there are no waiting devices, no "Add without activating", and the
+  `device.pending` column was dropped, its rows deleted, in migration 0007). **Add** first has the monitor read
+  `show version` at the address with its own account (`SWITCH_SSH_USER`), which also names a switch left without a
+  name by its hostname and fills in the model, so the form has no model field for them. When that fails nothing is
+  stored and a dialog says why (the SSH side's reason). Then the device is stored and the monitor signs in again by
+  the row: the sign-in backs the config up and pins the host key (should it fail, the row is deleted again). The
+  device is monitored, and the template's sections it still lacks (planned as below, the clock left out, the account
+  counted as there) are kept in `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with
+  Check again and Set up, and SNMP is polled only when neither `snmp` nor `access` is missing.
 - **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
   SSH doesn't work): "Add a range" on `/settings/setup` takes a first and last address (at most 256), a building, and
   optionally a floor and upstream device for all of them. `device.addRange` streams each address's outcome: an address
   a device already has is left alone; a TCP probe of port 22 (2 s, 32 at once) skips the silent ones; the monitor's own
   account reads `show version` for the hostname and model; then each is added as **Add** adds one (4 at once). Where
-  nothing answers, the sign-in fails, or the output isn't IOS, nothing is stored: there is no waiting state for a range.
+  nothing answers, the sign-in fails, or the output isn't IOS, nothing is stored.
   Stop or closing the sheet ends the stream and starts no more addresses. On the simulated network, `SIM_UNLISTED`
   (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at 192.168.0.97–99 (the last refuses the
   monitor's account).
-- **Waiting devices** (`pending`: Add sets it only while the monitor signs in; switches added waiting before
-  2026-11-17 keep it) aren't pinged, polled, fetched, counted on the campus view, shown on `/tv` or `/availability`;
-  the map draws them dashed with an hourglass. A waiting switch that has the monitor's account already is activated
-  from its row's menu, which runs the same sign-in as Add.
+- **Set up** is for a monitored switch that lacks some of the template: the page's list, or `/settings/setup/$deviceId`
+  directly.
 - **The admin's account**: the setup signs in with an admin's own privilege-15 account (the monitor has none on a new
   switch). The password is sent with each step and used for that step only: kept in the page's memory, never stored,
   queued or logged. The steps run in the request (the apply streams its steps, oRPC `asyncIteratorObject`), so nothing
@@ -409,9 +407,9 @@ one template.
     account is left as it is (its password is checked by the monitor's own sign-in afterwards).
 - **Apply**: the access-list lines in one configuration session, then a fresh sign-in must work, then the rest in a
   second session, then every line is checked in a fresh `show running-config` (and `show snmp user`). A line the switch
-  refuses, or one missing afterwards, undoes everything typed so far, newest first. Then the device is activated, the
-  archive reads it with the monitor's own account (a warning if that fails), and the page waits up to 15 s for a syslog
-  message from it (a warning if none comes).
+  refuses, or one missing afterwards, undoes everything typed so far, newest first. Then the device's SSH and SNMP
+  monitoring is updated, the archive reads it with the monitor's own account (a warning if that fails), and the page
+  waits up to 15 s for a syslog message from it (a warning if none comes).
 - **Save** is a separate button (`write memory`): until then a reload takes the switch back to what it had.
 - **Secrets in CFGLOG**: the collector hides passwords and keys in typed commands (`hideCommandSecrets`) before a
   syslog line is stored, in case a switch has no `hidekeys` or doesn't count a key as one.

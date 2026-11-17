@@ -87,8 +87,6 @@ const mapDeviceSchema = z.object({
   osVersion: z.string().nullable(),
   /** Relative to its area's box, or to the canvas when it has no area. Null until laid out. */
   position: pointSchema.nullable(),
-  /** Waiting for setup (PLAN.md 3.10): not watched yet, so its `state` says nothing. */
-  pending: z.boolean(),
   state: z.enum(DEVICE_STATES),
   /** When it entered `state`; null before the collector first saw it. */
   since: z.date().nullable(),

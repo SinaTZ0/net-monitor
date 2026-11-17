@@ -4,7 +4,7 @@ import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 import {
   activateWithMonitorAccount,
   applySetup,
-  listWaitingDevices,
+  listIncompleteDevices,
   prepareSetup,
   readSetupDevice,
   saveOnSwitch,
@@ -19,7 +19,7 @@ const noData = { data: { errors: [], fields: {} } };
 export const setupDevicesProcedure = base.setup.devices
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
-  .handler(({ context }) => listWaitingDevices({ db: context.db }));
+  .handler(({ context }) => listIncompleteDevices({ db: context.db }));
 
 export const setupDeviceProcedure = base.setup.device
   .use(requireRoleMiddleware("admin"))

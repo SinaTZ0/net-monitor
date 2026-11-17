@@ -2,7 +2,6 @@ import { generateKeyPairSync } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { eq } from "drizzle-orm";
 import type { Logger } from "pino";
 import ssh2 from "ssh2";
 import type { Server, ServerChannel } from "ssh2";
@@ -116,16 +115,14 @@ export async function startSimulatedSsh({
   const servers = new Map<number, Server>();
   let devices: SimDevice[] = [];
 
-  /** Whether the account may sign in: the admin's anywhere, the archive's once the switch is set up for it. */
+  /** Whether the account may sign in: the admin's anywhere, the archive's where the switch has it. */
   const accepts = async ({ entry, username, password }: { entry: SimDevice; username: string; password: string }) => {
     if (username === SIM_ADMIN.username && password === SIM_ADMIN.password) return true;
     const extras = await readSimExtras(entry.name);
     if (extras.accounts[username] !== undefined) return extras.accounts[username] === password;
     if (username !== credentials.username || password !== credentials.password) return false;
-    if (simUnlisted(entry.address)?.monitorAccount) return true;
-    // A device still waiting for setup doesn't have the archive's account yet.
-    const [row] = await db.select({ pending: device.pending }).from(device).where(eq(device.id, entry.id));
-    return row !== undefined && !row.pending;
+    // A listed device is monitored, so it has the archive's account; an unlisted one has it if it was set up by hand.
+    return simUnlisted(entry.address)?.monitorAccount ?? true;
   };
 
   const serve = async ({ entry, port }: { entry: SimDevice; port: number }) => {

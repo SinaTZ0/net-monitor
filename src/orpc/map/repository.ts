@@ -13,16 +13,12 @@ export function findBuildings({ db }: { db: Database }) {
 }
 
 /*===== Campus =====*/
-/**
- * Device counts per building, kind and state. A device the collector hasn't seen yet counts as `unknown`; one waiting
- * for setup isn't counted, as it isn't watched.
- */
+/** Device counts per building, kind and state. A device the collector hasn't seen yet counts as `unknown`. */
 export function countDeviceStates({ db }: { db: Database }) {
   return db
     .select({ buildingId: device.buildingId, kind: device.kind, state: deviceStatus.state, count: count() })
     .from(device)
     .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
-    .where(eq(device.pending, false))
     .groupBy(device.buildingId, device.kind, deviceStatus.state);
 }
 
@@ -86,7 +82,6 @@ const deviceColumns = {
   osVersion: device.osVersion,
   x: device.positionX,
   y: device.positionY,
-  pending: device.pending,
   state: deviceStatus.state,
   since: deviceStatus.since,
   rttMs: deviceStatus.rttMs,

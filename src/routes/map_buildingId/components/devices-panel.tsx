@@ -1,13 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
-import {
-  EllipsisVerticalIcon,
-  GripVerticalIcon,
-  HourglassIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-  WrenchIcon,
-} from "lucide-react";
+import { EllipsisVerticalIcon, GripVerticalIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type { DragEvent } from "react";
 
@@ -171,7 +162,6 @@ function DeviceRow({
   onPlace: (deviceId: number, placement: Placement) => void;
   onShow: (deviceId: number) => void;
 }) {
-  const navigate = useNavigate();
   const Icon = DEVICE_KIND_ICON[device.kind];
   // A core without a position is its port tags: dragged onto a floor it becomes a box; a menu has nothing to offer.
   const tags = isStubCore(device);
@@ -215,14 +205,7 @@ function DeviceRow({
         ) : (
           <span className="flex min-w-0 flex-1 py-1.5">{text}</span>
         )}
-        {device.pending ? (
-          <span className="inline-flex shrink-0">
-            <HourglassIcon aria-hidden className="size-4 text-muted-foreground" />
-            <span className="sr-only">{m.map_device_waiting()}</span>
-          </span>
-        ) : (
-          <DeviceStateIcon state={device.state} />
-        )}
+        <DeviceStateIcon state={device.state} />
         {!tags && (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -247,19 +230,6 @@ function DeviceRow({
                     </DropdownMenuItem>
                   ))}
               </DropdownMenuGroup>
-              {device.pending && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      void navigate({ to: "/settings/setup/$deviceId", params: { deviceId: String(device.id) } })
-                    }
-                  >
-                    <WrenchIcon />
-                    {m.setup_start()}
-                  </DropdownMenuItem>
-                </>
-              )}
               {placed && (
                 <>
                   <DropdownMenuSeparator />

@@ -4,8 +4,8 @@ import { m } from "#/paraglide/messages";
 
 /*===== Setup Settings =====*/
 // What the server's environment gives the setup page (PLAN.md 3.10): the address the switches are told to let in and
-// send syslog to, the time source, and whether the monitor's SNMP user and switch account can be given. On the list of
-// waiting devices and on each device's setup.
+// send syslog to, the time source, and whether the monitor's SNMP user and switch account can be given. On the setup
+// page and on each device's setup.
 
 type Settings = { monitor: string; ntpServer: string; snmp: boolean; account: boolean };
 
