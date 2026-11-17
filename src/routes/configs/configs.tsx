@@ -9,23 +9,29 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 
+import type { ReactNode } from "react";
+
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
 import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
 import { PageHeader } from "#/components/shared/page-header/page-header";
+import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { pageMeta } from "#/lib/seo";
+import { cn } from "#/lib/utils";
 import { orpc } from "#/orpc/client";
 import type { ArchiveDevice } from "#/orpc/config/contract";
 import { m } from "#/paraglide/messages";
+import { FAILURE_TEXT, failureKind } from "#/routes/configs/fetch-failure";
+import type { FailureKind } from "#/routes/configs/fetch-failure";
 
 /*===== Route =====*/
-// The config archive's switches (PLAN.md 3.5): when each one's config last changed, and whether the last fetch worked,
-// so a switch the archive can't read stands out, and which switches have unsaved changes or a changed SSH key. Admins
-// only.
+// The config archive's switches (PLAN.md 3.5): when each one's config last changed, and whether the last fetch worked.
+// What needs an admin comes first, one card per cause (a changed SSH key, each kind of failed fetch, unsaved changes),
+// so twenty switches failing the same way read as one problem; the full list follows. Admins only.
 
 /** Fetches run in the background (after a change, nightly): read again while the page is open. */
 const devicesQuery = () => orpc.config.devices.queryOptions({ refetchInterval: 30_000 });
@@ -41,8 +47,10 @@ const dateTime = { dateStyle: "short", timeStyle: "short" } as const;
 /*===== Page =====*/
 function ConfigsPage() {
   const { data } = useSuspenseQuery(devicesQuery());
-  const failing = data.devices.filter((entry) => entry.error !== null).length;
-  const unsaved = data.devices.filter((entry) => entry.unsaved === true).length;
+  const failures = data.devices.filter((entry) => entry.error !== null);
+  const unsaved = data.devices.filter((entry) => entry.unsaved === true);
+  const readFine = data.devices.filter((entry) => entry.attemptedAt !== null && entry.error === null).length;
+  const issues = listIssues(data.devices);
   const queryClient = useQueryClient();
   const fetchAll = useMutation(
     orpc.config.fetchAll.mutationOptions({
@@ -74,55 +82,203 @@ function ConfigsPage() {
       />
 
       {!data.configured && <NotConfigured />}
-      {failing > 0 && (
-        <p className="flex items-center gap-2 text-body-sm text-destructive">
-          <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
-          {m.configs_failing({ count: formatNumber(failing) })}
-        </p>
-      )}
-      {unsaved > 0 && (
-        <p className="flex items-center gap-2 text-body-sm text-warning">
-          <SaveOffIcon aria-hidden className="size-4 shrink-0" />
-          {m.configs_unsaved_count({ count: formatNumber(unsaved) })}
-        </p>
-      )}
 
       {data.devices.length === 0 ? (
         <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
           {m.configs_no_devices()}
         </p>
       ) : (
-        <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
-          <table className="w-full min-w-2xl text-body-sm">
-            <caption className="sr-only">{m.configs_title()}</caption>
-            <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
-              <tr>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {m.configs_col_device()}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {m.configs_col_versions()}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {m.configs_col_changed()}
-                </th>
-                <th scope="col" className="px-4 py-2 text-start font-medium">
-                  {m.configs_col_fetch()}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.devices.map((entry) => (
-                <DeviceRow key={entry.id} entry={entry} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/*===== Summary =====*/}
+          <ReadoutStrip>
+            <Readout label={m.configs_readout_total()} value={formatNumber(data.devices.length)} tone="live" />
+            <Readout
+              label={m.configs_readout_ok()}
+              value={formatNumber(readFine)}
+              tone={readFine > 0 ? "success" : "default"}
+            />
+            <Readout
+              label={m.configs_readout_failing()}
+              value={formatNumber(failures.length)}
+              tone={failures.length > 0 ? "destructive" : "default"}
+            />
+            <Readout
+              label={m.configs_badge_unsaved()}
+              value={formatNumber(unsaved.length)}
+              tone={unsaved.length > 0 ? "warning" : "default"}
+            />
+          </ReadoutStrip>
+
+          {/*===== Needs Attention =====*/}
+          {issues.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-h3">{m.configs_attention_title()}</h2>
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {issues.map((issue) => (
+                  <IssueCard key={issue.key} issue={issue} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/*===== All Switches =====*/}
+          <section className="flex flex-col gap-3">
+            <h2 className="text-h3">{m.configs_all_title()}</h2>
+            <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
+              <table className="w-full min-w-2xl text-body-sm">
+                <caption className="sr-only">{m.configs_title()}</caption>
+                <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
+                  <tr>
+                    <th scope="col" className="px-4 py-2 text-start font-medium">
+                      {m.configs_col_device()}
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-start font-medium">
+                      {m.configs_col_versions()}
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-start font-medium">
+                      {m.configs_col_changed()}
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-start font-medium">
+                      {m.configs_col_fetch()}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.devices.map((entry) => (
+                    <DeviceRow key={entry.id} entry={entry} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
     </section>
   );
 }
 
+/*===== Issues =====*/
+// What needs an admin, one card per cause rather than one line per switch: a changed SSH key (the archive stopped
+// reading it), each kind of failed fetch, and unsaved changes.
+
+type Issue = {
+  key: string;
+  tone: "destructive" | "warning";
+  icon: ReactNode;
+  title: string;
+  hint: string;
+  devices: ArchiveDevice[];
+  /** The SSH client's own words, as it wrote them, for whoever debugs. */
+  raw?: string[];
+};
+
+/** The page's issues, worst first: changed keys, then failures by how many switches they hit, then unsaved ones. */
+function listIssues(devices: ArchiveDevice[]): Issue[] {
+  const issues: Issue[] = [];
+  const keyChanged = devices.filter((entry) => entry.hostKeyChanged);
+  if (keyChanged.length > 0) {
+    issues.push({
+      key: "host-key",
+      tone: "destructive",
+      icon: <FingerprintIcon />,
+      title: m.configs_badge_host_key(),
+      hint: m.configs_issue_host_key_hint(),
+      devices: keyChanged,
+    });
+  }
+
+  // A changed key is its own card, though its fetch failed too.
+  const byKind = new Map<FailureKind, ArchiveDevice[]>();
+  for (const entry of devices) {
+    if (entry.error === null || entry.hostKeyChanged) continue;
+    const kind = failureKind(entry.error);
+    byKind.set(kind, [...(byKind.get(kind) ?? []), entry]);
+  }
+  const failures = [...byKind].toSorted(([, a], [, b]) => b.length - a.length);
+  for (const [kind, entries] of failures) {
+    issues.push({
+      key: `failure-${kind}`,
+      tone: "destructive",
+      icon: <CircleAlertIcon />,
+      title: FAILURE_TEXT[kind].title(),
+      hint: FAILURE_TEXT[kind].hint(),
+      devices: entries,
+      raw: [...new Set(entries.map((entry) => entry.error!))],
+    });
+  }
+
+  const unsaved = devices.filter((entry) => entry.unsaved === true);
+  if (unsaved.length > 0) {
+    issues.push({
+      key: "unsaved",
+      tone: "warning",
+      icon: <SaveOffIcon />,
+      title: m.configs_unsaved_title(),
+      hint: m.configs_issue_unsaved_hint(),
+      devices: unsaved,
+    });
+  }
+  return issues;
+}
+
+const ISSUE_TONES = {
+  destructive: { edge: "border-s-destructive", tile: "bg-destructive-surface text-destructive" },
+  warning: { edge: "border-s-warning", tile: "bg-warning-surface text-warning" },
+} as const;
+
+/** The SSH client's distinct messages shown under a card; the rest are only counted. */
+const RAW_SHOWN = 3;
+
+function IssueCard({ issue }: { issue: Issue }) {
+  const tone = ISSUE_TONES[issue.tone];
+  return (
+    <li className={cn("flex flex-col gap-3 rounded-lg border-s-4 bg-card p-4 shadow-sm ring-1 ring-border", tone.edge)}>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className={cn("grid size-9 shrink-0 place-items-center rounded-md [&_svg]:size-4.5", tone.tile)}
+        >
+          {issue.icon}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h3 className="flex flex-wrap items-baseline gap-x-2 text-body font-semibold">
+            {issue.title}
+            <span className="text-caption font-normal text-muted-foreground">
+              {m.configs_issue_count({ count: issue.devices.length })}
+            </span>
+          </h3>
+          <p className="text-caption text-muted-foreground">{issue.hint}</p>
+        </div>
+      </div>
+
+      <ul className="flex flex-wrap gap-1.5">
+        {issue.devices.map((entry) => (
+          <li key={entry.id}>
+            <Link
+              to="/configs/$deviceId"
+              params={{ deviceId: String(entry.id) }}
+              title={entry.error ?? undefined}
+              className="flex rounded-md border px-2 py-0.5 text-caption text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <bdi dir="ltr" className="font-mono">
+                {entry.name}
+              </bdi>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {issue.raw && (
+        <p dir="ltr" className="border-t pt-2 text-start font-mono text-caption break-words text-muted-foreground">
+          {issue.raw.slice(0, RAW_SHOWN).join(" · ")}
+          {issue.raw.length > RAW_SHOWN && ` · +${issue.raw.length - RAW_SHOWN}`}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/*===== All Switches =====*/
 function DeviceRow({ entry }: { entry: ArchiveDevice }) {
   return (
     <tr className="border-t align-top">
@@ -178,24 +334,26 @@ function FetchState({ entry }: { entry: ArchiveDevice }) {
       </span>
     );
   }
-  if (entry.error) {
-    return (
-      <div className="flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-destructive">
-          <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
-          {m.configs_fetch_failed_at({ time: formatDate(entry.attemptedAt, dateTime) })}
-        </span>
-        <span dir="ltr" className="text-start text-caption text-muted-foreground">
-          {entry.error}
-        </span>
-      </div>
-    );
-  }
+  // Two short lines: what happened (the cause's name, said in full once in "Needs attention"), then when. The SSH
+  // client's own words are on hover.
+  const failed = entry.error !== null;
   return (
-    <span className="flex items-center gap-1.5 text-muted-foreground">
-      <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
-      {m.configs_fetched_at({ time: formatDate(entry.attemptedAt, dateTime) })}
-    </span>
+    <div className="flex flex-col gap-0.5" title={entry.error ?? undefined}>
+      <span className={cn("flex items-center gap-1.5", failed ? "text-destructive" : "text-foreground")}>
+        {failed ? (
+          <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
+        ) : (
+          <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
+        )}
+        {failed ? FAILURE_TEXT[failureKind(entry.error!)].title() : m.configs_readout_ok()}
+      </span>
+      <time
+        dateTime={entry.attemptedAt.toISOString()}
+        className="ps-5.5 text-caption text-muted-foreground tabular-nums"
+      >
+        {formatDate(entry.attemptedAt, dateTime)}
+      </time>
+    </div>
   );
 }
 

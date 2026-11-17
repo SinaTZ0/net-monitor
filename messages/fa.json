@@ -511,7 +511,6 @@
   "configs_title": "آرشیو پیکربندی",
   "configs_intro": "پیکربندی جاری هر سوئیچ پس از هر تغییر و هر شب خوانده می‌شود و هر نسخهٔ تازه با تفاوتش نگه داشته می‌شود.",
   "configs_hint": "روی نام یک سوئیچ بزنید تا نسخه‌هایش و تفاوت هر نسخه با نسخهٔ قبل را ببینید.",
-  "configs_failing": "دریافت آخرین پیکربندی {count} سوئیچ ناموفق بود.",
   "configs_no_devices": "هیچ دستگاهی برای آرشیو پیکربندی فعال نیست.",
   "configs_col_device": "سوئیچ",
   "configs_col_versions": "نسخه‌ها",
@@ -601,12 +600,38 @@
   "configs_host_key_label": "کلید SSH",
   "configs_badge_unsaved": "ذخیره‌نشده",
   "configs_badge_host_key": "کلید SSH عوض شده",
-  "configs_unsaved_count": "{count} سوئیچ تغییرات ذخیره‌نشده دارد.",
+  "configs_readout_total": "سوئیچ‌ها",
+  "configs_readout_ok": "خوانده شد",
+  "configs_readout_failing": "دریافت ناموفق",
+  "configs_attention_title": "نیاز به رسیدگی",
+  "configs_all_title": "همهٔ سوئیچ‌ها",
+  "configs_issue_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ"
+      }
+    }
+  ],
+  "configs_issue_host_key_hint": "تا وقتی کلید تازه را تأیید نکنید خوانده نمی‌شوند. سوئیچ را باز کنید تا دو کلید را کنار هم ببینید.",
+  "configs_issue_unsaved_hint": "پیکربندی جاری با نسخهٔ ذخیره‌شده فرق دارد؛ با راه‌اندازی دوبارهٔ سوئیچ، این تغییرها از بین می‌روند.",
+  "configs_failure_auth": "نام کاربری یا گذرواژه پذیرفته نشد",
+  "configs_failure_auth_hint": "حساب آرشیو روی این سوئیچ‌ها کار نمی‌کند.",
+  "configs_failure_timeout": "سوئیچ به SSH جواب نداد",
+  "configs_failure_timeout_hint": "ممکن است خاموش یا دور از دسترس باشد، یا فهرست دسترسی‌اش جلوی این سرور را بگیرد.",
+  "configs_failure_closed": "سوئیچ اتصال را بست",
+  "configs_failure_closed_hint": "معمولاً فهرست دسترسی vty این سرور را نمی‌پذیرد، یا همهٔ خط‌های vty پرند.",
+  "configs_failure_refused": "اتصال رد شد",
+  "configs_failure_refused_hint": "در آن نشانی و درگاه چیزی به SSH پاسخ نمی‌دهد.",
+  "configs_failure_unreachable": "مسیری به سوئیچ نیست",
+  "configs_failure_unreachable_hint": "سرور اصلاً به نشانی سوئیچ نمی‌رسد.",
+  "configs_failure_other": "خطای دیگر",
+  "configs_failure_other_hint": "پیام کلاینت SSH در پایین آمده است.",
   "nav_availability": "دسترس‌پذیری",
   "nav_devices": "دستگاه‌ها",
   "availability_title": "دسترس‌پذیری",
   "availability_intro": "هر دستگاه در یک ماه چه مدت روشن و در دسترس بوده است، بر پایهٔ رویدادهای قطع و وصل آن. زمانی که دستگاه فقط به این دلیل در دسترس نبوده که سوئیچی در مسیرش به هسته قطع بوده، به حساب آن گذاشته نمی‌شود.",
-  "availability_hint": "با دکمه‌های ماه قبل و بعد جابه‌جا شوید. نوار هر دستگاه یک خانه برای هر روز دارد؛ نشانگر را روی خانه نگه دارید تا عددش را ببینید.",
+  "availability_hint": "با دکمه‌های ماه قبل و بعد جابه‌جا شوید. نشانگر را روی یک روز نگه دارید تا عددش را ببینید؛ نام هر دستگاه صفحه‌اش را باز می‌کند.",
   "availability_previous": "ماه قبل",
   "availability_next": "ماه بعد",
   "availability_overall": "کل شبکه",
@@ -627,6 +652,30 @@
   "availability_not_watched": "بدون داده",
   "availability_no_devices": "هنوز دستگاهی ثبت نشده است.",
   "availability_caption": "دسترس‌پذیری هر دستگاه در {month}",
+  "availability_affected": "دستگاه‌های با قطعی",
+  "availability_glance_title": "ماه، روزبه‌روز",
+  "availability_glance_clear": "{day}: هیچ دستگاهی قطع نشد",
+  "availability_glance_down": [
+    {
+      "declarations": ["input day", "input count", "local countText = count: number"],
+      "match": {
+        "": "{day}: {countText} دستگاه قطع شد"
+      }
+    }
+  ],
+  "availability_legend_ahead": "هنوز نرسیده",
+  "availability_troubled_title": "دستگاه‌هایی که قطع شدند",
+  "availability_all_clear": "در {month} هیچ دستگاهی قطع نشد.",
+  "availability_clean_title": "بدون قطعی در تمام ماه",
+  "availability_unwatched_title": "در این ماه پایش نشده",
+  "availability_device_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه"
+      }
+    }
+  ],
   "device_error_name_required": "نامی بنویسید.",
   "device_error_name_too_long": "نام حداکثر {max} نویسه است.",
   "device_error_model_too_long": "مدل حداکثر {max} نویسه است.",

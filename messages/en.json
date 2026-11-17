@@ -511,7 +511,6 @@
   "configs_title": "Config archive",
   "configs_intro": "Each switch's running configuration is read after every change and every night, and each new version is kept with its diff.",
   "configs_hint": "Open a switch to see its versions and what each one changed from the one before.",
-  "configs_failing": "The last fetch failed on {count} switches.",
   "configs_no_devices": "No device has the config archive turned on.",
   "configs_col_device": "Switch",
   "configs_col_versions": "Versions",
@@ -601,12 +600,38 @@
   "configs_host_key_label": "SSH key",
   "configs_badge_unsaved": "Not saved",
   "configs_badge_host_key": "SSH key changed",
-  "configs_unsaved_count": "{count} switches have changes that aren't saved.",
+  "configs_readout_total": "Switches",
+  "configs_readout_ok": "Read fine",
+  "configs_readout_failing": "Fetch failing",
+  "configs_attention_title": "Needs attention",
+  "configs_all_title": "All switches",
+  "configs_issue_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} switches"
+      }
+    }
+  ],
+  "configs_issue_host_key_hint": "They aren't read until you trust the new key. Open a switch to see both keys side by side.",
+  "configs_issue_unsaved_hint": "The running configuration differs from the saved one; a reload of the switch would lose these changes.",
+  "configs_failure_auth": "The user or password was refused",
+  "configs_failure_auth_hint": "The archive's account doesn't work on these switches.",
+  "configs_failure_timeout": "The switch didn't answer on SSH",
+  "configs_failure_timeout_hint": "It may be off or out of reach, or its access list turns this server away.",
+  "configs_failure_closed": "The switch closed the connection",
+  "configs_failure_closed_hint": "Usually its vty access list turns this server away, or all its vty lines are busy.",
+  "configs_failure_refused": "Connection refused",
+  "configs_failure_refused_hint": "Nothing answers SSH at that address and port.",
+  "configs_failure_unreachable": "No route to the switch",
+  "configs_failure_unreachable_hint": "The server can't reach the switch's address at all.",
+  "configs_failure_other": "Another error",
+  "configs_failure_other_hint": "The SSH client's message is below.",
   "nav_availability": "Availability",
   "nav_devices": "Devices",
   "availability_title": "Availability",
   "availability_intro": "How long each device was up in a month, from its down and up events. Time a device was unreachable only because a switch on its way to the core was down isn't counted against it.",
-  "availability_hint": "Step through months with the arrows. Each device's strip has one cell per day; point at a cell to see its number.",
+  "availability_hint": "Step through months with the arrows. Point at a day to see its number; a device's name opens its page.",
   "availability_previous": "Previous month",
   "availability_next": "Next month",
   "availability_overall": "Whole network",
@@ -627,6 +652,30 @@
   "availability_not_watched": "not watched",
   "availability_no_devices": "There are no devices yet.",
   "availability_caption": "Availability of each device in {month}",
+  "availability_affected": "Devices with downtime",
+  "availability_glance_title": "The month, day by day",
+  "availability_glance_clear": "{day}: no device went down",
+  "availability_glance_down": [
+    {
+      "declarations": ["input day", "input count", "local countText = count: number"],
+      "match": {
+        "": "{day}: {countText} devices went down"
+      }
+    }
+  ],
+  "availability_legend_ahead": "Still to come",
+  "availability_troubled_title": "Devices that went down",
+  "availability_all_clear": "No device went down in {month}.",
+  "availability_clean_title": "Up the whole month",
+  "availability_unwatched_title": "Not watched this month",
+  "availability_device_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} devices"
+      }
+    }
+  ],
   "device_error_name_required": "Enter a name.",
   "device_error_name_too_long": "A name is at most {max} characters.",
   "device_error_model_too_long": "A model is at most {max} characters.",
