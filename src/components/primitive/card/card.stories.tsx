@@ -15,6 +15,7 @@ const meta = {
   component: Card,
   argTypes: {
     size: { control: "inline-radio", options: sizeOptions },
+    live: { control: "boolean" },
   },
   args: { size: "default" },
   render: (args) => (
@@ -85,6 +86,10 @@ export const MediaFit: Story = {
       ))}
     </div>
   ),
+};
+
+export const Live: Story = {
+  args: { live: true },
 };
 
 export const WithFooter: Story = {

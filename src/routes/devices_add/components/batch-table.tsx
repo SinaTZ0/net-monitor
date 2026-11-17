@@ -30,14 +30,26 @@ export function BatchTable({ head, children }: { head?: ReactNode; children: Rea
   );
 }
 
-/** One switch's row; `dim` for a switch already past the stage the page is at. */
-export function BatchRow({ children, dim = false }: { children: ReactNode; dim?: boolean }) {
+/**
+ * One switch's row; `dim` for a switch already past the stage the page is at, `live` for the one a run is working on
+ * now: tinted, in a breathing mint ring, so it stands out in a long range.
+ */
+export function BatchRow({
+  children,
+  dim = false,
+  live = false,
+}: {
+  children: ReactNode;
+  dim?: boolean;
+  live?: boolean;
+}) {
   return (
     <li
       className={cn(
         "flex flex-col gap-2 border-b px-4 py-3 last:border-b-0 md:items-center",
         COLUMNS,
         dim && "bg-muted/40 opacity-60",
+        live && "live-ring bg-accent/60",
       )}
     >
       {children}

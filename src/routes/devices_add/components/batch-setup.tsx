@@ -113,7 +113,8 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
       <SetupSettingsSummary settings={settings} />
 
       {/*===== Plan and Apply =====*/}
-      <Card>
+      {/* While applying, a band of light crosses the card now and then: a run of many switches is long. */}
+      <Card live={applying}>
         <CardHeader>
           <CardTitle>{m.add_stage_setup()}</CardTitle>
           <CardDescription>
@@ -127,7 +128,7 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
             {applying ? (
               <Progress value={done + failed} max={Math.max(inRun, 1)}>
                 <ProgressLabel>
-                  <Spinner />
+                  <LiveDot />
                   {m.add_batch_apply_tally({ done, failed, waiting })}
                 </ProgressLabel>
               </Progress>
@@ -274,12 +275,23 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
   );
 }
 
+/*===== Live Dot =====*/
+/** A mint dot that pings while the run goes on; still with reduced motion. */
+function LiveDot() {
+  return (
+    <span aria-hidden className="relative flex size-2.5 shrink-0">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75 motion-reduce:animate-none" />
+      <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+    </span>
+  );
+}
+
 /*===== One Switch =====*/
 /** The badge that sums the switch up, most recent first. */
 function badgeOf(entry: Entry, queued: boolean): { variant: ComponentProps<typeof Badge>["variant"]; label: string } {
   if (entry.saving?.status === "saved") return { variant: "success", label: m.setup_group_badge_saved() };
   if (entry.saving?.status === "failed") return { variant: "destructive", label: m.setup_group_badge_save_failed() };
-  if (entry.applying?.running) return { variant: "info", label: m.setup_group_badge_applying() };
+  if (entry.applying?.running) return { variant: "default", label: m.setup_group_badge_applying() };
   if (finishedDone(entry)) return { variant: "success", label: m.setup_group_badge_done() };
   if (entry.applying) return { variant: "destructive", label: m.setup_group_badge_failed() };
   if (queued) return { variant: "outline", label: m.add_batch_badge_queued() };
@@ -322,12 +334,12 @@ function SetupRow({
   const failedText = finished?.status === "failed" ? finished.detail : applying?.error;
 
   return (
-    <BatchRow>
+    <BatchRow live={!!applying?.running}>
       <SwitchCell
         name={device.name}
         address={device.mgmtIp}
         model={device.model}
-        note={step && <span className="text-caption text-muted-foreground">{step}</span>}
+        note={step && <span className="text-caption font-medium text-brand-text">{step}</span>}
       />
       <span className="text-body-sm text-muted-foreground">{DEVICE_KIND_LABEL[device.kind]()}</span>
       <span className="flex flex-wrap items-center gap-3">

@@ -25,11 +25,11 @@ export type CardProps = useRender.ComponentProps<"div"> & VariantProps<typeof ca
  * Keep other links and buttons out of a link card. `data-size` is kept on the root because CardTitle scales its text
  * from it.
  */
-function Card({ className, size = "default", render, ...props }: CardProps) {
+function Card({ className, size = "default", live = false, render, ...props }: CardProps) {
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
-      { "data-size": size, className: cn(cardVariants({ size }), className) } as ComponentProps<"div">,
+      { "data-size": size, className: cn(cardVariants({ size, live }), className) } as ComponentProps<"div">,
       props,
     ),
     render,

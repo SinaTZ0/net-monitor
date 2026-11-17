@@ -103,8 +103,11 @@ const twMediaFit = defineStyles({
 const cardVariants = cva(joinStyles(twCardStyles), {
   variants: {
     size: composeStyles(twSize),
+    // A card whose job is running now (a range of switches being set up): a band of mint light crosses it now and
+    // then (`live-sweep` in src/styles.css), so a long run stays noticeable.
+    live: { true: "live-sweep", false: "" },
   },
-  defaultVariants: { size: "default" },
+  defaultVariants: { size: "default", live: false },
 });
 
 const cardMediaVariants = cva(joinStyles(twMediaStyles), {

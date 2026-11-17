@@ -193,6 +193,55 @@
   }
 }
 
+/* A job running in a panel: a band of mint light crosses it in the reading direction, then rests a few seconds before
+   the next pass, so a long run stays noticeable without moving all the time. Goes over the panel's own background. */
+@utility live-sweep {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--primary) 16%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-position: 150% 0;
+  animation: live-sweep 6s ease-in-out infinite;
+  [dir="rtl"] & {
+    animation-direction: reverse;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* The one item a run is working on now: an inset mint ring that slowly brightens and dims. With reduced motion the ring
+   stays, still. */
+@utility live-ring {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 55%, transparent);
+  animation: live-ring 1.8s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes live-sweep {
+  0% {
+    background-position: 150% 0;
+  }
+  35%,
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes live-ring {
+  50% {
+    box-shadow:
+      inset 0 0 0 2px var(--primary),
+      inset 0 0 24px -6px color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+}
+
 /*===== Light Theme =====*/
 
 /* The instrument panel by day: cool paper-grey ground, white panels, recessed wells for inputs and trays, and the same
