@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { runPingRound } from "#/collector/reachability.server";
@@ -87,6 +87,10 @@ describe("recordStaleCollector", () => {
   it("records one event per outage, and none for a collector that never ran", async () => {
     await inRollback(async (tx) => {
       const now = new Date();
+      // Counted against what's there already: a development database has older outages of its own.
+      const staleEvents = async () =>
+        (await tx.select({ id: event.id }).from(event).where(eq(event.type, "collector_stale"))).length;
+      const before = await staleEvents();
       await tx.delete(collectorHeartbeat);
       expect(await recordStaleCollector({ db: tx, now })).toBe(false);
 
@@ -98,12 +102,7 @@ describe("recordStaleCollector", () => {
       // Back, then gone again: a new outage.
       await tx.update(collectorHeartbeat).set({ at: new Date(now.getTime() + 30_000) });
       expect(await recordStaleCollector({ db: tx, now: new Date(now.getTime() + 200_000) })).toBe(true);
-
-      const stale = await tx
-        .select({ id: event.id })
-        .from(event)
-        .where(and(eq(event.type, "collector_stale"), eq(event.isSystem, true)));
-      expect(stale.length).toBeGreaterThanOrEqual(2);
+      expect((await staleEvents()) - before).toBe(2);
     });
   });
 });
