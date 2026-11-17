@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, InfoIcon, PlayIcon, TriangleAlertIcon } from "lucide-react";
+import { useId } from "react";
 
 import { Alert, AlertDescription } from "#/components/primitive/alert/alert";
 import { Button } from "#/components/primitive/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "#/components/primitive/field/field";
 import { Spinner } from "#/components/primitive/spinner/spinner";
+import { Switch } from "#/components/primitive/switch/switch";
 import { SETUP_SECTION_LABEL as SECTION_LABEL } from "#/lib/device-labels";
 import { formatNumber } from "#/lib/locale";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
@@ -12,22 +15,30 @@ import type { SetupPrepared } from "#/orpc/setup/contract";
 import { m } from "#/paraglide/messages";
 
 /*===== Plan =====*/
-// Step 2: what the switch is, the backup just taken, and the lines the setup would type, by section, as the switch
+// Step 1: what the switch is, the backup just taken, and the lines the setup would type, by section, as the switch
 // will show them (secrets hidden). What the switch already has is listed too, so the admin sees it was checked.
+// Turning the clock option over reads the switch again: the plan applying checks against is the one shown.
 
 export function PlanView({
   deviceId,
   prepared,
+  ntpServer,
+  clock,
   disabled,
   applying,
+  onClockChange,
   onApply,
 }: {
   deviceId: number;
   prepared: SetupPrepared;
+  ntpServer: string;
+  clock: boolean;
   disabled: boolean;
   applying: boolean;
+  onClockChange: (clock: boolean) => void;
   onApply: () => void;
 }) {
+  const id = useId();
   const { facts, plan, backup, hostKey } = prepared;
   const lineCount = plan.changes.reduce((total, change) => total + change.shown.length, 0);
   const warnings = plan.notes.filter((note) => note.level === "warning");
@@ -145,6 +156,22 @@ export function PlanView({
               </ul>
             </details>
           )}
+
+          <Field orientation="horizontal">
+            <Switch
+              id={`${id}-clock`}
+              checked={clock}
+              disabled={disabled}
+              onCheckedChange={onClockChange}
+              aria-describedby={`${id}-clock-hint`}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={`${id}-clock`}>{m.setup_clock()}</FieldLabel>
+              <FieldDescription id={`${id}-clock-hint`}>
+                {m.setup_clock_hint({ server: ntpServer || "—" })}
+              </FieldDescription>
+            </FieldContent>
+          </Field>
 
           <div>
             <Button variant="highlight" disabled={disabled} onClick={onApply}>

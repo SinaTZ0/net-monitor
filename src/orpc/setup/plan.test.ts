@@ -22,7 +22,6 @@ const settings: SetupSettings = {
   ntpServer: MONITOR,
   clock: true,
   snmp: { user: "nmon", authKey: "auth-key-123", privKey: "priv-key-456" },
-  account: { user: "nmon", password: "Secret-pass1" },
 };
 
 /** The switch as the setup page reads it, from a config and what lies beside it. */

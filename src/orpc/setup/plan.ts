@@ -6,7 +6,8 @@ import type { AccessList, SnmpUser } from "#/orpc/setup/switch-text";
 // with the commands that undo it and how to tell it took. Pure: the switch's state goes in, the plan comes out, so the
 // rules are tested on captured configs and the page shows exactly what will be typed.
 
-export const SETUP_SECTIONS = ["access", "time", "logging", "logins", "archive", "snmp", "account"] as const;
+// No account section: the setup signs in with the monitor's own account, so a switch it reaches already has one.
+export const SETUP_SECTIONS = ["access", "time", "logging", "logins", "archive", "snmp"] as const;
 export type SetupSection = (typeof SETUP_SECTIONS)[number];
 
 /** A line the running-config must (or must no longer) hold once the change took. */
@@ -48,8 +49,6 @@ export type SetupNote =
   | { code: "logging-source-other"; interface: string }
   | { code: "snmp-off" }
   | { code: "snmp-user-exists"; user: string }
-  | { code: "account-off" }
-  | { code: "account-exists"; user: string }
   | { code: "vty-access-class"; name: string };
 
 export type SetupPlan = {
@@ -68,8 +67,6 @@ export type SetupSettings = {
   /** Whether to set the clock: NTP from `ntpServer` and no summer time (Iran dropped it in 2022). */
   clock: boolean;
   snmp: { user: string; authKey: string; privKey: string } | null;
-  /** The monitor's own switch account, for the config archive. */
-  account: { user: string; password: string } | null;
 };
 
 export type SwitchState = {
@@ -97,7 +94,7 @@ export function planSetup({ state, settings }: { state: SwitchState; settings: S
   planLogins({ plan, top });
   planArchive({ plan, config: state.config });
   planSnmp({ plan, state, top, settings });
-  planAccount({ plan, state, top, settings });
+  planVtyAccess({ plan, state, top });
   return plan;
 }
 
@@ -564,20 +561,9 @@ function planSnmp({
   });
 }
 
-/*===== The Monitor's Account =====*/
-/** The account the config archive signs in with (PLAN.md 3.5, 4.1). */
-function planAccount({
-  plan,
-  state,
-  top,
-  settings,
-}: {
-  plan: SetupPlan;
-  state: SwitchState;
-  top: string[];
-  settings: SetupSettings;
-}) {
-  // An access class on the vty lines is a second list the monitor's SSH must pass; it's left to the admin.
+/*===== The vty Lines =====*/
+/** An access class on the vty lines is a second list the monitor's SSH must pass; it's left to the admin. */
+function planVtyAccess({ plan, state, top }: { plan: SetupPlan; state: SwitchState; top: string[] }) {
   for (const header of top.filter((line) => line.startsWith("line vty "))) {
     const name = (sectionLines({ config: state.config, header }) ?? [])
       .map((line) => /^ access-class (\S+) in/.exec(line)?.[1])
@@ -586,23 +572,6 @@ function planAccount({
       plan.notes.push({ code: "vty-access-class", name });
     }
   }
-
-  if (!settings.account) return void plan.notes.push({ code: "account-off" });
-  const { user, password } = settings.account;
-  const existing = top.find((line) => line.startsWith(`username ${user} `));
-  if (existing) {
-    plan.notes.push({ code: "account-exists", user });
-    return;
-  }
-  // Privilege 15 reads the whole config and the startup-config (PLAN.md 9, #22).
-  const typed = (secret: string) => `username ${user} privilege 15 secret ${secret}`;
-  plan.changes.push({
-    section: "account",
-    shown: [typed(HIDDEN)],
-    commands: [typed(password)],
-    undo: [`no username ${user}`],
-    expect: [{ kind: "line", path: [], line: `username ${user}`, present: true, prefix: true }],
-  });
 }
 
 /*===== Checking =====*/

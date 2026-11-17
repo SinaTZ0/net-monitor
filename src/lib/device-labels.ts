@@ -45,5 +45,4 @@ export const SETUP_SECTION_LABEL: Record<SetupSection, () => string> = {
   logins: m.setup_section_logins,
   archive: m.setup_section_archive,
   snmp: m.setup_section_snmp,
-  account: m.setup_section_account,
 };

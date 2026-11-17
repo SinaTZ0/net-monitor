@@ -367,8 +367,8 @@ one template.
   name by its hostname and fills in the model, so the form has no model field for them. When that fails nothing is
   stored and a dialog says why (the SSH side's reason). Then the device is stored and the monitor signs in again by
   the row: the sign-in backs the config up and pins the host key (should it fail, the row is deleted again). The
-  device is monitored, and the template's sections it still lacks (planned as below, the clock left out, the account
-  counted as there) are kept in `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with
+  device is monitored, and the template's sections it still lacks (planned as below, the clock left out) are kept in
+  `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with
   Check again and Set up, and SNMP is polled only when neither `snmp` nor `access` is missing.
 - **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
   SSH doesn't work): "Add a range" on `/settings/setup` takes a first and last address (at most 256), a building, and
@@ -381,11 +381,10 @@ one template.
   monitor's account).
 - **Set up** is for a monitored switch that lacks some of the template: the page's list, or `/settings/setup/$deviceId`
   directly.
-- **The admin's account**: the setup signs in with an admin's own privilege-15 account (the monitor has none on a new
-  switch). The password is sent with each step and used for that step only: kept in the page's memory, never stored,
-  queued or logged. The steps run in the request (the apply streams its steps, oRPC `asyncIteratorObject`), so nothing
-  waits in pg-boss with it. Signing in from the monitor needs the switch to let `MONITOR_ADDRESS` in already: on these
-  switches, once by hand from an admin host, or the monitor sitting on an allowed address.
+- **The monitor's account** (the user's call, 2026-11-17: no username and password on the page): every stored switch
+  already takes the monitor's own privilege-15 account (`SWITCH_SSH_USER`), so the setup reads, applies and saves with
+  it. Opening the page reads the switch and shows the plan; one button applies it. The steps run in the request (the
+  apply streams its steps, oRPC `asyncIteratorObject`).
 - **Backup first**: the running-config is stored as a config version (trigger `setup`) before anything is typed, and
   pins the SSH host key (3.5). `show version` fills in the model, serial number and IOS version.
 - **Plan** (`src/orpc/setup/plan.ts`, pure, tested on the s_013 config): only the lines of 4.1 the switch lacks, each
@@ -401,10 +400,9 @@ one template.
   - Syslog: `logging host <MON>`, date timestamps, `service sequence-numbers`, `logging source-interface` the
     management interface. Logins: `login on-success/on-failure log`. `archive` → `log config` with `hidekeys`, typed
     before the lines that carry secrets so the switch hides them in its own log.
-  - SNMPv3 (`ACL-MON`, view `RO`, group `MON`, the user from `SNMP_*`), and the monitor's account
-    `username <SWITCH_SSH_USER> privilege 15 secret <SWITCH_SSH_PASSWORD>`. Privilege 15 so it reads the whole config
-    and the startup-config (9, #22 stays open: a lower level with `view full` is possible later). An existing user or
-    account is left as it is (its password is checked by the monitor's own sign-in afterwards).
+  - SNMPv3 (`ACL-MON`, view `RO`, group `MON`, the user from `SNMP_*`); an existing user is left as it is. The
+    monitor's account isn't planned: the switch had it before it was stored (privilege 15, so it reads the whole config
+    and the startup-config; 9, #22 stays open). A vty `access-class` is noted for the admin.
 - **Apply**: the access-list lines in one configuration session, then a fresh sign-in must work, then the rest in a
   second session, then every line is checked in a fresh `show running-config` (and `show snmp user`). A line the switch
   refuses, or one missing afterwards, undoes everything typed so far, newest first. Then the device's SSH and SNMP

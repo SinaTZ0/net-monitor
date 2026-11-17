@@ -29,8 +29,9 @@ import { m } from "#/paraglide/messages";
 import { waitForSimSsh } from "#/sim/ssh-target";
 
 /*===== Device Setup =====*/
-// The setup page's work (PLAN.md 3.10): read a monitored switch with an admin's own account, back it up, plan the
-// template's missing lines (`plan.ts`), type them, check them, undo them if anything fails, and monitor it with them.
+// The setup page's work (PLAN.md 3.10): sign in to a monitored switch with the monitor's own account (every stored
+// switch takes it, and it is privilege 15), back it up, plan the template's missing lines (`plan.ts`), type them,
+// check them, undo them if anything fails, and monitor it with them.
 
 /*===== Settings =====*/
 /** IOS takes a `?` as a request for help and a space as the end of a word: a secret with either can't be typed. */
@@ -43,13 +44,7 @@ export function setupEnvironment() {
     env.SNMP_AUTH_KEY && env.SNMP_PRIV_KEY && typeable(env.SNMP_AUTH_KEY) && typeable(env.SNMP_PRIV_KEY)
       ? { user: env.SNMP_USER, authKey: env.SNMP_AUTH_KEY, privKey: env.SNMP_PRIV_KEY }
       : null;
-  const account = archiveAccount();
-  return {
-    monitor: env.MONITOR_ADDRESS || null,
-    ntpServer,
-    snmp,
-    account: account && typeable(account.password) ? { user: account.username, password: account.password } : null,
-  };
+  return { monitor: env.MONITOR_ADDRESS || null, ntpServer, snmp, account: archiveAccount() };
 }
 
 const settingsView = () => {
@@ -61,6 +56,9 @@ const settingsView = () => {
     account: environment.account !== null,
   };
 };
+
+/** What the setup signs in with: the monitor's own account, or `no-account` when the server has none set. */
+const monitorAccount = (): SshCredentials | { kind: "no-account" } => archiveAccount() ?? { kind: "no-account" };
 
 /*===== Reading =====*/
 /** The setup page: its settings and the monitored switches that lack some of the template. */
@@ -84,7 +82,12 @@ export async function readSetupDevice({ db, deviceId }: { db: Database; deviceId
 }
 
 /*===== Preparing =====*/
-export type SetupFailure = { kind: "not-found" } | { kind: "off" } | { kind: "failed"; reason: string };
+export type SetupFailure =
+  | { kind: "not-found" }
+  | { kind: "off" }
+  /** The monitor's own account (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD`) isn't set. */
+  | { kind: "no-account" }
+  | { kind: "failed"; reason: string };
 
 type SwitchReading = {
   target: SshTarget;
@@ -152,7 +155,6 @@ async function readSwitch({
       ntpServer: environment.ntpServer,
       clock,
       snmp: environment.snmp,
-      account: environment.account,
     };
     const plan = planSetup({ state: { config, accessList, snmpUsers }, settings });
     return {
@@ -178,14 +180,14 @@ const hashPlan = ({ deviceId, plan }: { deviceId: number; plan: SetupPlan }) =>
 export async function prepareSetup({
   db,
   deviceId,
-  account,
   clock,
 }: {
   db: Database;
   deviceId: number;
-  account: SshCredentials;
   clock: boolean;
 }): Promise<SetupPrepared | SetupFailure> {
+  const account = monitorAccount();
+  if ("kind" in account) return account;
   const reading = await readSwitch({ db, deviceId, account, clock });
   if ("kind" in reading) return reading;
   await saveDeviceFacts({ db, deviceId, facts: reading.facts });
@@ -233,12 +235,22 @@ function noteView(note: SetupNote): SetupPlanView["notes"][number] {
       return { level: "warning", text: m.setup_note_snmp_off() };
     case "snmp-user-exists":
       return { level: "info", text: m.setup_note_snmp_user_exists({ user: note.user }) };
-    case "account-off":
-      return { level: "warning", text: m.setup_note_account_off() };
-    case "account-exists":
-      return { level: "info", text: m.setup_note_account_exists({ user: note.user }) };
     case "vty-access-class":
       return { level: "warning", text: m.setup_note_vty_access_class({ name: note.name }) };
+  }
+}
+
+/** A failure before anything is typed, as the admin reads it. */
+export function failureText(failure: SetupFailure): string {
+  switch (failure.kind) {
+    case "failed":
+      return m.setup_detail_read_failed({ reason: failure.reason });
+    case "off":
+      return m.setup_error_off();
+    case "no-account":
+      return m.setup_detail_no_account();
+    case "not-found":
+      return m.setup_error_not_found();
   }
 }
 
@@ -264,14 +276,12 @@ const SYSLOG_WAIT_MS = 15_000;
 export async function* applySetup({
   db,
   deviceId,
-  account,
   clock,
   planHash,
   now = () => new Date(),
 }: {
   db: Database;
   deviceId: number;
-  account: SshCredentials;
   clock: boolean;
   planHash: string;
   now?: () => Date;
@@ -280,16 +290,16 @@ export async function* applySetup({
 
   /*------ The Same Plan ------*/
   yield event("check", "running");
+  const signIn = monitorAccount();
+  if ("kind" in signIn) {
+    yield event("check", "failed", failureText(signIn));
+    return yield event("finished", "failed", failureText(signIn));
+  }
+  const account = signIn;
   const reading = await readSwitch({ db, deviceId, account, clock });
   if ("kind" in reading) {
-    const detail =
-      reading.kind === "failed"
-        ? m.setup_detail_read_failed({ reason: reading.reason })
-        : reading.kind === "off"
-          ? m.setup_error_off()
-          : m.setup_error_not_found();
-    yield event("check", "failed", detail);
-    return yield event("finished", "failed", detail);
+    yield event("check", "failed", failureText(reading));
+    return yield event("finished", "failed", failureText(reading));
   }
   if (reading.planHash !== planHash) {
     yield event("check", "failed", m.setup_detail_plan_changed());
@@ -492,18 +502,18 @@ async function typeLines({
 
 /*===== Saving =====*/
 /**
- * `write memory` with the admin's account: what the setup typed survives a reload from now on. Then the archive reads
+ * `write memory` with the monitor's account: what the setup typed survives a reload from now on. Then the archive reads
  * the switch again, which settles its "unsaved" flag.
  */
 export async function saveOnSwitch({
   db,
   deviceId,
-  account,
 }: {
   db: Database;
   deviceId: number;
-  account: SshCredentials;
 }): Promise<{ unsaved: boolean | null } | SetupFailure> {
+  const account = monitorAccount();
+  if ("kind" in account) return account;
   const found = await findSetupDevice({ db, deviceId });
   if (!found) return { kind: "not-found" };
   const status = await findFetchStatus({ db, deviceId });
@@ -560,12 +570,9 @@ export async function activateWithMonitorAccount({
   let missing: SetupSection[] = [];
   if (environment.monitor) {
     const reading = await readSwitch({ db, deviceId, account, clock: false, trigger: "manual" });
-    if ("kind" in reading) return reading.kind === "off" ? { kind: "off" } : reading;
+    if ("kind" in reading) return reading.kind === "off" || reading.kind === "no-account" ? { kind: "off" } : reading;
     await saveDeviceFacts({ db, deviceId, facts: reading.facts });
-    // Its account just worked, whether from a `username` line or a TACACS+ server the plan can't see.
-    missing = [...new Set(reading.plan.changes.map((change) => change.section))].filter(
-      (section) => section !== "account",
-    );
+    missing = [...new Set(reading.plan.changes.map((change) => change.section))];
   } else {
     const fetched = await fetchAndStoreConfig({ db, deviceId, trigger: "manual", account });
     if (fetched.kind === "failed" || fetched.kind === "not-found") return fetched;

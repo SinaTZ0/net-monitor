@@ -7,10 +7,9 @@ import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
 
 /*===== Device Setup =====*/
-// `/settings/setup` (PLAN.md 3.10): an admin signs in to a monitored switch that lacks some of the template (PLAN.md
-// 4.1) with their own account, the monitor backs its config up, shows the lines it lacks, types them once the admin
-// agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step. The admin's password is sent with each
-// step and used for that step only: never stored, queued or logged.
+// `/settings/setup` (PLAN.md 3.10): for a monitored switch that lacks some of the template (PLAN.md 4.1), the monitor
+// signs in with its own account, backs the config up, shows the lines the switch lacks, types them once an admin
+// agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step.
 
 const idSchema = z.int().positive();
 
@@ -109,18 +108,12 @@ export type SetupStepEvent = z.infer<typeof stepEventSchema>;
 /*===== Errors =====*/
 const notFoundErrors = { NOT_FOUND: { message: "Device not found.", data: errorDataSchema } };
 const setupErrors = {
-  // MONITOR_ADDRESS is empty, or (activating) the monitor's own account isn't set.
+  // MONITOR_ADDRESS is empty, or the monitor's own account isn't set.
   NOT_CONFIGURED: { message: "The setup page is off.", data: errorDataSchema },
   /** The switch couldn't be read or changed; `data.errors[0]` says why (never the password). */
   SWITCH_FAILED: { message: "The switch could not be read.", data: errorDataSchema },
 };
 const adminErrors = { ...commonErrors, ...authErrors, ...roleErrors };
-
-const credentialsSchema = {
-  deviceId: idSchema,
-  username: z.string().trim().min(1).max(64),
-  password: z.string().min(1).max(128),
-};
 
 /*===== Procedures =====*/
 export const setupDevicesContract = oc.errors(adminErrors).output(
@@ -137,17 +130,17 @@ export const setupDeviceContract = oc
 
 export const setupPrepareContract = oc
   .errors({ ...adminErrors, ...notFoundErrors, ...setupErrors })
-  .input(z.strictObject({ ...credentialsSchema, clock: z.boolean() }))
+  .input(z.strictObject({ deviceId: idSchema, clock: z.boolean() }))
   .output(preparedSchema);
 
 export const setupRunContract = oc
   .errors({ ...adminErrors, ...notFoundErrors, ...setupErrors })
-  .input(z.strictObject({ ...credentialsSchema, clock: z.boolean(), planHash: z.string().max(128) }))
+  .input(z.strictObject({ deviceId: idSchema, clock: z.boolean(), planHash: z.string().max(128) }))
   .output(asyncIteratorObject(stepEventSchema));
 
 export const setupSaveContract = oc
   .errors({ ...adminErrors, ...notFoundErrors, ...setupErrors })
-  .input(z.strictObject(credentialsSchema))
+  .input(z.strictObject({ deviceId: idSchema }))
   .output(z.object({ unsaved: z.boolean().nullable() }));
 
 /**

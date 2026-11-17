@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowRightIcon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
 import { PageHeader } from "#/components/shared/page-header/page-header";
@@ -14,14 +14,12 @@ import type { SetupStepEvent } from "#/orpc/setup/contract";
 import { m } from "#/paraglide/messages";
 import { PlanView } from "#/routes/settings_setup_deviceId/components/plan-view";
 import { ProgressView } from "#/routes/settings_setup_deviceId/components/progress-view";
+import { ReadingView } from "#/routes/settings_setup_deviceId/components/reading-view";
 import { SaveView } from "#/routes/settings_setup_deviceId/components/save-view";
-import { SignInForm } from "#/routes/settings_setup_deviceId/components/sign-in-form";
-import type { SwitchAccount } from "#/routes/settings_setup_deviceId/components/sign-in-form";
 
 /*===== Route =====*/
-// One device's setup (PLAN.md 3.10), in four steps on one page: sign in with the admin's own account (the monitor
-// backs the switch up and plans), read the plan, apply it while each step shows, then save to the startup-config.
-// The password stays in this page's memory only, for the steps that sign in again; leaving the page drops it.
+// One device's setup (PLAN.md 3.10), in three steps on one page, all with the monitor's own account: opening the page
+// backs the switch up and plans, applying shows each step as it runs, then a separate save to the startup-config.
 
 const deviceQuery = (deviceId: number) => orpc.setup.device.queryOptions({ input: { deviceId } });
 
@@ -50,32 +48,36 @@ function SetupDevicePage() {
   const { device, settings } = data;
   const queryClient = useQueryClient();
 
-  const [account, setAccount] = useState<SwitchAccount | null>(null);
+  const [clock, setClock] = useState(true);
   const [applying, setApplying] = useState<Applying | null>(null);
   const prepare = useMutation(orpc.setup.prepare.mutationOptions());
   const prepared = prepare.data ?? null;
   const prepareFailure = prepare.error
-    ? describeApiFailure({ error: prepare.error, fallback: m.setup_failed() }).message
+    ? (describeApiFailure({ error: prepare.error, fallback: m.setup_failed() }).message ?? m.setup_failed())
     : null;
 
   /*------ Steps ------*/
-  const read = (next: SwitchAccount) => {
-    setAccount(next);
+  // Reading changes nothing on the switch (a backup and a few `show`s), so the page does it on opening, once per device
+  // (React runs effects twice in development).
+  const { mutate: readSwitch } = prepare;
+  const readFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!settings.monitor || readFor.current === deviceId) return;
+    readFor.current = deviceId;
+    readSwitch({ deviceId, clock: true });
+  }, [deviceId, settings.monitor, readSwitch]);
+
+  const read = (nextClock: boolean) => {
+    setClock(nextClock);
     setApplying(null);
-    prepare.mutate({ deviceId, username: next.username, password: next.password, clock: next.clock });
+    prepare.mutate({ deviceId, clock: nextClock });
   };
 
   const apply = async () => {
-    if (!account || !prepared) return;
+    if (!prepared) return;
     setApplying({ steps: [], running: true, error: null });
     try {
-      const events = await client.setup.run({
-        deviceId,
-        username: account.username,
-        password: account.password,
-        clock: account.clock,
-        planHash: prepared.planHash,
-      });
+      const events = await client.setup.run({ deviceId, clock, planHash: prepared.planHash });
       for await (const step of events) {
         // A step's `done` replaces its `running`; the steps show in the order they start.
         setApplying((current) => ({
@@ -133,34 +135,26 @@ function SetupDevicePage() {
           <AlertDescription>{m.setup_off_body()}</AlertDescription>
         </Alert>
       )}
-      {/* Not after this page's own setup, whose outcome says it already. */}
-      {!applying && (
-        <Alert variant="info">
-          <AlertTitle>{m.setup_again_title()}</AlertTitle>
-          <AlertDescription>{m.setup_again_body()}</AlertDescription>
-        </Alert>
-      )}
       <SetupSettingsSummary settings={settings} />
 
       {/*===== Steps =====*/}
-      <SignInForm
-        ntpServer={settings.ntpServer}
-        disabled={!settings.monitor || busy}
-        pending={prepare.isPending}
-        failure={prepareFailure}
-        onSubmit={read}
-      />
-      {prepared && (
-        <PlanView
-          deviceId={deviceId}
-          prepared={prepared}
-          disabled={busy || finished !== undefined}
-          applying={Boolean(applying?.running)}
-          onApply={() => void apply()}
-        />
-      )}
+      {settings.monitor &&
+        (prepared ? (
+          <PlanView
+            deviceId={deviceId}
+            prepared={prepared}
+            ntpServer={settings.ntpServer}
+            clock={clock}
+            disabled={busy || finished !== undefined}
+            applying={Boolean(applying?.running)}
+            onClockChange={read}
+            onApply={() => void apply()}
+          />
+        ) : (
+          <ReadingView failure={prepareFailure} disabled={busy} onRetry={() => read(clock)} />
+        ))}
       {applying && <ProgressView steps={applying.steps} running={applying.running} error={applying.error} />}
-      {finished?.status === "done" && account && <SaveView deviceId={deviceId} account={account} name={device.name} />}
+      {finished?.status === "done" && <SaveView deviceId={deviceId} name={device.name} />}
     </section>
   );
 }

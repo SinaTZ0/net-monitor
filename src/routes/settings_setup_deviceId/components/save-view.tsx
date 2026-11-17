@@ -9,13 +9,12 @@ import { FormAlert } from "#/components/shared/form-alert/form-alert";
 import { describeApiFailure } from "#/lib/api-error";
 import { orpc } from "#/orpc/client";
 import { m } from "#/paraglide/messages";
-import type { SwitchAccount } from "#/routes/settings_setup_deviceId/components/sign-in-form";
 
 /*===== Save =====*/
-// Step 4: `write memory`, a separate yes. Until then a reload takes the switch back to what it had, which is the way
+// Step 3: `write memory`, a separate yes. Until then a reload takes the switch back to what it had, which is the way
 // out if anything about the new lines is wrong.
 
-export function SaveView({ deviceId, account, name }: { deviceId: number; account: SwitchAccount; name: string }) {
+export function SaveView({ deviceId, name }: { deviceId: number; name: string }) {
   const queryClient = useQueryClient();
   const save = useMutation(
     orpc.setup.save.mutationOptions({
@@ -44,10 +43,7 @@ export function SaveView({ deviceId, account, name }: { deviceId: number; accoun
             </Alert>
           ) : (
             <div>
-              <Button
-                disabled={save.isPending}
-                onClick={() => save.mutate({ deviceId, username: account.username, password: account.password })}
-              >
+              <Button disabled={save.isPending} onClick={() => save.mutate({ deviceId })}>
                 {save.isPending ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
                 {m.setup_save()}
               </Button>

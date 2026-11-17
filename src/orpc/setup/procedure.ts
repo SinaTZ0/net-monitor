@@ -4,17 +4,21 @@ import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 import {
   activateWithMonitorAccount,
   applySetup,
+  failureText,
   listIncompleteDevices,
   prepareSetup,
   readSetupDevice,
   saveOnSwitch,
 } from "#/orpc/setup/service";
+import type { SetupFailure } from "#/orpc/setup/service";
 import { m } from "#/paraglide/messages";
 
 /*===== Device Setup =====*/
-// Admins only: these sign in to a switch with the admin's account and change its config. The password in the input
-// is used for the call and dropped: it is never stored, queued or logged.
+// Admins only: these sign in to a switch with the monitor's own account and change its config.
 const noData = { data: { errors: [], fields: {} } };
+const failureData = (failure: SetupFailure, reason: (text: string) => string) => ({
+  data: { errors: [failure.kind === "failed" ? reason(failure.reason) : failureText(failure)], fields: {} },
+});
 
 export const setupDevicesProcedure = base.setup.devices
   .use(requireRoleMiddleware("admin"))
@@ -34,22 +38,16 @@ export const setupPrepareProcedure = base.setup.prepare
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    const result = await prepareSetup({
-      db: context.db,
-      deviceId: input.deviceId,
-      account: { username: input.username, password: input.password },
-      clock: input.clock,
-    });
+    const result = await prepareSetup({ db: context.db, deviceId: input.deviceId, clock: input.clock });
     if (!("kind" in result)) return result;
     switch (result.kind) {
       case "not-found":
         throw errors.NOT_FOUND(noData);
       case "off":
-        throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_error_off()], fields: {} } });
+      case "no-account":
+        throw errors.NOT_CONFIGURED(failureData(result, String));
       case "failed":
-        throw errors.SWITCH_FAILED({
-          data: { errors: [m.setup_detail_read_failed({ reason: result.reason })], fields: {} },
-        });
+        throw errors.SWITCH_FAILED(failureData(result, (reason) => m.setup_detail_read_failed({ reason })));
     }
   });
 
@@ -60,7 +58,6 @@ export const setupRunProcedure = base.setup.run
     yield* applySetup({
       db: context.db,
       deviceId: input.deviceId,
-      account: { username: input.username, password: input.password },
       clock: input.clock,
       planHash: input.planHash,
     });
@@ -70,21 +67,16 @@ export const setupSaveProcedure = base.setup.save
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    const result = await saveOnSwitch({
-      db: context.db,
-      deviceId: input.deviceId,
-      account: { username: input.username, password: input.password },
-    });
+    const result = await saveOnSwitch({ db: context.db, deviceId: input.deviceId });
     if (!("kind" in result)) return result;
     switch (result.kind) {
       case "not-found":
         throw errors.NOT_FOUND(noData);
       case "off":
-        throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_error_off()], fields: {} } });
+      case "no-account":
+        throw errors.NOT_CONFIGURED(failureData(result, String));
       case "failed":
-        throw errors.SWITCH_FAILED({
-          data: { errors: [m.setup_detail_save_failed({ reason: result.reason })], fields: {} },
-        });
+        throw errors.SWITCH_FAILED(failureData(result, (reason) => m.setup_detail_save_failed({ reason })));
     }
   });
 
