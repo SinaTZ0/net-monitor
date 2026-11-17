@@ -94,6 +94,8 @@ const deviceRowSchema = z.object({
   since: z.date().nullable(),
   /** Empty when the switch has the whole template, or isn't a switch. */
   missing: z.array(z.enum(SETUP_SECTIONS)),
+  /** The monitor signs in to it: its running-config is archived. */
+  sshEnabled: z.boolean(),
 });
 
 export type DeviceRow = z.infer<typeof deviceRowSchema>;
@@ -175,6 +177,25 @@ const rangeAddressSchema = z.object({
 
 export type RangeAddress = z.infer<typeof rangeAddressSchema>;
 
+/*===== Group Actions =====*/
+// An admin selects devices on the devices page and acts on them together (PLAN.md 3.7). The IDs are the selection.
+
+/** At most every device of a large campus; a longer list is a mistake, not a selection. */
+export const GROUP_MAX = 500;
+
+export const deviceIdsSchema = z.array(z.int().positive()).min(1).max(GROUP_MAX);
+
+const deviceMoveInputSchema = z.strictObject({
+  deviceIds: deviceIdsSchema,
+  buildingId: z.int().positive(),
+  /** The floor; null takes them off the map until they are dragged onto one. */
+  areaId: z.int().positive().nullable(),
+  /** The next device toward the core for all of them; left out, each keeps its own. */
+  parentDeviceId: z.int().positive().nullable().optional(),
+});
+
+export type DeviceMoveInput = z.infer<typeof deviceMoveInputSchema>;
+
 /** What the form offers: each building with its floors, and the devices that can be a parent. */
 const deviceFormOptionsSchema = z.object({
   buildings: z.array(
@@ -232,6 +253,25 @@ export const deviceAddRangeContract = oc
   .input(deviceAddRangeInputSchema)
   .output(asyncIteratorObject(rangeAddressSchema));
 
+/**
+ * Removes the devices with everything kept about them: ports, links, traffic, config versions. Their events stay, without
+ * the device. IDs that no longer exist are skipped.
+ */
+export const deviceRemoveContract = oc
+  .errors(adminErrors)
+  .input(z.strictObject({ deviceIds: deviceIdsSchema }))
+  .output(z.object({ removed: z.int() }));
+
+/**
+ * Puts the devices in one building and floor, and optionally under one parent. A device whose floor changes leaves its
+ * place on the map and is laid out again. `INVALID_INPUT` carries the field messages: a building, floor or parent that
+ * doesn't exist or doesn't fit, or a parent that is one of them or below one of them.
+ */
+export const deviceMoveContract = oc
+  .errors(adminErrors)
+  .input(deviceMoveInputSchema)
+  .output(z.object({ moved: z.int() }));
+
 export const deviceContract = {
   detail: deviceDetailContract,
   all: deviceAllContract,
@@ -239,4 +279,6 @@ export const deviceContract = {
   formOptions: deviceFormOptionsContract,
   create: deviceCreateContract,
   addRange: deviceAddRangeContract,
+  remove: deviceRemoveContract,
+  move: deviceMoveContract,
 };

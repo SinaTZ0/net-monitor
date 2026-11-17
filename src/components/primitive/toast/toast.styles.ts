@@ -50,7 +50,8 @@ const twTitleStyles = defineStyles({
 });
 
 const twDescriptionStyles = defineStyles({
-  typography: "text-body-sm",
+  // Line breaks in a description are kept: a list of outcomes, one per line.
+  typography: "text-body-sm whitespace-pre-line",
   appearance: "text-muted-foreground",
 });
 

@@ -45,6 +45,7 @@ export const routes = rootRoute("__root.tsx", [
       layout("admin_layout/admin-layout.tsx", [
         route("/configs", "configs/configs.tsx"),
         route("/configs/$deviceId", "configs_deviceId/configs-device-id.tsx"),
+        route("/settings/setup", "settings_setup/settings-setup.tsx"),
         route("/settings/setup/$deviceId", "settings_setup_deviceId/settings-setup-device-id.tsx"),
         route("/settings/topology", "settings_topology/settings-topology.tsx"),
         route("/settings/notifications", "settings_notifications/settings-notifications.tsx"),

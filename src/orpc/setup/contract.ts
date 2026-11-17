@@ -91,6 +91,28 @@ const stepEventSchema = z.object({
 
 export type SetupStepEvent = z.infer<typeof stepEventSchema>;
 
+/*------ Checking Several ------*/
+export const CHECK_OUTCOMES = [
+  /** Signed in; the switch has the whole template. */
+  "complete",
+  /** Signed in; `missing` lists the sections it still lacks. */
+  "missing",
+  /** The monitor couldn't sign in or read it: `reason` says why (English, never a password). */
+  "failed",
+  /** No longer stored. */
+  "not-found",
+] as const;
+export type CheckOutcome = (typeof CHECK_OUTCOMES)[number];
+
+const checkResultSchema = z.object({
+  deviceId: z.int(),
+  outcome: z.enum(CHECK_OUTCOMES),
+  missing: z.array(sectionSchema),
+  reason: z.string(),
+});
+
+export type SetupCheckResult = z.infer<typeof checkResultSchema>;
+
 /*===== Errors =====*/
 const notFoundErrors = { NOT_FOUND: { message: "Device not found.", data: errorDataSchema } };
 const setupErrors = {
@@ -134,6 +156,16 @@ export const setupActivateContract = oc
   .input(z.strictObject({ deviceId: idSchema }))
   .output(z.object({ missing: z.array(z.enum(SETUP_SECTIONS)) }));
 
+/**
+ * Checks several switches again, as `activate` does each (the devices page's selection), a few at a time; each one's
+ * outcome streams as soon as it is known. Closing the stream starts no more. `NOT_CONFIGURED` (before any) when the
+ * monitor's own account isn't set.
+ */
+export const setupCheckManyContract = oc
+  .errors({ ...adminErrors, NOT_CONFIGURED: setupErrors.NOT_CONFIGURED })
+  .input(z.strictObject({ deviceIds: z.array(idSchema).min(1).max(500) }))
+  .output(asyncIteratorObject(checkResultSchema));
+
 export const setupContract = {
   settings: setupSettingsContract,
   device: setupDeviceContract,
@@ -142,4 +174,5 @@ export const setupContract = {
   run: setupRunContract,
   save: setupSaveContract,
   activate: setupActivateContract,
+  checkMany: setupCheckManyContract,
 };

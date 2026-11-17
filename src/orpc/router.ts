@@ -5,6 +5,7 @@ import {
   configDiffProcedure,
   configFetchAllProcedure,
   configFetchNowProcedure,
+  configFetchSomeProcedure,
   configOverviewProcedure,
   configTextProcedure,
   configTrustHostKeyProcedure,
@@ -16,6 +17,8 @@ import {
   deviceDetailProcedure,
   deviceFormOptionsProcedure,
   deviceListProcedure,
+  deviceMoveProcedure,
+  deviceRemoveProcedure,
 } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
@@ -41,6 +44,7 @@ import { trafficLinkProcedure, trafficPortProcedure } from "#/orpc/traffic/proce
 import { tvViewProcedure } from "#/orpc/tv/procedure";
 import {
   setupActivateProcedure,
+  setupCheckManyProcedure,
   setupDeviceProcedure,
   setupSettingsProcedure,
   setupPrepareProcedure,
@@ -63,6 +67,7 @@ export const router = implementer.router({
     fetchNow: configFetchNowProcedure,
     trustHostKey: configTrustHostKeyProcedure,
     fetchAll: configFetchAllProcedure,
+    fetchSome: configFetchSomeProcedure,
   },
   setup: {
     settings: setupSettingsProcedure,
@@ -71,6 +76,7 @@ export const router = implementer.router({
     run: setupRunProcedure,
     save: setupSaveProcedure,
     activate: setupActivateProcedure,
+    checkMany: setupCheckManyProcedure,
   },
   device: {
     detail: deviceDetailProcedure,
@@ -79,6 +85,8 @@ export const router = implementer.router({
     formOptions: deviceFormOptionsProcedure,
     create: deviceCreateProcedure,
     addRange: deviceAddRangeProcedure,
+    remove: deviceRemoveProcedure,
+    move: deviceMoveProcedure,
   },
   event: {
     list: eventListProcedure,

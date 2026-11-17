@@ -765,5 +765,242 @@
   "setup_note_logging_source_other": "Syslog is sent from {interface}, which is left as it is.",
   "setup_note_snmp_off": "The SNMP keys (SNMP_AUTH_KEY and SNMP_PRIV_KEY) aren't set, or have a character IOS can't take (? or a space). No SNMP user is made, and link traffic isn't read.",
   "setup_note_snmp_user_exists": "SNMP user “{user}” already exists. Its keys aren't checked here.",
-  "setup_note_vty_access_class": "The vty lines use access list {name}. Make sure it lets the monitor in."
+  "setup_note_vty_access_class": "The vty lines use access list {name}. Make sure it lets the monitor in.",
+  "device_error_parent_loop": "This device is one of those moved, or below one of them.",
+  "devices_selected": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} selected"
+      }
+    }
+  ],
+  "devices_select_all": "Select every device shown",
+  "devices_select": "Select {name}",
+  "devices_group_check": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Check again ({countText})"
+      }
+    }
+  ],
+  "devices_group_checking": [
+    {
+      "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
+      "match": {
+        "": "Checking {doneText} of {totalText}…"
+      }
+    }
+  ],
+  "devices_group_checked": [
+    {
+      "declarations": [
+        "input complete",
+        "input missing",
+        "input failed",
+        "local completeText = complete: number",
+        "local missingText = missing: number",
+        "local failedText = failed: number"
+      ],
+      "match": {
+        "": "Checked: {completeText} complete, {missingText} still need setup, {failedText} failed."
+      }
+    }
+  ],
+  "devices_group_fetch": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Back up the config ({countText})"
+      }
+    }
+  ],
+  "devices_group_fetch_queued": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Backups of {countText} switches were queued. They show in the archive as they finish."
+      }
+    }
+  ],
+  "devices_group_setup": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Set up ({countText})"
+      }
+    }
+  ],
+  "devices_group_move": "Move…",
+  "devices_group_remove": "Remove…",
+  "devices_group_clear": "Clear selection",
+  "devices_group_failed": "That didn't work. Try again.",
+  "devices_move_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Move {countText} devices"
+      }
+    }
+  ],
+  "devices_move_description": "Put the selected devices in one building and floor. A device whose floor changes is laid out again on the map.",
+  "devices_move_parent_keep": "Keep each one's own",
+  "devices_move_area_hint": "Without a floor they leave the map and wait in its devices panel.",
+  "devices_move_submit": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Move {countText} devices"
+      }
+    }
+  ],
+  "devices_move_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} devices were moved."
+      }
+    }
+  ],
+  "devices_remove_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Remove {countText} devices?"
+      }
+    }
+  ],
+  "devices_remove_body": "They leave the map and every list, with their ports, links, traffic history and config backups. Their events stay. Nothing changes on the switches themselves.",
+  "devices_remove_more": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "and {countText} more"
+      }
+    }
+  ],
+  "devices_remove_confirm": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Remove {countText} devices"
+      }
+    }
+  ],
+  "devices_remove_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} devices were removed."
+      }
+    }
+  ],
+  "setup_group_title_plain": "Set up switches",
+  "setup_group_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Set up {countText} switches"
+      }
+    }
+  ],
+  "setup_group_intro": "The monitor reads each switch with its own account, backs it up and plans the lines it lacks, as on a single switch's setup. One yes applies the plans one switch at a time; a switch where anything fails gets its old config back.",
+  "setup_group_none": "None of the selected devices is a switch. Go back to the devices and select switches.",
+  "setup_group_step_plan": "1. Backup, plan and apply",
+  "setup_group_plan_intro": "Open a switch's plan to see the lines it would get. Until you save them on the switches, a reload removes them all.",
+  "setup_group_count_reading": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Reading {countText}…"
+      }
+    }
+  ],
+  "setup_group_count_ready": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} ready to apply"
+      }
+    }
+  ],
+  "setup_group_count_nothing": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} with nothing to add"
+      }
+    }
+  ],
+  "setup_group_count_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} set up"
+      }
+    }
+  ],
+  "setup_group_count_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} failed"
+      }
+    }
+  ],
+  "setup_group_apply": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Apply to {countText} switches"
+      }
+    }
+  ],
+  "setup_group_stop": "Stop after this switch",
+  "setup_group_stopping": "Stopping after this switch…",
+  "setup_group_confirm_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Apply the settings to {countText} switches?"
+      }
+    }
+  ],
+  "setup_group_confirm_body": [
+    {
+      "declarations": ["input lines", "local linesText = lines: number"],
+      "match": {
+        "": "{linesText} lines in all, typed one switch at a time. Each switch is checked after its lines, and gets its old config back if anything fails. Nothing is saved until you save."
+      }
+    }
+  ],
+  "setup_group_step_save": "2. Save on the switches",
+  "setup_group_save_intro": "The new lines are only in the running configs. write memory saves them to each switch's startup config, so they survive a reload.",
+  "setup_group_save": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Save on {countText} switches (write memory)"
+      }
+    }
+  ],
+  "setup_group_badge_reading": "Reading",
+  "setup_group_badge_read_failed": "Couldn't read",
+  "setup_group_badge_lines": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} lines to add"
+      }
+    }
+  ],
+  "setup_group_badge_nothing": "Nothing to add",
+  "setup_group_badge_applying": "Applying",
+  "setup_group_badge_done": "Set up",
+  "setup_group_badge_failed": "Didn't finish",
+  "setup_group_badge_saved": "Saved",
+  "setup_group_badge_save_failed": "Save failed",
+  "setup_group_show_plan": "Show the plan",
+  "setup_group_show_steps": "Show the steps"
 }

@@ -24,6 +24,7 @@ export function findDeviceRows({ db }: { db: Database }) {
       state: deviceStatus.state,
       since: deviceStatus.since,
       missing: device.setupMissing,
+      sshEnabled: device.sshEnabled,
     })
     .from(device)
     .innerJoin(building, eq(building.id, device.buildingId))
@@ -229,4 +230,50 @@ export async function insertDevice({ db, values }: { db: Database; values: typeo
 /** Takes back a device just added, before anything watched it: its fetch record and backup go with it. */
 export async function deleteDevice({ db, deviceId }: { db: Database; deviceId: number }): Promise<void> {
   await db.delete(device).where(eq(device.id, deviceId));
+}
+
+/*===== Group Actions =====*/
+/** Removes the devices; the rows that hang off them go too (the schema's cascades). */
+export async function deleteDevices({ db, deviceIds }: { db: Database; deviceIds: number[] }): Promise<number> {
+  const rows = await db.delete(device).where(inArray(device.id, deviceIds)).returning({ id: device.id });
+  return rows.length;
+}
+
+/** Every device's parent, to walk a chain toward the core. */
+export async function findParents({ db }: { db: Database }): Promise<Map<number, number | null>> {
+  const rows = await db.select({ id: device.id, parentId: device.parentDeviceId }).from(device);
+  return new Map(rows.map((row) => [row.id, row.parentId]));
+}
+
+/**
+ * Puts the devices in a building and floor (and under a parent when given). One whose floor changes loses its place
+ * and side on the map, which were relative to the old floor's box, so the map lays it out again.
+ */
+export async function updatePlacement({
+  db,
+  deviceIds,
+  buildingId,
+  areaId,
+  parentDeviceId,
+}: {
+  db: Database;
+  deviceIds: number[];
+  buildingId: number;
+  areaId: number | null;
+  parentDeviceId?: number | null;
+}): Promise<number> {
+  const floorChanged = sql`${device.areaId} is distinct from ${areaId}`;
+  const rows = await db
+    .update(device)
+    .set({
+      buildingId,
+      areaId,
+      ...(parentDeviceId === undefined ? {} : { parentDeviceId }),
+      positionX: sql`case when ${floorChanged} then null else ${device.positionX} end`,
+      positionY: sql`case when ${floorChanged} then null else ${device.positionY} end`,
+      side: sql`case when ${floorChanged} then null else ${device.side} end`,
+    })
+    .where(inArray(device.id, deviceIds))
+    .returning({ id: device.id });
+  return rows.length;
 }

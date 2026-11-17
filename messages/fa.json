@@ -765,5 +765,242 @@
   "setup_note_logging_source_other": "syslog از {interface} فرستاده می‌شود و همان می‌ماند.",
   "setup_note_snmp_off": "کلیدهای SNMP (SNMP_AUTH_KEY و SNMP_PRIV_KEY) تنظیم نشده‌اند یا نویسه‌ای دارند که در IOS تایپ نمی‌شود (? یا فاصله). کاربر SNMP ساخته نمی‌شود و ترافیک پیوندها خوانده نمی‌شود.",
   "setup_note_snmp_user_exists": "کاربر SNMP «{user}» از قبل هست. کلیدهایش اینجا بررسی نمی‌شوند.",
-  "setup_note_vty_access_class": "خط‌های vty فهرست دسترسی {name} را دارند. مطمئن شوید پایش را راه می‌دهد."
+  "setup_note_vty_access_class": "خط‌های vty فهرست دسترسی {name} را دارند. مطمئن شوید پایش را راه می‌دهد.",
+  "device_error_parent_loop": "این دستگاه یکی از دستگاه‌های جابه‌جاشده یا زیرمجموعهٔ یکی از آن‌هاست.",
+  "devices_selected": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} انتخاب‌شده"
+      }
+    }
+  ],
+  "devices_select_all": "انتخاب همهٔ دستگاه‌های نمایش‌داده‌شده",
+  "devices_select": "انتخاب {name}",
+  "devices_group_check": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "بررسی دوباره ({countText})"
+      }
+    }
+  ],
+  "devices_group_checking": [
+    {
+      "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
+      "match": {
+        "": "بررسی {doneText} از {totalText}…"
+      }
+    }
+  ],
+  "devices_group_checked": [
+    {
+      "declarations": [
+        "input complete",
+        "input missing",
+        "input failed",
+        "local completeText = complete: number",
+        "local missingText = missing: number",
+        "local failedText = failed: number"
+      ],
+      "match": {
+        "": "بررسی شد: {completeText} کامل، {missingText} هنوز نیازمند آماده‌سازی، {failedText} ناموفق."
+      }
+    }
+  ],
+  "devices_group_fetch": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "پشتیبان‌گیری از پیکربندی ({countText})"
+      }
+    }
+  ],
+  "devices_group_fetch_queued": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "پشتیبان‌گیری از {countText} سوئیچ در صف گذاشته شد. هر کدام که تمام شود در بایگانی دیده می‌شود."
+      }
+    }
+  ],
+  "devices_group_setup": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "آماده‌سازی ({countText})"
+      }
+    }
+  ],
+  "devices_group_move": "جابه‌جایی…",
+  "devices_group_remove": "حذف…",
+  "devices_group_clear": "لغو انتخاب",
+  "devices_group_failed": "کار انجام نشد. دوباره تلاش کنید.",
+  "devices_move_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "جابه‌جایی {countText} دستگاه"
+      }
+    }
+  ],
+  "devices_move_description": "دستگاه‌های انتخاب‌شده را در یک ساختمان و طبقه بگذارید. دستگاهی که طبقه‌اش عوض شود دوباره روی نقشه چیده می‌شود.",
+  "devices_move_parent_keep": "هر کدام همان که دارد",
+  "devices_move_area_hint": "بدون طبقه از نقشه برداشته می‌شوند و در فهرست دستگاه‌های نقشه منتظر می‌مانند.",
+  "devices_move_submit": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "جابه‌جایی {countText} دستگاه"
+      }
+    }
+  ],
+  "devices_move_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه جابه‌جا شد."
+      }
+    }
+  ],
+  "devices_remove_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه حذف شود؟"
+      }
+    }
+  ],
+  "devices_remove_body": "از نقشه و همهٔ فهرست‌ها برداشته می‌شوند، همراه با پورت‌ها، پیوندها، تاریخچهٔ ترافیک و پشتیبان‌های پیکربندی‌شان. رویدادهایشان می‌ماند. روی خود سوئیچ‌ها چیزی تغییر نمی‌کند.",
+  "devices_remove_more": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "و {countText} دستگاه دیگر"
+      }
+    }
+  ],
+  "devices_remove_confirm": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "حذف {countText} دستگاه"
+      }
+    }
+  ],
+  "devices_remove_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه حذف شد."
+      }
+    }
+  ],
+  "setup_group_title_plain": "آماده‌سازی سوئیچ‌ها",
+  "setup_group_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "آماده‌سازی {countText} سوئیچ"
+      }
+    }
+  ],
+  "setup_group_intro": "پایش هر سوئیچ را با حساب خودش می‌خواند، از آن پشتیبان می‌گیرد و خط‌هایی را که ندارد برنامه‌ریزی می‌کند، مثل آماده‌سازی یک سوئیچ. با یک تأیید برنامه‌ها یکی‌یکی روی سوئیچ‌ها اعمال می‌شود؛ سوئیچی که کارش جایی ناموفق شود پیکربندی قبلی‌اش را پس می‌گیرد.",
+  "setup_group_none": "هیچ‌کدام از دستگاه‌های انتخاب‌شده سوئیچ نیست. به دستگاه‌ها برگردید و سوئیچ انتخاب کنید.",
+  "setup_group_step_plan": "۱. پشتیبان، برنامه و اعمال",
+  "setup_group_plan_intro": "برنامهٔ هر سوئیچ را باز کنید تا خط‌هایش را ببینید. تا روی سوئیچ‌ها ذخیره نکنید، راه‌اندازی دوباره همه را برمی‌دارد.",
+  "setup_group_count_reading": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "در حال خواندن {countText}…"
+      }
+    }
+  ],
+  "setup_group_count_ready": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} آمادهٔ اعمال"
+      }
+    }
+  ],
+  "setup_group_count_nothing": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بی‌نیاز از تغییر"
+      }
+    }
+  ],
+  "setup_group_count_done": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} آماده‌شده"
+      }
+    }
+  ],
+  "setup_group_count_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} ناموفق"
+      }
+    }
+  ],
+  "setup_group_apply": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "اعمال روی {countText} سوئیچ"
+      }
+    }
+  ],
+  "setup_group_stop": "توقف پس از این سوئیچ",
+  "setup_group_stopping": "پس از این سوئیچ متوقف می‌شود…",
+  "setup_group_confirm_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "تنظیمات روی {countText} سوئیچ اعمال شود؟"
+      }
+    }
+  ],
+  "setup_group_confirm_body": [
+    {
+      "declarations": ["input lines", "local linesText = lines: number"],
+      "match": {
+        "": "در مجموع {linesText} خط، یکی‌یکی روی هر سوئیچ تایپ می‌شود. هر سوئیچ پس از خط‌هایش بررسی می‌شود و اگر چیزی ناموفق شود پیکربندی قبلی‌اش را پس می‌گیرد. تا ذخیره نکنید چیزی ذخیره نمی‌شود."
+      }
+    }
+  ],
+  "setup_group_step_save": "۲. ذخیره روی سوئیچ‌ها",
+  "setup_group_save_intro": "خط‌های تازه فقط در پیکربندی جاری هستند. write memory آن‌ها را در پیکربندی راه‌اندازی هر سوئیچ ذخیره می‌کند تا پس از راه‌اندازی دوباره بمانند.",
+  "setup_group_save": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "ذخیره روی {countText} سوئیچ (write memory)"
+      }
+    }
+  ],
+  "setup_group_badge_reading": "در حال خواندن",
+  "setup_group_badge_read_failed": "خوانده نشد",
+  "setup_group_badge_lines": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} خط برای افزودن"
+      }
+    }
+  ],
+  "setup_group_badge_nothing": "چیزی برای افزودن نیست",
+  "setup_group_badge_applying": "در حال اعمال",
+  "setup_group_badge_done": "آماده شد",
+  "setup_group_badge_failed": "تمام نشد",
+  "setup_group_badge_saved": "ذخیره شد",
+  "setup_group_badge_save_failed": "ذخیره نشد",
+  "setup_group_show_plan": "نمایش برنامه",
+  "setup_group_show_steps": "نمایش مراحل"
 }

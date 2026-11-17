@@ -255,13 +255,14 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/` Map                   | Campus view: the two buildings as boxes with a health summary (switches up/down, worst link) and the inter-building link with its traffic. Click a building to open its map.            |
 | `/map/$buildingId`        | React Flow map of one building, legend, "last updated" time, stale-data banner, filter (show APs / only problems)                                                                       |
-| `/devices`                | Every device: kind, address, building and floor, model, state; search and state filter. Admins add devices here (3.10)                                                                  |
+| `/devices`                | Every device: kind, address, building and floor, model, state; search and state filter. Admins add devices here (3.10) and act on a selection (3.10 → Group actions)                    |
 | `/devices/$deviceId`      | Header (state, uptime, model, IOS, IP), ports table (status, speed, current in/out, errors), traffic charts (1 h / 24 h / 7 d / 30 d), recent events, config versions                   |
 | `/events`                 | Filterable audit log: type, device, user, source IP, date range. Export CSV.                                                                                                            |
 | `/configs/$deviceId`      | Version list; side-by-side or unified diff between any two versions; download                                                                                                           |
 | `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
 | `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
 | `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
+| `/settings/setup`         | Several switches' setup together (`?ids=`), from the devices page's selection (3.10 → Group actions). (admin)                                                                           |
 | `/settings/setup/$id`     | One switch's setup (3.10), from the devices page: backs it up, adds the template's missing lines (4.1). (admin)                                                                         |
 | `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
 | `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
@@ -382,6 +383,14 @@ one template.
   monitor's account).
 - **Set up** is for a monitored switch that lacks some of the template: the devices page, or `/settings/setup/$deviceId`
   directly.
+- **Group actions** (the user's request, 2026-11-17): admins tick devices on `/devices` (a box per row, one for every
+  row shown; only the rows shown are acted on) and a bar offers: **Check again** (`setup.checkMany`, streamed, 4
+  switches at once, a toast sums it up), **Back up the config** (`config.fetchSome` queues `config.fetch` for those
+  the archive reads), **Set up** (`/settings/setup?ids=`: every switch read and planned as on its own page, 3 at once;
+  one confirmed yes applies the plans one switch at a time, with Stop after the switch in hand; then one Save for those
+  set up), **Move** (`device.move`: one building and floor, optionally one parent; a parent that is one of them or
+  below one is refused; a device whose floor changes loses its map position) and **Remove** (`device.remove`, after a
+  dialog naming them: ports, links, traffic and config versions go with them, events stay, the switches are untouched).
 - **The monitor's account** (the user's call, 2026-11-17: no username and password on the page): every stored switch
   already takes the monitor's own privilege-15 account (`SWITCH_SSH_USER`), so the setup reads, applies and saves with
   it. Opening the page reads the switch and shows the plan; one button applies it. The steps run in the request (the

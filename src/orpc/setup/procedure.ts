@@ -1,9 +1,11 @@
+import { archiveAccount } from "#/orpc/config/service";
 import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware } from "#/orpc/middleware/auth/auth.middleware";
 import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
 import {
   activateWithMonitorAccount,
   applySetup,
+  checkSwitches,
   failureText,
   prepareSetup,
   readSetupDevice,
@@ -96,4 +98,14 @@ export const setupActivateProcedure = base.setup.activate
           data: { errors: [m.setup_detail_monitor_sign_in_failed({ reason: result.reason })], fields: {} },
         });
     }
+  });
+
+export const setupCheckManyProcedure = base.setup.checkMany
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async function* ({ context, input, errors }) {
+    if (!archiveAccount()) {
+      throw errors.NOT_CONFIGURED({ data: { errors: [m.setup_detail_no_account()], fields: {} } });
+    }
+    yield* checkSwitches({ db: context.db, deviceIds: input.deviceIds });
   });

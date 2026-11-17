@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, isNotNull, lt, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, lt, lte, max, or, sql } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
 import { building, configFetch, configVersion, device, event } from "#/db/schema";
@@ -15,6 +15,16 @@ export async function findFetchTarget({ db, deviceId }: { db: Database; deviceId
 /** The devices the nightly fetch reads. */
 export async function findSshDeviceIds({ db }: { db: Database }): Promise<number[]> {
   const rows = await db.select({ id: device.id }).from(device).where(eq(device.sshEnabled, true)).orderBy(device.id);
+  return rows.map((row) => row.id);
+}
+
+/** Those of `deviceIds` the archive reads, by ID. */
+export async function findSshDeviceIdsAmong({ db, deviceIds }: { db: Database; deviceIds: number[] }) {
+  const rows = await db
+    .select({ id: device.id })
+    .from(device)
+    .where(and(eq(device.sshEnabled, true), inArray(device.id, deviceIds)))
+    .orderBy(device.id);
   return rows.map((row) => row.id);
 }
 

@@ -4,8 +4,10 @@ import {
   createDevice,
   listDeviceRows,
   listDevices,
+  moveDevices,
   readDeviceDetail,
   readDeviceFormOptions,
+  removeDevices,
 } from "#/orpc/device/service";
 import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware, requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
@@ -61,4 +63,22 @@ export const deviceAddRangeProcedure = base.device.addRange
       throw errors.NOT_CONFIGURED({ data: { errors: [m.device_range_error_off()], fields: {} } });
     }
     yield* addDeviceRange({ db: context.db, input, addresses: checked.addresses, account: checked.account });
+  });
+
+/*===== Group Actions =====*/
+// Admins only: the selection on the devices page.
+export const deviceRemoveProcedure = base.device.remove
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input }) => ({
+    removed: await removeDevices({ db: context.db, deviceIds: input.deviceIds }),
+  }));
+
+export const deviceMoveProcedure = base.device.move
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await moveDevices({ db: context.db, input });
+    if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
+    return { moved: result.moved };
   });

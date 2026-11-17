@@ -2,6 +2,7 @@ import type { Database } from "#/db/client.server";
 import { issuesToErrorData } from "#/lib/schema-issues";
 import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
+import { limiter, settleEach } from "#/lib/concurrency";
 import { createLogger } from "#/lib/logger.server";
 import { archiveAccount } from "#/orpc/config/service";
 import type { SshCredentials } from "#/orpc/config/ssh.server";
@@ -12,6 +13,7 @@ import type {
   DeviceCreateOutput,
   DeviceDetail,
   DeviceFormOptions,
+  DeviceMoveInput,
   DevicePort,
   RangeAddress,
 } from "#/orpc/device/contract";
@@ -20,9 +22,11 @@ import {
   areaInBuilding,
   buildingExists,
   deleteDevice,
+  deleteDevices,
   deviceExists,
   findDeviceByIp,
   findDevicesByIps,
+  findParents,
   findDeviceLinks,
   findDeviceNames,
   findDeviceRows,
@@ -31,6 +35,7 @@ import {
   findPorts,
   findRecentEvents,
   insertDevice,
+  updatePlacement,
 } from "#/orpc/device/repository";
 import { addressRangeSchema, deviceFieldsSchema } from "#/orpc/device/validation";
 import { isSetupSection } from "#/orpc/setup/plan";
@@ -285,53 +290,6 @@ export async function checkDeviceRange({
   return { kind: "ready", addresses: addressesBetween(parsed.data), account };
 }
 
-/** A gate that lets `size` callers through at once. */
-function limiter(size: number) {
-  let active = 0;
-  const queue: (() => void)[] = [];
-  return async <T>(work: () => Promise<T>): Promise<T> => {
-    if (active >= size) await new Promise<void>((resolve) => queue.push(resolve));
-    active += 1;
-    try {
-      return await work();
-    } finally {
-      active -= 1;
-      queue.shift()?.();
-    }
-  };
-}
-
-/**
- * Runs `work` on every item, `size` at a time, and yields each result as soon as it is ready. Stopping early starts no
- * more; the ones in flight finish on their own (`work` must not reject).
- */
-async function* settleEach<T, R>({
-  items,
-  size,
-  work,
-}: {
-  items: T[];
-  size: number;
-  work: (item: T) => Promise<R>;
-}): AsyncGenerator<R> {
-  const running = new Map<number, Promise<{ key: number; value: R }>>();
-  let next = 0;
-  const start = () => {
-    const key = next++;
-    running.set(
-      key,
-      work(items[key]!).then((value) => ({ key, value })),
-    );
-  };
-  while (next < items.length && running.size < size) start();
-  while (running.size > 0) {
-    const { key, value } = await Promise.race(running.values());
-    running.delete(key);
-    if (next < items.length) start();
-    yield value;
-  }
-}
-
 const outcome = (address: string, rest: Partial<RangeAddress> & Pick<RangeAddress, "outcome">): RangeAddress => ({
   address,
   name: null,
@@ -411,4 +369,52 @@ export async function* addDeviceRange({
   };
 
   yield* settleEach({ items: addresses, size: RANGE_PROBES, work: one });
+}
+
+/*===== Group Actions =====*/
+/** Removes the selected devices (`device.remove`). The collector drops them from its next round. */
+export async function removeDevices({ db, deviceIds }: { db: Database; deviceIds: number[] }): Promise<number> {
+  const removed = await deleteDevices({ db, deviceIds: [...new Set(deviceIds)] });
+  log.info({ deviceIds, removed }, "devices removed");
+  return removed;
+}
+
+/**
+ * Moves the selected devices to one building and floor, and under one parent when given (`device.move`).
+ *
+ * @returns `invalid` with per-field messages: the building, floor or parent don't exist or don't fit, or the parent is
+ * one of the devices or below one of them, which would make a chain that never reaches the core.
+ */
+export async function moveDevices({
+  db,
+  input,
+}: {
+  db: Database;
+  input: DeviceMoveInput;
+}): Promise<{ kind: "moved"; moved: number } | { kind: "invalid"; fields: Record<string, string> }> {
+  const deviceIds = [...new Set(input.deviceIds)];
+  const fields = await checkPlace({
+    db,
+    place: { buildingId: input.buildingId, areaId: input.areaId, parentDeviceId: input.parentDeviceId ?? null },
+  });
+
+  /*------ The Parent's Chain ------*/
+  if (input.parentDeviceId != null && !fields.parentDeviceId) {
+    const moving = new Set(deviceIds);
+    const parents = await findParents({ db });
+    // Up from the new parent toward the core: meeting a moved device means it would end up below itself.
+    const seen = new Set<number>();
+    for (let id: number | null | undefined = input.parentDeviceId; id != null && !seen.has(id); id = parents.get(id)) {
+      if (moving.has(id)) {
+        fields.parentDeviceId = m.device_error_parent_loop();
+        break;
+      }
+      seen.add(id);
+    }
+  }
+  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
+
+  const moved = await updatePlacement({ db, ...input, deviceIds });
+  log.info({ deviceIds, buildingId: input.buildingId, areaId: input.areaId, moved }, "devices moved");
+  return { kind: "moved", moved };
 }

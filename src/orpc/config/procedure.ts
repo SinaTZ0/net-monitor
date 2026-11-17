@@ -1,4 +1,4 @@
-import { enqueueAllConfigFetches } from "#/orpc/config/jobs.server";
+import { enqueueAllConfigFetches, enqueueConfigFetches } from "#/orpc/config/jobs.server";
 import {
   archiveConfigured,
   fetchAndStoreConfig,
@@ -86,4 +86,11 @@ export const configFetchAllProcedure = base.config.fetchAll
   .handler(async ({ errors }) => {
     if (!archiveConfigured()) throw errors.NOT_CONFIGURED(noData);
     return { queued: await enqueueAllConfigFetches({ trigger: "manual" }) };
+  });
+
+export const configFetchSomeProcedure = base.config.fetchSome
+  .use(requireRoleMiddleware("admin"))
+  .handler(async ({ input, errors }) => {
+    if (!archiveConfigured()) throw errors.NOT_CONFIGURED(noData);
+    return { queued: await enqueueConfigFetches({ deviceIds: input.deviceIds }) };
   });

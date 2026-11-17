@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
 import { PageHeader } from "#/components/shared/page-header/page-header";
+import { mergeStep } from "#/components/shared/setup-steps/setup-steps";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
 import { describeApiFailure } from "#/lib/api-error";
 import { orNotFound } from "#/lib/not-found";
@@ -79,14 +80,7 @@ function SetupDevicePage() {
     try {
       const events = await client.setup.run({ deviceId, clock, planHash: prepared.planHash });
       for await (const step of events) {
-        // A step's `done` replaces its `running`; the steps show in the order they start.
-        setApplying((current) => ({
-          running: true,
-          error: null,
-          steps: current?.steps.some((entry) => entry.step === step.step)
-            ? current.steps.map((entry) => (entry.step === step.step ? step : entry))
-            : [...(current?.steps ?? []), step],
-        }));
+        setApplying((current) => ({ running: true, error: null, steps: mergeStep(current?.steps ?? [], step) }));
       }
       setApplying((current) => current && { ...current, running: false });
     } catch (error) {

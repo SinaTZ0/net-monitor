@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 
 import type { Database } from "#/db/client.server";
 import { env } from "#/env.server";
+import { settleEach } from "#/lib/concurrency";
+import { createLogger } from "#/lib/logger.server";
 import type { DeviceKind } from "#/lib/network-constants";
 import { findFetchStatus, findVersion } from "#/orpc/config/repository";
 import { archiveAccount, fetchAndStoreConfig, targetOf } from "#/orpc/config/service";
 import { ConfigFetchError, execOnce, fetchSwitchConfig, openShell } from "#/orpc/config/ssh.server";
 import type { SshCredentials, SshTarget, SwitchShell } from "#/orpc/config/ssh.server";
-import type { SetupPlanView, SetupPrepared, SetupStepEvent } from "#/orpc/setup/contract";
+import type { SetupCheckResult, SetupPlanView, SetupPrepared, SetupStepEvent } from "#/orpc/setup/contract";
 import { planSetup, unmetExpectations } from "#/orpc/setup/plan";
 import type { SetupChange, SetupNote, SetupPlan, SetupSection, SetupSettings } from "#/orpc/setup/plan";
 import { activateDevice, countSyslogSince, findSetupDevice, saveDeviceFacts } from "#/orpc/setup/repository";
@@ -21,6 +23,8 @@ import {
 import type { SnmpUser, SwitchFacts } from "#/orpc/setup/switch-text";
 import { m } from "#/paraglide/messages";
 import { waitForSimSsh } from "#/sim/ssh-target";
+
+const log = createLogger("setup");
 
 /*===== Device Setup =====*/
 // The setup page's work (PLAN.md 3.10): sign in to a monitored switch with the monitor's own account (every stored
@@ -567,4 +571,47 @@ export async function activateWithMonitorAccount({
   const snmp = environment.snmp !== null && !missing.includes("snmp") && !missing.includes("access");
   const found = await activateDevice({ db, deviceId, snmp, missing });
   return found ? { kind: "ready", missing } : { kind: "not-found" };
+}
+
+/*===== Checking Several =====*/
+/** Switches signed in to at once: each holds an SSH session and a few database connections. */
+const CHECKS_AT_ONCE = 4;
+
+/**
+ * Checks each switch again as `activateWithMonitorAccount` does, a few at a time, and yields each one's outcome when it
+ * is known. Run only once the monitor's account is known to be set (`archiveAccount()`).
+ *
+ * @param activate Replaces the monitor's sign-in by the row (tests).
+ */
+export async function* checkSwitches({
+  db,
+  deviceIds,
+  activate = activateWithMonitorAccount,
+}: {
+  db: Database;
+  deviceIds: number[];
+  activate?: typeof activateWithMonitorAccount;
+}): AsyncGenerator<SetupCheckResult> {
+  const one = async (deviceId: number): Promise<SetupCheckResult> => {
+    const result = { deviceId, missing: [], reason: "" };
+    try {
+      const checked = await activate({ db, deviceId });
+      switch (checked.kind) {
+        case "ready":
+          return { ...result, outcome: checked.missing.length > 0 ? "missing" : "complete", missing: checked.missing };
+        case "not-found":
+          return { ...result, outcome: "not-found" };
+        case "failed":
+          return { ...result, outcome: "failed", reason: checked.reason };
+        case "off":
+          return { ...result, outcome: "failed", reason: "the monitor's SSH account isn't set" };
+      }
+    } catch (error) {
+      // One switch going wrong mustn't end the others, which may still be signing in.
+      log.error({ err: error, deviceId }, "checking a switch again failed");
+      return { ...result, outcome: "failed", reason: "an unexpected error (see the server log)" };
+    }
+  };
+
+  yield* settleEach({ items: [...new Set(deviceIds)], size: CHECKS_AT_ONCE, work: one });
 }

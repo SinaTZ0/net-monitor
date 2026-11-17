@@ -174,6 +174,12 @@ export const configFetchAllContract = oc
   .errors({ ...adminErrors, NOT_CONFIGURED: fetchErrors.NOT_CONFIGURED })
   .output(z.object({ queued: z.int() }));
 
+/** Queues a fetch of each selected device the archive reads; `queued` says how many that was. */
+export const configFetchSomeContract = oc
+  .errors({ ...adminErrors, NOT_CONFIGURED: fetchErrors.NOT_CONFIGURED })
+  .input(z.strictObject({ deviceIds: z.array(idSchema).min(1).max(500) }))
+  .output(z.object({ queued: z.int() }));
+
 export const configContract = {
   devices: configDevicesContract,
   overview: configOverviewContract,
@@ -182,4 +188,5 @@ export const configContract = {
   fetchNow: configFetchNowContract,
   trustHostKey: configTrustHostKeyContract,
   fetchAll: configFetchAllContract,
+  fetchSome: configFetchSomeContract,
 };

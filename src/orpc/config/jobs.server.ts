@@ -5,7 +5,7 @@ import { defineJob } from "#/lib/jobs.server";
 import { createLogger } from "#/lib/logger.server";
 import { CONFIG_TRIGGERS } from "#/lib/network-constants";
 import type { ConfigTrigger } from "#/lib/network-constants";
-import { findSshDeviceIds } from "#/orpc/config/repository";
+import { findSshDeviceIds, findSshDeviceIdsAmong } from "#/orpc/config/repository";
 import { fetchAndStoreConfig } from "#/orpc/config/service";
 
 const log = createLogger("config");
@@ -65,6 +65,17 @@ export function enqueueConfigFetch({
 export async function enqueueAllConfigFetches({ trigger }: { trigger: "scheduled" | "manual" }): Promise<number> {
   const ids = await findSshDeviceIds({ db });
   for (const deviceId of ids) await enqueueConfigFetch({ deviceId, trigger });
+  return ids.length;
+}
+
+/**
+ * Queues a fetch of each of `deviceIds` the archive reads (the devices page's selection); the others are skipped.
+ *
+ * @returns How many were queued.
+ */
+export async function enqueueConfigFetches({ deviceIds }: { deviceIds: number[] }): Promise<number> {
+  const ids = await findSshDeviceIdsAmong({ db, deviceIds });
+  for (const deviceId of ids) await enqueueConfigFetch({ deviceId, trigger: "manual" });
   return ids.length;
 }
 

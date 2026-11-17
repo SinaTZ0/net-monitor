@@ -16,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/aler
 import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
+import { Checkbox } from "#/components/primitive/checkbox/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/primitive/input-group/input-group";
 import { Label } from "#/components/primitive/label/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
@@ -30,6 +31,7 @@ import { useSearchText } from "#/hooks/use-search-text";
 import { describeApiFailure } from "#/lib/api-error";
 import { DEVICE_KIND_LABEL, SETUP_SECTION_LABEL } from "#/lib/device-labels";
 import { formatDate, formatList, formatNumber } from "#/lib/locale";
+import { cn } from "#/lib/utils";
 import { DEVICE_STATES, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceState } from "#/lib/network-constants";
 import { pageMeta } from "#/lib/seo";
@@ -37,13 +39,14 @@ import { orpc } from "#/orpc/client";
 import type { DeviceRow } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 import { AddRangeSheet } from "#/routes/devices/components/add-range-sheet";
+import { SelectionBar } from "#/routes/devices/components/selection-bar";
 import { devicesSearchDefaults, devicesSearchSchema } from "#/routes/devices/search-params";
 import type { DevicesSearch } from "#/routes/devices/search-params";
 
 /*===== Route =====*/
 // Every device the monitor watches, on one list for everyone (PLAN.md 3.7). Admins also add switches here, alone or by
 // a range of addresses (PLAN.md 3.10), and see which ones lack parts of the template, each checked again or set up on
-// its own page.
+// its own page. They also select devices and act on them together (`SelectionBar`).
 
 /** States change in the background (the collector's rounds): read again while the page is open. */
 const devicesQuery = () => orpc.device.all.queryOptions({ refetchInterval: 30_000 });
@@ -83,12 +86,16 @@ function DevicesPage() {
   const { data: devices } = useSuspenseQuery(devicesQuery());
   const [adding, setAdding] = useState(false);
   const [addingRange, setAddingRange] = useState(false);
+  // The selection is the page's own: it isn't worth a link. Only the devices shown are acted on, so a filter that hides
+  // some leaves them out without forgetting them.
+  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
 
   const setFilters = useCallback(
     (patch: Partial<DevicesSearch>) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true }),
     [navigate],
   );
   const shown = devices.filter((device) => matches(device, search));
+  const chosen = shown.filter((device) => selected.has(device.id));
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
@@ -135,8 +142,10 @@ function DevicesPage() {
           {m.devices_none_match()}
         </p>
       ) : (
-        <DeviceTable devices={shown} isAdmin={isAdmin} />
+        <DeviceTable devices={shown} selection={isAdmin ? { selected, onChange: setSelected } : null} />
       )}
+
+      {isAdmin && chosen.length > 0 && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
 
       {isAdmin && (
         <>
@@ -169,6 +178,12 @@ function AdminNotices() {
       {!complete && <SetupSettingsSummary settings={settings} />}
     </>
   );
+}
+
+/** The selection bar, told whether the setup can run (the monitor's address is set). */
+function AdminSelectionBar({ devices, onClear }: { devices: DeviceRow[]; onClear: () => void }) {
+  const { data: settings } = useSuspenseQuery(settingsQuery());
+  return <SelectionBar devices={devices} setupOn={Boolean(settings.monitor)} onClear={onClear} />;
 }
 
 /*===== Filters =====*/
@@ -260,7 +275,11 @@ function DeviceFilters({
 }
 
 /*===== Table =====*/
-function DeviceTable({ devices, isAdmin }: { devices: DeviceRow[]; isAdmin: boolean }) {
+type Selection = { selected: ReadonlySet<number>; onChange: (selected: ReadonlySet<number>) => void };
+
+/** Admins get a box on each row and one for every row shown; the setup column is theirs too. */
+function DeviceTable({ devices, selection }: { devices: DeviceRow[]; selection: Selection | null }) {
+  const isAdmin = selection !== null;
   const headers = [
     m.devices_col_device(),
     m.devices_col_address(),
@@ -276,6 +295,11 @@ function DeviceTable({ devices, isAdmin }: { devices: DeviceRow[]; isAdmin: bool
         <caption className="sr-only">{m.devices_title()}</caption>
         <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
           <tr>
+            {selection && (
+              <th scope="col" className="w-0 py-2 ps-4">
+                <SelectAll devices={devices} selection={selection} />
+              </th>
+            )}
             {headers.map((header) => (
               <th key={header} scope="col" className="px-4 py-2 text-start font-medium">
                 {header}
@@ -285,7 +309,7 @@ function DeviceTable({ devices, isAdmin }: { devices: DeviceRow[]; isAdmin: bool
         </thead>
         <tbody>
           {devices.map((device) => (
-            <DeviceTableRow key={device.id} device={device} isAdmin={isAdmin} />
+            <DeviceTableRow key={device.id} device={device} selection={selection} />
           ))}
         </tbody>
       </table>
@@ -293,11 +317,50 @@ function DeviceTable({ devices, isAdmin }: { devices: DeviceRow[]; isAdmin: bool
   );
 }
 
-function DeviceTableRow({ device, isAdmin }: { device: DeviceRow; isAdmin: boolean }) {
-  const Icon = DEVICE_KIND_ICON[device.kind];
+/** Checked when every row shown is, half when some are; a click selects them all, or clears them when all are. */
+function SelectAll({ devices, selection }: { devices: DeviceRow[]; selection: Selection }) {
+  const count = devices.filter((device) => selection.selected.has(device.id)).length;
+  const all = count === devices.length;
 
   return (
-    <tr className="border-t align-top">
+    <Checkbox
+      checked={all}
+      indeterminate={count > 0 && !all}
+      aria-label={m.devices_select_all()}
+      onCheckedChange={() => {
+        const next = new Set(selection.selected);
+        for (const device of devices) {
+          if (all) next.delete(device.id);
+          else next.add(device.id);
+        }
+        selection.onChange(next);
+      }}
+    />
+  );
+}
+
+function DeviceTableRow({ device, selection }: { device: DeviceRow; selection: Selection | null }) {
+  const Icon = DEVICE_KIND_ICON[device.kind];
+  const isSelected = selection?.selected.has(device.id) ?? false;
+
+  return (
+    <tr className={cn("border-t align-top", isSelected && "bg-muted/50")}>
+      {/*------ Selection ------*/}
+      {selection && (
+        <td className="py-2.5 ps-4">
+          <Checkbox
+            checked={isSelected}
+            aria-label={m.devices_select({ name: device.name })}
+            onCheckedChange={(checked) => {
+              const next = new Set(selection.selected);
+              if (checked) next.add(device.id);
+              else next.delete(device.id);
+              selection.onChange(next);
+            }}
+          />
+        </td>
+      )}
+
       {/*------ Device ------*/}
       <th scope="row" className="px-4 py-2.5 text-start font-normal">
         <div className="flex items-start gap-2.5">
@@ -339,7 +402,7 @@ function DeviceTableRow({ device, isAdmin }: { device: DeviceRow; isAdmin: boole
         </div>
       </td>
 
-      {isAdmin && (
+      {selection && (
         <td className="px-4 py-2.5">
           <SetupCell device={device} />
         </td>

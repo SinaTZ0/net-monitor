@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "#/db/client.server";
 import type { Database } from "#/db/client.server";
 import { area, building, device } from "#/db/schema";
-import { addDeviceRange, createDevice } from "#/orpc/device/service";
+import { addDeviceRange, createDevice, moveDevices } from "#/orpc/device/service";
 
 /*===== Adding a Device =====*/
 // Runs against the real database (`DATABASE_URL`, after `pnpm db:migrate`), inside a transaction that is rolled back.
@@ -137,6 +137,63 @@ describe("addDeviceRange", () => {
       expect(rows.toSorted((a, b) => a.mgmtIp.localeCompare(b.mgmtIp))).toEqual([
         { name: "s_932", mgmtIp: "192.0.2.32", model: "WS-C2960G-24TC-L" },
         { name: "test-old", mgmtIp: "192.0.2.33", model: null },
+      ]);
+    });
+  });
+});
+
+/*===== Moving Several =====*/
+describe("moveDevices", () => {
+  it("refuses a parent below a moved device, and lays a device out again when its floor changes", async () => {
+    await inRollback(async (tx) => {
+      const buildingId = await newBuilding(tx);
+      const [floor] = await tx.insert(area).values({ buildingId, name: "1" }).returning({ id: area.id });
+      const insert = async (name: string, mgmtIp: string, parentDeviceId: number | null) => {
+        const [row] = await tx
+          .insert(device)
+          .values({
+            name,
+            mgmtIp,
+            kind: "switch",
+            buildingId,
+            parentDeviceId,
+            positionX: 10,
+            positionY: 20,
+            side: "south",
+          })
+          .returning({ id: device.id });
+        return row.id;
+      };
+      // A chain: top ← middle ← bottom.
+      const top = await insert("s_top", "192.0.2.40", null);
+      const middle = await insert("s_middle", "192.0.2.41", top);
+      const bottom = await insert("s_bottom", "192.0.2.42", middle);
+
+      // Moving the top under the bottom would make a loop that never reaches the core.
+      const loop = await moveDevices({
+        db: tx,
+        input: { deviceIds: [top], buildingId, areaId: null, parentDeviceId: bottom },
+      });
+      expect(loop).toEqual({ kind: "invalid", fields: { parentDeviceId: expect.any(String) } });
+
+      // Onto a floor, each keeping its parent: the old place on the map is dropped.
+      const moved = await moveDevices({ db: tx, input: { deviceIds: [middle, bottom], buildingId, areaId: floor.id } });
+      expect(moved).toEqual({ kind: "moved", moved: 2 });
+      const rows = await tx
+        .select({
+          id: device.id,
+          areaId: device.areaId,
+          parent: device.parentDeviceId,
+          x: device.positionX,
+          side: device.side,
+        })
+        .from(device)
+        .where(inArray(device.id, [top, middle, bottom]))
+        .orderBy(device.id);
+      expect(rows).toEqual([
+        { id: top, areaId: null, parent: null, x: 10, side: "south" },
+        { id: middle, areaId: floor.id, parent: top, x: null, side: null },
+        { id: bottom, areaId: floor.id, parent: middle, x: null, side: null },
       ]);
     });
   });
