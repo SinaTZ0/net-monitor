@@ -12,7 +12,7 @@ import { ConfigFetchError, execOnce, fetchSwitchConfig, openShell } from "#/orpc
 import type { SshCredentials, SshTarget, SwitchShell } from "#/orpc/config/ssh.server";
 import type { SetupCheckResult, SetupPlanView, SetupPrepared, SetupStepEvent } from "#/orpc/setup/contract";
 import { planSetup, unmetExpectations } from "#/orpc/setup/plan";
-import type { SetupChange, SetupNote, SetupPlan, SetupSection, SetupSettings } from "#/orpc/setup/plan";
+import type { SetupChange, SetupNote, SetupPlan, SetupSection, SetupSettings, SwitchState } from "#/orpc/setup/plan";
 import { activateDevice, countSyslogSince, findSetupDevice, saveDeviceFacts } from "#/orpc/setup/repository";
 import {
   managementInterface,
@@ -21,6 +21,7 @@ import {
   parseShowVersion,
   parseSnmpUsers,
   refusalOf,
+  vtyAccessClasses,
 } from "#/orpc/setup/switch-text";
 import type { SnmpUser, SwitchFacts } from "#/orpc/setup/switch-text";
 import { saveCdpNeighbors } from "#/orpc/topology/repository";
@@ -140,6 +141,10 @@ async function readSwitch({
     const accessList = mgmt?.accessGroup
       ? parseAccessList({ output: await run(`show ip access-lists ${mgmt.accessGroup}`), name: mgmt.accessGroup })
       : null;
+    const vtyAccessLists: SwitchState["vtyAccessLists"] = [];
+    for (const name of vtyAccessClasses(config)) {
+      vtyAccessLists.push({ name, list: parseAccessList({ output: await run(`show ip access-lists ${name}`), name }) });
+    }
     const snmpUsers = environment.snmp ? parseSnmpUsers(await run("show snmp user")) : [];
 
     const settings: SetupSettings = {
@@ -149,7 +154,7 @@ async function readSwitch({
       clock,
       snmp: environment.snmp,
     };
-    const plan = planSetup({ state: { config, accessList, snmpUsers }, settings });
+    const plan = planSetup({ state: { config, accessList, vtyAccessLists, snmpUsers }, settings });
     return {
       target,
       hostKey,
@@ -230,6 +235,10 @@ function noteView(note: SetupNote): SetupPlanView["notes"][number] {
       return { level: "info", text: m.setup_note_snmp_user_exists({ user: note.user }) };
     case "vty-access-class":
       return { level: "warning", text: m.setup_note_vty_access_class({ name: note.name }) };
+    case "vty-access-class-denies":
+      return { level: "warning", text: m.setup_note_vty_access_class_denies({ name: note.name }) };
+    case "vty-access-class-missing":
+      return { level: "warning", text: m.setup_note_vty_access_class_missing({ name: note.name }) };
   }
 }
 

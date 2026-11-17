@@ -694,7 +694,9 @@
   "setup_note_logging_source_other": "syslog از {interface} فرستاده می‌شود و همان می‌ماند.",
   "setup_note_snmp_off": "کلیدهای SNMP (SNMP_AUTH_KEY و SNMP_PRIV_KEY) تنظیم نشده‌اند یا نویسه‌ای دارند که در IOS تایپ نمی‌شود (? یا فاصله). کاربر SNMP ساخته نمی‌شود و ترافیک پیوندها خوانده نمی‌شود.",
   "setup_note_snmp_user_exists": "کاربر SNMP «{user}» از قبل هست. کلیدهایش اینجا بررسی نمی‌شوند.",
-  "setup_note_vty_access_class": "خط‌های vty فهرست دسترسی {name} را دارند. مطمئن شوید پایش را راه می‌دهد.",
+  "setup_note_vty_access_class": "خط‌های vty فهرست دسترسی {name} را دارند و معلوم نشد که SSH پایش را راه می‌دهد یا نه (بازهٔ زمانی یا بازهٔ پورت). آن را دستی بررسی کنید.",
+  "setup_note_vty_access_class_denies": "فهرست دسترسی {name} روی خط‌های vty به SSH پایش راه نمی‌دهد. یک خط permit برای نشانی پایش، بالاتر از هر خطی که آن را رد می‌کند، دستی به آن اضافه کنید.",
+  "setup_note_vty_access_class_missing": "خط‌های vty فهرست دسترسی {name} را نام برده‌اند، ولی چنین فهرستی روی سوئیچ نیست. خط‌های vty را دستی بررسی کنید.",
   "devices_selected": [
     {
       "declarations": ["input count", "local countText = count: number"],

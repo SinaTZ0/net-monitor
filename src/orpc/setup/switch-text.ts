@@ -52,6 +52,22 @@ export function managementInterface({
   return null;
 }
 
+/*------ vty Lines ------*/
+/**
+ * The access lists on the vty lines (`access-class X in` under `line vty …`), each once. The monitor's SSH must pass
+ * them as well as the management interface's list. `ipv6 access-class` is left out: the monitor speaks IPv4.
+ */
+export function vtyAccessClasses(config: string): string[] {
+  const names = new Set<string>();
+  for (const header of topLines(config).filter((line) => line.startsWith("line vty "))) {
+    for (const line of sectionLines({ config, header }) ?? []) {
+      const name = /^ access-class (\S+) in\b/.exec(line)?.[1];
+      if (name) names.add(name);
+    }
+  }
+  return [...names];
+}
+
 /*------ show version ------*/
 export type SwitchFacts = {
   hostname: string | null;

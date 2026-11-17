@@ -1,4 +1,4 @@
-import { managementInterface, sectionLines, topLines } from "#/orpc/setup/switch-text";
+import { managementInterface, sectionLines, topLines, vtyAccessClasses } from "#/orpc/setup/switch-text";
 import type { AccessList, SnmpUser } from "#/orpc/setup/switch-text";
 
 /*===== Setup Plan =====*/
@@ -53,7 +53,10 @@ export type SetupNote =
   | { code: "logging-source-other"; interface: string }
   | { code: "snmp-off" }
   | { code: "snmp-user-exists"; user: string }
-  | { code: "vty-access-class"; name: string };
+  /** The vty list may or may not let the monitor in (a time-range, a port range…); the admin checks it. */
+  | { code: "vty-access-class"; name: string }
+  | { code: "vty-access-class-denies"; name: string }
+  | { code: "vty-access-class-missing"; name: string };
 
 export type SetupPlan = {
   changes: SetupChange[];
@@ -78,6 +81,8 @@ export type SwitchState = {
   config: string;
   /** The list in the management interface's `ip access-group … in`, as `show ip access-lists` numbers it. */
   accessList: AccessList | null;
+  /** The lists the vty lines' `access-class … in` names, as `show ip access-lists` prints them; null when missing. */
+  vtyAccessLists: { name: string; list: AccessList | null }[];
   snmpUsers: SnmpUser[];
 };
 
@@ -98,7 +103,7 @@ export function planSetup({ state, settings }: { state: SwitchState; settings: S
   planLogins({ plan, top });
   planArchive({ plan, config: state.config });
   planSnmp({ plan, state, top, settings });
-  planVtyAccess({ plan, state, top });
+  planVtyAccess({ plan, state, settings });
   return plan;
 }
 
@@ -566,16 +571,71 @@ function planSnmp({
 }
 
 /*===== The vty Lines =====*/
-/** An access class on the vty lines is a second list the monitor's SSH must pass; it's left to the admin. */
-function planVtyAccess({ plan, state, top }: { plan: SetupPlan; state: SwitchState; top: string[] }) {
-  for (const header of top.filter((line) => line.startsWith("line vty "))) {
-    const name = (sectionLines({ config: state.config, header }) ?? [])
-      .map((line) => /^ access-class (\S+) in/.exec(line)?.[1])
-      .find(Boolean);
-    if (name && !plan.notes.some((note) => note.code === "vty-access-class" && note.name === name)) {
+/**
+ * An access class on the vty lines is a second list the monitor's SSH must pass. Whichever list the lines name is read
+ * and checked; nothing is added to it, because a wrong line there locks every admin out of the switch.
+ */
+function planVtyAccess({ plan, state, settings }: { plan: SetupPlan; state: SwitchState; settings: SetupSettings }) {
+  for (const name of vtyAccessClasses(state.config)) {
+    const list = state.vtyAccessLists.find((entry) => entry.name === name)?.list ?? null;
+    if (!list) {
+      plan.notes.push({ code: "vty-access-class-missing", name });
+      continue;
+    }
+    const verdict = vtyVerdict({ list, monitor: settings.monitor, self: settings.self });
+    if (verdict.kind === "permit") {
+      plan.present.push({ section: "access", line: `access-class ${name} / ${verdict.seq} ${verdict.text}` });
+    } else if (verdict.kind === "deny") {
+      plan.notes.push({ code: "vty-access-class-denies", name });
+    } else {
       plan.notes.push({ code: "vty-access-class", name });
     }
   }
+}
+
+type VtyVerdict = { kind: "permit"; seq: number; text: string } | { kind: "deny" } | { kind: "unsure" };
+
+/**
+ * What the list does to the monitor's SSH: the first entry that may match decides, and a list that ends without one
+ * denies (IOS's implicit `deny any`). An entry that only might match (a time-range, a port range) leaves it unsure.
+ */
+function vtyVerdict({ list, monitor, self }: { list: AccessList; monitor: string; self: string }): VtyVerdict {
+  const rule: Rule = { protocol: "tcp", source: monitor, destination: self, port: 22 };
+  for (const entry of list.entries) {
+    if (list.kind === "standard") {
+      const ace = parseStandardEntry(entry.text);
+      if (!ace) return { kind: "unsure" };
+      if (!holds(ace.source, monitor)) continue;
+      return ace.action === "permit" ? { kind: "permit", seq: entry.seq, text: entry.text } : { kind: "deny" };
+    }
+    const ace = parseEntry(entry.text);
+    if (!ace || !mayMatch(ace, rule)) continue;
+    if (covers(ace, rule)) return { kind: "permit", seq: entry.seq, text: entry.text };
+    const surely = !ace.timeRange && !ace.sourcePort && !ace.extra && ace.port !== "other";
+    return ace.action === "deny" && surely ? { kind: "deny" } : { kind: "unsure" };
+  }
+  return { kind: "deny" };
+}
+
+/**
+ * A standard list's entry, as `show ip access-lists` prints it (`permit 10.0.0.0, wildcard bits 0.0.0.255`,
+ * `permit 10.0.0.5`, `deny any`) or as the config holds it (`permit host 10.0.0.5`, `permit 10.0.0.0 0.0.0.255`).
+ * A trailing `log` doesn't change what it matches. Null for anything else.
+ */
+function parseStandardEntry(text: string): { action: "permit" | "deny"; source: Address } | null {
+  const words = text.replace(", wildcard bits ", " ").split(" ");
+  if (words.at(-1) === "log") words.pop();
+  const [action, ...rest] = words;
+  if (action !== "permit" && action !== "deny") return null;
+  if (rest.length === 1 && rest[0] === "any") return { action, source: { kind: "any" } };
+  if (rest.length === 1 && IPV4.test(rest[0])) return { action, source: { kind: "host", ip: rest[0] } };
+  if (rest.length === 2 && rest[0] === "host" && IPV4.test(rest[1])) {
+    return { action, source: { kind: "host", ip: rest[1] } };
+  }
+  if (rest.length === 2 && IPV4.test(rest[0]) && IPV4.test(rest[1])) {
+    return { action, source: { kind: "wildcard", ip: rest[0], wildcard: rest[1] } };
+  }
+  return null;
 }
 
 /*===== Checking =====*/

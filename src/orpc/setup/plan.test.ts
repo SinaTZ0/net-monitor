@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "#/orpc/config/config-text";
 import { planSetup, unmetExpectations } from "#/orpc/setup/plan";
 import type { SetupSettings, SwitchState } from "#/orpc/setup/plan";
-import { parseAccessList, parseSnmpUsers } from "#/orpc/setup/switch-text";
+import { parseAccessList, parseSnmpUsers, vtyAccessClasses } from "#/orpc/setup/switch-text";
 import { SimConfigSession, emptyExtras, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
 
 /*===== Setup Plan =====*/
@@ -30,6 +30,10 @@ function stateOf({ text, extras = emptyExtras() }: { text: string; extras?: Retu
   return {
     config: text,
     accessList: parseAccessList({ output: showAccessLists({ config: text, extras, name }), name }),
+    vtyAccessLists: vtyAccessClasses(text).map((vty) => ({
+      name: vty,
+      list: parseAccessList({ output: showAccessLists({ config: text, extras, name: vty }), name: vty }),
+    })),
     snmpUsers: parseSnmpUsers(showSnmpUsers(extras)),
   } satisfies SwitchState;
 }
@@ -128,5 +132,57 @@ describe("planSetup", () => {
     expect(shown).not.toContain("auth-key-123");
     expect(shown).not.toContain("priv-key-456");
     expect(shown).not.toContain("Secret-pass1");
+  });
+});
+
+/*===== vty Access Class =====*/
+// Whatever list the vty lines name is read and checked against the monitor's address, as IOS prints it.
+
+const vtyNotes = (state: SwitchState) =>
+  planSetup({ state, settings }).notes.filter((note) => note.code.startsWith("vty-"));
+
+describe("the vty lines' access list", () => {
+  const withVty = config.replaceAll(" login local\n", " access-class SSH_ACCESS_POLICY in\n login local\n");
+  /** `show ip access-lists SSH_ACCESS_POLICY` on a real switch, with these entries. */
+  const listed = (...entries: string[]) => ({
+    ...stateOf({ text: withVty }),
+    vtyAccessLists: [
+      {
+        name: "SSH_ACCESS_POLICY",
+        list: parseAccessList({
+          name: "SSH_ACCESS_POLICY",
+          output: [
+            "Standard IP access list SSH_ACCESS_POLICY",
+            ...entries.map((entry, index) => `    ${(index + 1) * 10} ${entry} (3 matches)`),
+          ].join("\n"),
+        }),
+      },
+    ],
+  });
+
+  it("finds the list by the name the vty lines give it, and passes a list that lets the monitor in", () => {
+    const state = listed("permit 192.168.94.0, wildcard bits 0.0.0.255", "deny   any");
+    const plan = planSetup({ state, settings });
+
+    expect(vtyNotes(state)).toEqual([]);
+    expect(plan.present).toContainEqual({
+      section: "access",
+      line: "access-class SSH_ACCESS_POLICY / 10 permit 192.168.94.0, wildcard bits 0.0.0.255",
+    });
+  });
+
+  it("warns when the list shuts the monitor out, by a deny or by its end", () => {
+    expect(vtyNotes(listed(`deny ${MONITOR}`, "permit any"))).toEqual([
+      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY" },
+    ]);
+    expect(vtyNotes(listed("permit 10.0.0.0, wildcard bits 0.255.255.255"))).toEqual([
+      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY" },
+    ]);
+  });
+
+  it("warns when the named list doesn't exist", () => {
+    expect(vtyNotes(stateOf({ text: withVty }))).toEqual([
+      { code: "vty-access-class-missing", name: "SSH_ACCESS_POLICY" },
+    ]);
   });
 });
