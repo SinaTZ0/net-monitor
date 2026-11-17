@@ -83,17 +83,21 @@ export async function runPingRound({
   }
 
   /*------ Write ------*/
-  const statuses = rows.map((row) => {
-    const next = decided.get(row.id)!;
-    return {
-      deviceId: row.id,
-      state: next.state,
-      since: now,
-      lastPingAt: now,
-      rttMs: results.get(row.address) ?? null,
-      consecutiveFail: next.misses,
-    };
-  });
+  // In device_id order: the SNMP poll locks these rows in that order too, so the two wait for each other instead of
+  // deadlocking (`pollRound` in snmp-poller.server.ts). An upsert takes its rows in the order of its VALUES.
+  const statuses = rows
+    .toSorted((a, b) => a.id - b.id)
+    .map((row) => {
+      const next = decided.get(row.id)!;
+      return {
+        deviceId: row.id,
+        state: next.state,
+        since: now,
+        lastPingAt: now,
+        rttMs: results.get(row.address) ?? null,
+        consecutiveFail: next.misses,
+      };
+    });
 
   await db.transaction(async (tx) => {
     await tx

@@ -341,7 +341,19 @@ export function createSnmpPoller({
     const now = new Date();
     const samples = results.flatMap(({ result }) => result.samples);
     const upIds = results.flatMap(({ result }) => result.upIds);
+    // Every switch whose `device_status` row this round writes. Locked first, in device_id order, the same order the
+    // ping round's upsert takes them: two writers that take rows in different orders deadlock, and one of the rounds
+    // is lost. Holding them for the whole transaction also makes the fast and slow polls take turns.
+    const statusIds = [...results.map(({ entry }) => entry.id), ...(countFailures ? failed.map(({ id }) => id) : [])];
     await db.transaction(async (tx) => {
+      if (statusIds.length > 0) {
+        await tx
+          .select({ id: deviceStatus.deviceId })
+          .from(deviceStatus)
+          .where(inArray(deviceStatus.deviceId, statusIds))
+          .orderBy(deviceStatus.deviceId)
+          .for("update");
+      }
       if (samples.length > 0) await tx.insert(trafficSample).values(samples).onConflictDoNothing();
       if (upIds.length > 0) {
         await tx.update(networkInterface).set({ lastUpAt: now }).where(inArray(networkInterface.id, upIds));
