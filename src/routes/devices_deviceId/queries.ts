@@ -10,3 +10,6 @@ export const deviceDetailQuery = (deviceId: number) =>
 
 export const portSeriesQuery = ({ interfaceId, range }: { interfaceId: number; range: TrafficRange }) =>
   orpc.traffic.port.queryOptions({ input: { interfaceId, range }, ...LIVE });
+
+/** What the set-up uses (the monitor's address, NTP, SNMP, its account): Fix needs it; admins only. */
+export const setupSettingsQuery = () => orpc.setup.settings.queryOptions();

@@ -1,10 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArchiveIcon, MoveIcon, RefreshCwIcon, Trash2Icon, WrenchIcon, XIcon } from "lucide-react";
+import { ArchiveIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
-import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
 import { LiveDot } from "#/components/shared/live-dot/live-dot";
@@ -14,29 +12,19 @@ import { client, orpc } from "#/orpc/client";
 import type { DeviceRow } from "#/orpc/device/contract";
 import type { SetupCheckResult } from "#/orpc/setup/contract";
 import { m } from "#/paraglide/messages";
-import { MoveSheet } from "#/routes/devices/components/move-sheet";
 import { RemoveDialog } from "#/routes/devices/components/remove-dialog";
 
 /*===== Selection Bar =====*/
-// What an admin can do with the devices selected on the list (PLAN.md 3.7), shown while any are. Each action says how
-// many of the selection it applies to: checking again, fetching the config and setting up are for switches only, and
-// the config only of those the monitor already signs in to.
+// What an admin can do with the devices selected on the list (PLAN.md 3.7), shown while any are. Where a device is
+// changes on the map: its floor by dragging, its building in arrange mode's devices panel. Each action says how
+// many of the selection it applies to: checking again and fetching the config are for switches only, and the config
+// only of those the monitor already signs in to. A switch lacking part of the template is fixed on its own page.
 
-export function SelectionBar({
-  devices,
-  setupOn,
-  onClear,
-}: {
-  devices: DeviceRow[];
-  /** Whether the setup can run (`MONITOR_ADDRESS` is set). */
-  setupOn: boolean;
-  onClear: () => void;
-}) {
+export function SelectionBar({ devices, onClear }: { devices: DeviceRow[]; onClear: () => void }) {
   const switches = devices.filter((device) => kindNeedsSetup(device.kind));
   const archived = devices.filter((device) => device.sshEnabled);
   const check = useCheckMany(devices);
   const fetch = useFetchConfigs();
-  const [moving, setMoving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   return (
@@ -66,23 +54,8 @@ export function SelectionBar({
         {fetch.isPending ? <Spinner data-icon="inline-start" /> : <ArchiveIcon data-icon="inline-start" />}
         {m.devices_group_fetch({ count: archived.length })}
       </Button>
-      {/* Setup tells each switch the monitor's address: nothing to set up without one. */}
-      {setupOn && switches.length > 0 && (
-        <Link
-          to="/settings/setup"
-          search={{ ids: switches.map((device) => device.id) }}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <WrenchIcon data-icon="inline-start" />
-          {m.devices_group_setup({ count: switches.length })}
-        </Link>
-      )}
 
       {/*------ Every Device ------*/}
-      <Button variant="outline" size="sm" onClick={() => setMoving(true)}>
-        <MoveIcon data-icon="inline-start" />
-        {m.devices_group_move()}
-      </Button>
       <Button variant="destructive" size="sm" onClick={() => setRemoving(true)}>
         <Trash2Icon data-icon="inline-start" />
         {m.devices_group_remove()}
@@ -93,7 +66,6 @@ export function SelectionBar({
         {m.devices_group_clear()}
       </Button>
 
-      <MoveSheet open={moving} onOpenChange={setMoving} devices={devices} onMoved={onClear} />
       <RemoveDialog open={removing} onOpenChange={setRemoving} devices={devices} onRemoved={onClear} />
     </div>
   );

@@ -193,6 +193,10 @@ function depths(devices: MapDevice[]): Map<number, number> {
  */
 export const isStubCore = (device: MapDevice) => device.kind === "core" && device.position === null;
 
+/** Whether an other device's drawn link may end at it: a switch, a core, or a hub (an other device with that icon). */
+export const canTakeLink = (device: Pick<MapDevice, "kind" | "icon">) =>
+  device.kind === "switch" || device.kind === "core" || (device.kind === "other" && device.icon === "network");
+
 /**
  * Whether the device has a place on the map: a floor (laid out there when it has no position yet), or a position on
  * the canvas. One with neither waits in arrange mode's devices panel for an admin to drag it somewhere.

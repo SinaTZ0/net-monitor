@@ -174,6 +174,20 @@ const savePositionsInputSchema = z.strictObject({
 
 export type SavePositionsInput = z.infer<typeof savePositionsInputSchema>;
 
+/*===== Drawn Links =====*/
+// An other device's link, drawn in arrange mode: from it to a switch, or to a hub (an other device with the `network`
+// icon). Stored with the other device as `a`, with no port there, and the switch's port (when known) as `b`: that
+// port's counters give the link's traffic and its status the link's state. One switch port may take several (a hub or
+// a dumb switch between them). The network tree then hangs the device from that end.
+const addLinkInputSchema = z.strictObject({
+  deviceId: z.int().positive(),
+  toDeviceId: z.int().positive(),
+  /** The switch's port; null when it isn't known, or the far end is a hub. */
+  port: z.string().min(1).max(100).nullable(),
+});
+
+export type AddLinkInput = z.infer<typeof addLinkInputSchema>;
+
 /*===== Errors =====*/
 const notFoundErrors = {
   NOT_FOUND: { message: "Building not found.", data: errorDataSchema },
@@ -193,8 +207,26 @@ export const mapSavePositionsContract = oc
   .input(savePositionsInputSchema)
   .output(z.void());
 
+/**
+ * Links an other device to a switch or hub, in place of the link it had up; then the network tree runs.
+ * `INVALID_INPUT` carries the field messages: a device that isn't an other one, a far end that is neither a switch nor
+ * a hub, a port the switch doesn't have.
+ */
+export const mapAddLinkContract = oc
+  .errors({ ...commonErrors, ...authErrors, ...roleErrors })
+  .input(addLinkInputSchema)
+  .output(z.object({ linkId: z.int() }));
+
+/** Removes a link with an other device at one end; then the network tree runs. A link without one isn't removed. */
+export const mapRemoveLinkContract = oc
+  .errors({ ...commonErrors, ...authErrors, ...roleErrors })
+  .input(z.strictObject({ linkId: z.int().positive() }))
+  .output(z.object({ removed: z.boolean() }));
+
 export const mapContract = {
   campus: mapCampusContract,
   snapshot: mapSnapshotContract,
   savePositions: mapSavePositionsContract,
+  addLink: mapAddLinkContract,
+  removeLink: mapRemoveLinkContract,
 };

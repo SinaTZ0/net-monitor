@@ -1,24 +1,33 @@
 import type { Database } from "#/db/client.server";
 import type { DeviceState } from "#/lib/network-constants";
-import type { Campus, MapSnapshot, SavePositionsInput, StateCounts } from "#/orpc/map/contract";
+import { createLogger } from "#/lib/logger.server";
+import type { AddLinkInput, Campus, MapSnapshot, SavePositionsInput, StateCounts } from "#/orpc/map/contract";
 import { linkState } from "#/orpc/map/link-state";
 import type { LinkPortReading } from "#/orpc/map/link-state";
 import { toMapArea, toMapDevice, toMapLink } from "#/orpc/map/mapper";
 import {
   clearDevicePositions,
   countDeviceStates,
+  deleteDrawnLink,
   findAreas,
   findBuildingDevices,
   findBuildings,
   findDevicesByIds,
   findInterBuildingLinks,
+  findLinkEnds,
   findLinkPorts,
   findLinksOf,
   findRecentActivity,
+  portExists,
+  replaceDrawnLink,
   updateAreaBox,
   updateDevicePosition,
 } from "#/orpc/map/repository";
+import { applyNetworkTree } from "#/orpc/topology/service";
 import { readLatestLinkTraffic } from "#/orpc/traffic/service";
+import { m } from "#/paraglide/messages";
+
+const log = createLogger("map");
 
 /** A node's badges count what happened this long ago and since (PLAN.md 3.7: "logins or changes in the last hour"). */
 const ACTIVITY_WINDOW_MS = 60 * 60_000;
@@ -158,4 +167,51 @@ export async function saveMapPositions({
     await clearDevicePositions({ db: tx, buildingId: input.buildingId, ids: input.unplaced });
   });
   return { kind: "success" };
+}
+
+/*===== Drawn Links =====*/
+/** Runs the network tree after a drawn link changed: the device behind it hangs from its new far end. */
+async function runNetworkTree(db: Database): Promise<void> {
+  const moved = await applyNetworkTree({ db });
+  if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
+}
+
+/**
+ * Links an other device to a switch, or to a hub (an other device with the `network` icon), in place of the link it had
+ * up (`map.addLink`).
+ *
+ * @returns `invalid` with per-field messages: not an other device, a far end that can't take it, an unknown port.
+ */
+export async function addDrawnLink({
+  db,
+  input,
+}: {
+  db: Database;
+  input: AddLinkInput;
+}): Promise<{ kind: "added"; linkId: number } | { kind: "invalid"; fields: Record<string, string> }> {
+  const ends = await findLinkEnds({ db, ids: [input.deviceId, input.toDeviceId] });
+  const from = ends.find((row) => row.id === input.deviceId);
+  const to = input.toDeviceId === input.deviceId ? undefined : ends.find((row) => row.id === input.toDeviceId);
+  const isSwitch = to?.kind === "switch" || to?.kind === "core";
+  const isHub = to?.kind === "other" && to.icon === "network";
+
+  if (from?.kind !== "other") return { kind: "invalid", fields: { deviceId: m.map_link_error_from() } };
+  if (!isSwitch && !isHub) return { kind: "invalid", fields: { toDeviceId: m.map_link_error_to() } };
+  // A hub has no ports the monitor knows; a switch's must be one its SNMP walk found.
+  if (input.port !== null && (!isSwitch || !(await portExists({ db, deviceId: input.toDeviceId, port: input.port }))))
+    return { kind: "invalid", fields: { port: m.map_link_error_port() } };
+
+  const linkId = await replaceDrawnLink({ db, ...input });
+  log.info({ linkId, ...input }, "link drawn");
+  await runNetworkTree(db);
+  return { kind: "added", linkId };
+}
+
+/** Removes a link with an other device at one end (`map.removeLink`); false when there is no such link. */
+export async function removeDrawnLink({ db, linkId }: { db: Database; linkId: number }): Promise<boolean> {
+  const removed = await deleteDrawnLink({ db, linkId });
+  if (!removed) return false;
+  log.info({ linkId }, "drawn link removed");
+  await runNetworkTree(db);
+  return true;
 }

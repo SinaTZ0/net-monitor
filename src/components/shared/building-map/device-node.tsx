@@ -1,6 +1,7 @@
+import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
-import { useLayoutEffect, useRef } from "react";
-import { KeyRoundIcon, PencilLineIcon, ShieldAlertIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { CableIcon, KeyRoundIcon, PencilLineIcon, ShieldAlertIcon } from "lucide-react";
 
 import type { DeviceNode as DeviceNodeType } from "#/components/shared/building-map/build-map-graph";
 import { useFitDevice, useMapActions } from "#/components/shared/building-map/map-actions";
@@ -59,9 +60,24 @@ function activityText(activity: DeviceNodeType["data"]["device"]["activity"]): s
   });
 }
 
-export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>) {
-  const { editing, onOpenDevice } = useMapActions();
+export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeType>) {
+  const { editing, onOpenDevice, onDrawLink } = useMapActions();
   const { device, ports, uplinks, dimmed } = data;
+
+  /*------ Handles ------*/
+  // Arranging, an other device's link is drawn from a handle of its own. React Flow measures a node's handles only with
+  // the node, so the node is measured again when they change (a link drawn or removed, the link handle shown): a
+  // handle it hasn't measured gets no line, and a drag from it never starts.
+  const drawsLink = editing && onDrawLink !== undefined && device.kind === "other";
+  const handlesKey = [drawsLink, ...ports.map((port) => `${port.id}:${port.side}:${port.offset ?? ""}`)].join(",");
+  // Not on mount: React Flow measures a new node itself, and measuring every node again then spoils the first fit.
+  const updateNodeInternals = useUpdateNodeInternals();
+  const measuredKey = useRef(handlesKey);
+  useEffect(() => {
+    if (measuredKey.current === handlesKey) return;
+    measuredKey.current = handlesKey;
+    updateNodeInternals(id);
+  }, [handlesKey, id, updateNodeInternals]);
 
   /*------ Fit the Text ------*/
   // Each line truncates in the box it has; what it cuts off is how much wider the box must be. Measured again once the
@@ -154,6 +170,20 @@ export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>)
       {ports.map((port) => (
         <PortHandle key={port.id} {...port} />
       ))}
+      {/* Arranging: an other device's link is drawn from here to its switch or hub. The devices panel's menu does it
+          without a pointer. */}
+      {drawsLink && (
+        <Handle
+          id="draw-link"
+          type="source"
+          position={Position.Bottom}
+          isConnectable
+          title={m.map_link_draw({ name: device.name })}
+          className="map-link-handle"
+        >
+          <CableIcon aria-hidden className="pointer-events-none size-3" />
+        </Handle>
+      )}
     </>
   );
 }

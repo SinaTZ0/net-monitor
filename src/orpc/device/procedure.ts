@@ -9,7 +9,6 @@ import {
   moveDevices,
   readDeviceDetail,
   readDeviceEditOptions,
-  readDeviceFormOptions,
   removeDevices,
   setSetupStage,
   updateDevice,
@@ -43,11 +42,6 @@ export const deviceListProcedure = base.device.list
 
 /*===== Adding a Device =====*/
 // Admins only: a new device is on everyone's map, and the collector starts polling it.
-export const deviceFormOptionsProcedure = base.device.formOptions
-  .use(requireRoleMiddleware("admin"))
-  .use(provideDbMiddleware)
-  .handler(({ context }) => readDeviceFormOptions({ db: context.db }));
-
 export const deviceAddSwitchProcedure = base.device.addSwitch
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)

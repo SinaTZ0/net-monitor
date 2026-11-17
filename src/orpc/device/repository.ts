@@ -56,6 +56,7 @@ export async function findDeviceSummary({ db, deviceId }: { db: Database; device
       snmpEnabled: device.snmpEnabled,
       icon: device.icon,
       setupStage: device.setupStage,
+      missing: device.setupMissing,
       parentDeviceId: device.parentDeviceId,
       state: deviceStatus.state,
       since: deviceStatus.since,
@@ -170,22 +171,6 @@ export function findRecentEvents({ db, deviceId, limit }: { db: Database; device
 }
 
 /*===== Adding a Device =====*/
-/** Every building and its floors, in the map's order, and every device: what the add form offers. */
-export async function findFormOptions({ db }: { db: Database }) {
-  const [buildings, areas, devices] = await Promise.all([
-    db.select({ id: building.id, name: building.name }).from(building).orderBy(asc(building.sort), asc(building.name)),
-    db
-      .select({ id: area.id, name: area.name, buildingId: area.buildingId })
-      .from(area)
-      .orderBy(asc(area.sort), asc(area.name)),
-    db
-      .select({ id: device.id, name: device.name, kind: device.kind, buildingId: device.buildingId })
-      .from(device)
-      .orderBy(asc(device.name)),
-  ]);
-  return { buildings, areas, devices };
-}
-
 export async function buildingExists({ db, buildingId }: { db: Database; buildingId: number }): Promise<boolean> {
   const [row] = await db.select({ id: building.id }).from(building).where(eq(building.id, buildingId));
   return row !== undefined;

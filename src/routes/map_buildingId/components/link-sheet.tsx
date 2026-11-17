@@ -1,12 +1,17 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UnlinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Button } from "#/components/primitive/button/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { Spinner } from "#/components/primitive/spinner/spinner";
+import { toast } from "#/components/primitive/toast/toast";
 import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
+import { describeApiFailure } from "#/lib/api-error";
 import { formatNumber } from "#/lib/locale";
 import { formatBitRate, utilisation } from "#/lib/traffic";
 import type { TrafficRange } from "#/lib/traffic";
+import { orpc } from "#/orpc/client";
 import type { MapLink, MapSnapshot } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
 import { linkSeriesQuery } from "#/routes/map_buildingId/queries";
@@ -30,19 +35,31 @@ export function LinkSheet({
   range,
   onRangeChange,
   onClose,
+  canRemove,
 }: {
   snapshot: MapSnapshot;
   linkId: number | undefined;
   range: TrafficRange;
   onRangeChange: (range: TrafficRange) => void;
   onClose: () => void;
+  /** An admin: a link drawn to an other device can be removed here. */
+  canRemove: boolean;
 }) {
   const link = linkId === undefined ? undefined : snapshot.links.find((entry) => entry.id === linkId);
 
   return (
     <Sheet open={link !== undefined} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="end" size="wide" className="overflow-y-auto">
-        {link && <LinkDetails snapshot={snapshot} link={link} range={range} onRangeChange={onRangeChange} />}
+        {link && (
+          <LinkDetails
+            snapshot={snapshot}
+            link={link}
+            range={range}
+            onRangeChange={onRangeChange}
+            canRemove={canRemove}
+            onRemoved={onClose}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -53,13 +70,39 @@ function LinkDetails({
   link,
   range,
   onRangeChange,
+  canRemove,
+  onRemoved,
 }: {
   snapshot: MapSnapshot;
   link: MapLink;
   range: TrafficRange;
   onRangeChange: (range: TrafficRange) => void;
+  canRemove: boolean;
+  onRemoved: () => void;
 }) {
   const devices = new Map(snapshot.devices.map((device) => [device.id, device]));
+  // Links to other devices are drawn by hand in arrange mode, so they're removed by hand; CDP finds the rest.
+  const drawn = [link.aDeviceId, link.bDeviceId].some((id) => id !== null && devices.get(id)?.kind === "other");
+  const queryClient = useQueryClient();
+  const remove = useMutation(
+    orpc.map.removeLink.mutationOptions({
+      onSuccess: async () => {
+        await Promise.all(
+          [orpc.map.key(), orpc.device.key(), orpc.topology.key()].map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
+        toast.add({ title: m.map_link_removed(), type: "success" });
+        onRemoved();
+      },
+      onError: (error) =>
+        toast.add({
+          title:
+            describeApiFailure({ error, fallback: m.map_link_remove_failed() }).message ?? m.map_link_remove_failed(),
+          type: "error",
+        }),
+    }),
+  );
   const aName = devices.get(link.aDeviceId)?.name ?? "?";
   const bName = link.bDeviceId === null ? (link.bLabel ?? "?") : (devices.get(link.bDeviceId)?.name ?? "?");
   const title = `${aName} – ${bName}`;
@@ -83,7 +126,7 @@ function LinkDetails({
       <dl className="px-6">
         <Row label={m.map_link_ends()}>
           <span dir="ltr">
-            {aName} {link.aPort} ↔ {bName} {link.bPort ?? "?"}
+            {aName} {link.aPort} ↔ {bName} {link.bPort ?? ""}
           </span>
         </Row>
         <Row label={m.map_link_down_now()}>{traffic ? formatBitRate(traffic.downBps) : "—"}</Row>
@@ -93,6 +136,20 @@ function LinkDetails({
           {share == null ? "—" : formatNumber(share, { style: "percent", maximumFractionDigits: 1 })}
         </Row>
       </dl>
+
+      {canRemove && drawn && (
+        <div className="px-6">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ linkId: link.id })}
+          >
+            {remove.isPending ? <Spinner data-icon="inline-start" /> : <UnlinkIcon data-icon="inline-start" />}
+            {m.map_link_remove()}
+          </Button>
+        </div>
+      )}
 
       <section className="flex flex-col gap-3 px-6 pb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -32,6 +32,8 @@ const deviceSummarySchema = z.object({
   snmpEnabled: z.boolean(),
   icon: z.enum(DEVICE_ICONS).nullable(),
   setupStage: z.enum(SETUP_STAGES).nullable(),
+  /** The template's sections the monitor's sign-in found it lacking: what Fix adds. Empty when complete or not a switch. */
+  missing: z.array(z.enum(SETUP_SECTIONS)),
   state: z.enum(DEVICE_STATES),
   since: z.date().nullable(),
   rttMs: z.number().nullable(),
@@ -216,18 +218,6 @@ const deviceMoveInputSchema = z.strictObject({
 
 export type DeviceMoveInput = z.infer<typeof deviceMoveInputSchema>;
 
-/** What the form offers: each building with its floors, and the devices that can be a parent. */
-const deviceFormOptionsSchema = z.object({
-  buildings: z.array(
-    z.object({ id: z.int(), name: z.string(), areas: z.array(z.object({ id: z.int(), name: z.string() })) }),
-  ),
-  devices: z.array(
-    z.object({ id: z.int(), name: z.string(), kind: z.enum(DEVICE_KINDS), buildingId: z.int().nullable() }),
-  ),
-});
-
-export type DeviceFormOptions = z.infer<typeof deviceFormOptionsSchema>;
-
 /*===== Editing a Device =====*/
 // An admin corrects what a device is and its address (PLAN.md 3.7). Its building and floor are not edited here: the
 // floor changes by dragging on the map, the building in the map's Arrange panel. Its upstream device isn't either: the
@@ -297,9 +287,6 @@ export const deviceAllContract = oc.errors({ ...commonErrors, ...authErrors }).o
 export const deviceListContract = oc
   .errors({ ...commonErrors, ...authErrors })
   .output(z.array(z.object({ id: z.int(), name: z.string(), kind: z.enum(DEVICE_KINDS) })));
-
-// Admins only: a new device is on everyone's map, and the collector starts polling it.
-export const deviceFormOptionsContract = oc.errors(adminErrors).output(deviceFormOptionsSchema);
 
 /**
  * The add flow's first stage. `INVALID_INPUT` carries the field messages: an address that isn't one, or another
@@ -394,7 +381,6 @@ export const deviceContract = {
   detail: deviceDetailContract,
   all: deviceAllContract,
   list: deviceListContract,
-  formOptions: deviceFormOptionsContract,
   addSwitch: deviceAddSwitchContract,
   confirmKind: deviceConfirmKindContract,
   setStage: deviceSetStageContract,

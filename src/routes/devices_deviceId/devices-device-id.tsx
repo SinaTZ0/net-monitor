@@ -18,12 +18,14 @@ import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
 import { eventActor, eventDetails } from "#/lib/event-text";
 import { collectorStatusQuery } from "#/lib/live-queries";
 import { formatDate, formatNumber } from "#/lib/locale";
+import { kindNeedsSetup } from "#/lib/network-constants";
 import { orNotFound } from "#/lib/not-found";
 import { pageMeta } from "#/lib/seo";
 import type { DeviceDetail } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 import { PortsTable } from "#/routes/devices_deviceId/components/ports-table";
-import { deviceDetailQuery, portSeriesQuery } from "#/routes/devices_deviceId/queries";
+import { SetupStatus } from "#/routes/devices_deviceId/components/setup-status";
+import { deviceDetailQuery, portSeriesQuery, setupSettingsQuery } from "#/routes/devices_deviceId/queries";
 import { deviceSearchDefaults, deviceSearchSchema } from "#/routes/devices_deviceId/search-params";
 
 /*===== Route =====*/
@@ -48,6 +50,8 @@ export const Route = createFileRoute("/_site-layout/_app-layout/devices/$deviceI
     const [detail] = await Promise.all([
       orNotFound(context.queryClient.ensureQueryData(deviceDetailQuery(deviceId))),
       context.queryClient.ensureQueryData(collectorStatusQuery()),
+      // The set-up status (admins only) needs it: whether Fix can run.
+      context.viewer.role === "admin" ? context.queryClient.ensureQueryData(setupSettingsQuery()) : undefined,
     ]);
     const port = chartedPort(detail, deps.port);
     if (port !== null) {
@@ -156,6 +160,18 @@ function DevicePage() {
         </PageHeader>
       </div>
       <StaleBanner status={status} />
+
+      {/*===== Setup =====*/}
+      {isAdmin && kindNeedsSetup(device.kind) && (
+        <SetupStatus
+          device={device}
+          fixing={search.fix === true}
+          onFix={() => navigate({ search: (prev) => ({ ...prev, fix: true }), replace: true, resetScroll: false })}
+          onClose={() =>
+            navigate({ search: (prev) => ({ ...prev, fix: undefined }), replace: true, resetScroll: false })
+          }
+        />
+      )}
 
       {/*===== Facts =====*/}
       <ReadoutStrip layout="grid">

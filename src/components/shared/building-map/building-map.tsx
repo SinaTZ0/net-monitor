@@ -8,10 +8,17 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
+import type { OnConnectEnd } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 
-import { buildMapGraph, deviceNodeId, deviceSize } from "#/components/shared/building-map/build-map-graph";
+import {
+  buildMapGraph,
+  canTakeLink,
+  deviceNodeId,
+  deviceSize,
+  SWITCH_SIZE,
+} from "#/components/shared/building-map/build-map-graph";
 import type { DeviceWidths, MapFilters, MapNode, SlotNode } from "#/components/shared/building-map/build-map-graph";
 import { DeviceNode } from "#/components/shared/building-map/device-node";
 import { FloorNode } from "#/components/shared/building-map/floor-node";
@@ -76,6 +83,11 @@ export type BuildingMapProps = Omit<MapActions, "onResizeArea"> & {
   placements?: Placements;
   /** In edit mode, a device was dropped from the panel or dragged on the canvas: where it is now. */
   onPlace?: (deviceId: number, placement: Placement) => void;
+  /**
+   * In edit mode, a device of another building (or of none) was dropped from the panel: it moves to this one, and
+   * `onPlace` has its place. Without it, such a drop is refused.
+   */
+  onBringHere?: (deviceId: number, placement: Placement) => void;
   /** No zoom buttons, no panning by hand: a wall screen (`/tv`). */
   kiosk?: boolean;
 };
@@ -108,9 +120,11 @@ export function BuildingMapCanvas({
   onOpenBuilding,
   onOpenLink,
   onEditArea,
+  onDrawLink,
   onLayoutChange,
   placements = NO_PLACEMENTS,
   onPlace,
+  onBringHere,
   kiosk = false,
 }: BuildingMapProps) {
   const { theme } = useTheme();
@@ -264,14 +278,38 @@ export function BuildingMapCanvas({
   };
   const onDrop = (event: DragEvent) => {
     const id = Number(event.dataTransfer.getData(DEVICE_DRAG_TYPE));
+    if (!editing || !onPlace || !Number.isInteger(id) || id <= 0) return;
     const device = arranged.devices.find((entry) => entry.id === id && entry.buildingId === arranged.building.id);
-    if (!editing || !onPlace || !device) return;
+    // Another building's device (or one in none) comes here first; until the snapshot has it, it has a switch's size.
+    if (!device && !onBringHere) return;
     event.preventDefault();
     // The box lands centred under the pointer.
-    const size = deviceSize(device, widths);
+    const size = device ? deviceSize(device, widths) : SWITCH_SIZE;
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    placeMoved([[id, placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size)]]);
+    const placement = placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size);
+    placeMoved([[id, placement]]);
+    if (!device) onBringHere?.(id, placement);
   };
+
+  /*------ Drawing a Link ------*/
+  // From an other device's handle to a switch or a hub. The pointer is let go over the box, not over a handle (a box
+  // has one per link), so the box under it is the far end.
+  const onConnectEnd: OnConnectEnd = (event, connection) => {
+    if (!onDrawLink || !connection.fromNode) return;
+    const point = "changedTouches" in event ? event.changedTouches[0] : event;
+    if (!point) return;
+    const fromId = connection.fromNode.id;
+    const drawn = getNodes();
+    const from = drawn.find((node) => node.id === fromId);
+    const toId = document
+      .elementsFromPoint(point.clientX, point.clientY)
+      .map((element) => element.closest<HTMLElement>(".react-flow__node")?.dataset.id)
+      .find((id) => id !== undefined && id !== fromId);
+    const to = drawn.find((node) => node.id === toId);
+    if (from?.type !== "device" || to?.type !== "device" || !canTakeLink(to.data.device)) return;
+    onDrawLink(from.data.device.id, to.data.device.id);
+  };
+
   /*------ Dragging One Device ------*/
   // Where every floor device is drawn as the drag starts: the order the gap moves through.
   const onNodeDragStart = (_event: unknown, node: MapNode, dragged: MapNode[]) => {
@@ -367,8 +405,8 @@ export function BuildingMapCanvas({
   }, [kiosk, fitView]);
 
   const actions = useMemo(
-    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, onResizeArea: moveArea }),
-    [editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, moveArea],
+    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, onDrawLink, onResizeArea: moveArea }),
+    [editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, onDrawLink, moveArea],
   );
 
   return (
@@ -387,9 +425,11 @@ export function BuildingMapCanvas({
             onNodeDragStop={editing ? onNodeDragStop : undefined}
             onDragOver={onDragOver}
             onDrop={onDrop}
+            onConnectEnd={editing ? onConnectEnd : undefined}
             colorMode={theme ?? "light"}
             connectionMode={ConnectionMode.Loose}
-            nodesConnectable={false}
+            // Only other devices' link handles connect (`DeviceNode`); the port tags never do.
+            nodesConnectable={editing && onDrawLink !== undefined}
             nodesDraggable={editing}
             elementsSelectable={editing}
             // The nodes hold their own buttons; a second tab stop on each wrapper would only repeat them.

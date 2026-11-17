@@ -196,6 +196,24 @@
   "map_link_utilisation_label": "Utilisation",
   "map_link_chart_title": "Traffic",
   "map_link_chart_label": "Traffic on {name}",
+  "map_link_draw": "Drag to a switch or hub to link {name}",
+  "map_link_title": "Link {name}",
+  "map_link_description": "Its upstream device follows this link. It replaces the link it has now.",
+  "map_link_to": "Switch or hub",
+  "map_link_pick": "Pick one",
+  "map_link_port": "Switch port",
+  "map_link_port_hint": "Optional. With a port, the link shows its traffic and goes down with it. Several devices can share one.",
+  "map_link_port_hub": "A hub has no ports the monitor knows.",
+  "map_link_no_port": "No port",
+  "map_link_submit": "Link",
+  "map_link_added": "{name} is linked to {to}.",
+  "map_link_failed": "The link couldn't be saved.",
+  "map_link_remove": "Remove link",
+  "map_link_removed": "Link removed.",
+  "map_link_remove_failed": "The link couldn't be removed.",
+  "map_link_error_from": "Only an other device is linked by hand.",
+  "map_link_error_to": "Link it to a switch or a hub.",
+  "map_link_error_port": "That switch has no such port.",
   "map_legend_low": "Under 50% full",
   "map_legend_medium": "50–75% full",
   "map_legend_high": "Over 75% full",
@@ -522,11 +540,7 @@
   "device_error_ip_in_use": "Another device already has this address.",
   "device_error_building": "This building no longer exists.",
   "device_error_area": "This floor isn't in the chosen building.",
-  "device_form_building": "Building",
-  "device_form_area": "Floor",
-  "device_form_area_none": "No floor",
   "device_add_cancel": "Cancel",
-  "device_form_loading": "Loading the choices…",
   "device_range_open": "Add a range",
   "device_range_from": "First address",
   "device_range_to": "Last address",
@@ -564,15 +578,21 @@
   "map_devices_search": "Search names or addresses",
   "map_devices_unplaced": "Not on the map",
   "map_devices_unplaced_hint": "Drag one onto a floor, or pick a floor from the menu beside it.",
-  "map_devices_off_floor": "On the map, off the floors",
   "map_devices_core_tags": "Shown as port tags beside the switches",
   "map_devices_none": "No devices found.",
-  "map_devices_empty_group": "Empty",
   "map_devices_actions": "Actions for {name}",
   "map_devices_place_on": "Place on",
   "map_devices_remove": "Take off the map",
   "map_devices_show": "{name}: show on the map",
   "map_devices_drag": "{name}: drag it onto a floor",
+  "map_devices_no_building": "No building yet",
+  "map_devices_no_building_hint": "Drag one onto a floor to put it in this building.",
+  "map_devices_placed": "On this map",
+  "map_devices_drag_here": "{name}: drag it onto a floor to move it to this building",
+  "map_devices_bring_to": "Move here, onto",
+  "map_devices_bring_unplaced": "This building, not on the map yet",
+  "map_devices_bring_failed": "The device couldn't be moved to this building.",
+  "map_devices_link": "Link to a switch…",
   "topology_add_device": "Add this device",
   "setup_off_title": "Setup is off",
   "setup_off_body": "The monitor's address for the switches (MONITOR_ADDRESS) is empty in the server's settings. Without it, the switch can't be told to let the monitor in and send it syslog.",
@@ -582,14 +602,13 @@
   "setup_settings_account": "Monitor's SSH account",
   "setup_settings_ready": "Ready",
   "setup_settings_missing": "Not set",
-  "setup_start": "Set up",
   "setup_incomplete_missing": "Missing:",
   "setup_check_again": "Check again",
   "setup_check_complete": "{name} has all of the monitor's settings now.",
   "setup_check_still_missing": "{name} still lacks some of the monitor's settings.",
   "devices_title": "Devices",
   "devices_intro": "Every device the monitor watches, where it is and its state now. Open one for its ports, traffic and events.",
-  "devices_intro_admin": "Every device the monitor watches, where it is and its state now. A switch is added only when the monitor signs in to it with its own account; one marked “Needs setup” lacks some of the monitor's settings, and Set up adds them.",
+  "devices_intro_admin": "Every device the monitor watches, where it is and its state now. A switch is added only when the monitor signs in to it with its own account; one marked “Needs setup” lacks some of the monitor's settings, and Fix adds them.",
   "devices_filters": "Filters",
   "devices_filter_state": "State",
   "devices_filter_any_state": "Every state",
@@ -619,7 +638,6 @@
     }
   ],
   "setup_failed": "That didn't work. Try again.",
-  "setup_device_title": "Set up {device}",
   "setup_clock": "Set the clock",
   "setup_clock_hint": "Take the time from {server} and drop summer time (Iran stopped it in 2022).",
   "setup_reading": "The monitor is reading the switch with its own account and backing it up…",
@@ -755,44 +773,9 @@
       }
     }
   ],
-  "devices_group_setup": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "Set up ({countText})"
-      }
-    }
-  ],
-  "devices_group_move": "Move…",
   "devices_group_remove": "Remove…",
   "devices_group_clear": "Clear selection",
   "devices_group_failed": "That didn't work. Try again.",
-  "devices_move_title": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "Move {countText} devices"
-      }
-    }
-  ],
-  "devices_move_description": "Put the selected devices in one building and floor. A device whose floor changes is laid out again on the map.",
-  "devices_move_area_hint": "Without a floor they leave the map and wait in its devices panel.",
-  "devices_move_submit": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "Move {countText} devices"
-      }
-    }
-  ],
-  "devices_move_done": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} devices were moved."
-      }
-    }
-  ],
   "devices_remove_title": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -826,19 +809,6 @@
       }
     }
   ],
-  "setup_group_title_plain": "Set up switches",
-  "setup_group_title": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "Set up {countText} switches"
-      }
-    }
-  ],
-  "setup_group_intro": "The monitor reads each switch with its own account, backs it up and plans the lines it lacks, as on a single switch's setup. One yes applies the plans one switch at a time; a switch where anything fails gets its old config back.",
-  "setup_group_none": "None of the selected devices is a switch. Go back to the devices and select switches.",
-  "setup_group_step_plan": "1. Backup, plan and apply",
-  "setup_group_plan_intro": "Open a switch's plan to see the lines it would get. Until you save them on the switches, a reload removes them all.",
   "setup_group_count_reading": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -852,14 +822,6 @@
       "declarations": ["input count", "local countText = count: number"],
       "match": {
         "": "{countText} ready to apply"
-      }
-    }
-  ],
-  "setup_group_count_nothing": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} with nothing to add"
       }
     }
   ],
@@ -887,8 +849,6 @@
       }
     }
   ],
-  "setup_group_stop": "Stop after this switch",
-  "setup_group_stopping": "Stopping after this switch…",
   "setup_group_confirm_title": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -1350,5 +1310,9 @@
     }
   ],
   "devices_unfinished_body": "Each stopped at the stage it was at when its page closed. Continue them together, or one by one from the list.",
-  "devices_continue_all": "Continue all"
+  "devices_continue_all": "Continue all",
+  "device_fix": "Fix",
+  "device_fix_title": "Fix the monitor's settings",
+  "device_missing_title": "Some of the monitor's settings are missing",
+  "device_missing_body": "Fix reads the switch and adds only what it lacks; it is saved on the switch only when you say so."
 }

@@ -2,7 +2,7 @@ import { and, asc, count, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "#/db/client.server";
-import { area, building, device, deviceStatus, event, link } from "#/db/schema";
+import { area, building, device, deviceStatus, event, link, networkInterface } from "#/db/schema";
 
 /*===== Buildings =====*/
 export function findBuildings({ db }: { db: Database }) {
@@ -249,4 +249,55 @@ export async function clearDevicePositions({
     .update(device)
     .set({ areaId: null, side: null, positionX: null, positionY: null })
     .where(and(inArray(device.id, ids), eq(device.buildingId, buildingId)));
+}
+
+/*===== Drawn Links =====*/
+/** What a drawn link's ends are: their kind and icon decide whether the two may be linked. */
+export function findLinkEnds({ db, ids }: { db: Database; ids: number[] }) {
+  return db.select({ id: device.id, kind: device.kind, icon: device.icon }).from(device).where(inArray(device.id, ids));
+}
+
+/** Whether the switch has a port by that name, as its SNMP walk found it. */
+export async function portExists({ db, deviceId, port }: { db: Database; deviceId: number; port: string }) {
+  const [row] = await db
+    .select({ id: networkInterface.id })
+    .from(networkInterface)
+    .where(and(eq(networkInterface.deviceId, deviceId), eq(networkInterface.ifName, port)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Links an other device to `toDeviceId` in place of the links it had up (those with it as `a`); links to it, from
+ * devices behind it when it's a hub, stay.
+ */
+export function replaceDrawnLink({
+  db,
+  deviceId,
+  toDeviceId,
+  port,
+}: {
+  db: Database;
+  deviceId: number;
+  toDeviceId: number;
+  port: string | null;
+}): Promise<number> {
+  return db.transaction(async (tx) => {
+    await tx.delete(link).where(eq(link.aDeviceId, deviceId));
+    const [row] = await tx
+      .insert(link)
+      .values({ aDeviceId: deviceId, aPort: "", bDeviceId: toDeviceId, bPort: port, kind: "uplink", measureSide: "b" })
+      .returning({ id: link.id });
+    return row!.id;
+  });
+}
+
+/** Deletes the link when an other device is at one of its ends. */
+export async function deleteDrawnLink({ db, linkId }: { db: Database; linkId: number }): Promise<boolean> {
+  const others = db.select({ id: device.id }).from(device).where(eq(device.kind, "other"));
+  const removed = await db
+    .delete(link)
+    .where(and(eq(link.id, linkId), or(inArray(link.aDeviceId, others), inArray(link.bDeviceId, others))))
+    .returning({ id: link.id });
+  return removed.length > 0;
 }

@@ -181,7 +181,7 @@ out automatically.
 - `fping -C 1 -q -t 800 <ips…>` every 10 s, parsed per host (RTT or loss).
 - Per-device state machine: `up` → `down` after **3 consecutive** misses (~30 s); `down` → `up` after **2** hits. This
   avoids flapping alerts.
-- **Dependencies**: each device has a `parent_device_id` (derived from links toward the core, editable). If the
+- **Dependencies**: each device has a `parent_device_id`, set by the network tree (3.9) and never by hand. If the
   parent is down, the child becomes `unreachable` instead of `down`, and only the parent alerts.
 - Extra state `degraded`: ping OK but SNMP failing for more than 3 polls (wrong credentials, ACL, high CPU).
 - Every transition writes `device_status` (current) and a `down`/`up` event (history, used for availability %).
@@ -262,8 +262,8 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
 | `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
 | `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
 | `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
-| `/settings/setup`         | Several switches' setup together (`?ids=`), from the devices page's selection (3.10 → Group actions). (admin)                                                                           |
-| `/settings/setup/$id`     | One switch's setup (3.10), from the devices page: backs it up, adds the template's missing lines (4.1). (admin)                                                                         |
+| `/devices/add`            | A switch (one address or a range) added in stages, or an access point or other device by a short form (3.10). (admin)                                                                   |
+| `/network-tree`           | Every device's upstream device, worked out from CDP, and what keeps the tree from applying (3.9)                                                                                        |
 | `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
 | `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
 
@@ -282,8 +282,13 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
   `↓120M │ ↑30M` with each rate amber or red by its own share, tooltip with a sparkline of the last hour.
 - Click a node → side `Sheet` (template primitive) with a summary and a link to the device page. Click an edge → traffic
   chart for that link.
-- **Edit mode** (admin): drag nodes and groups, save positions. v1 edits links in the settings table. Drawing links
-  on the canvas comes later.
+- **Edit mode** (admin, "Arrange"): drag nodes and floors, save positions. A panel beside the canvas lists the devices
+  that can come onto the map: those in no building yet and this building's devices off the map (open), then the ones on
+  it and each other building's (closed until opened or searched). Dropping another building's device on a floor moves
+  it to this building (`device.move`); the menu beside each row does the same without dragging. An other device's link
+  is drawn from a handle on its box to a switch or a hub (an other device with the hub icon), with the switch's port if
+  known (`map.addLink`, in place of the link it had; several devices may share a port); the link sheet removes it
+  (`map.removeLink`). Links between switches come from CDP (3.9).
 - Canvas forced to `dir="ltr"` (page stays RTL). Client-only render (no SSR for the canvas). `fitView` on load.
 - One oRPC call `map.snapshot { buildingId }` returns devices, states, links and the latest rates in one query (~30
   nodes per building, trivial). `map.campus` returns the per-building summaries.
@@ -358,6 +363,13 @@ is an optional import on top: its seed matches buildings and floors by name, so 
   - A person reviews the draft once, and `db:seed:topology` loads it.
 - **Ongoing**: the collector reads CDP over SNMP hourly (3.4), and `/settings/topology` shows any drift from the DB
   (re-cabling, a new switch, a moved AP). Nothing changes on the map without an admin accepting it.
+- **Network tree** (2026-11-17): upstream devices come from CDP, never typed in (`src/orpc/topology/tree.ts`). Every
+  core is a root; a switch hangs from the next hop toward the nearest core (fewest hops, then a pair both sides report,
+  then the faster link, then its current parent, then the name). An access point hangs from the switch whose CDP sees
+  it, an other device from the switch or hub its drawn link ends at (3.7). The tree applies only while it is complete
+  (the gate): at least one core, every switch with a route to a core, and no CDP neighbour that looks like a switch
+  missing from the monitor. It runs after each CDP read, an admin's edit and a drawn link, and writes each change as a
+  `device_edited` event by the monitor; `/network-tree` shows it and what keeps the gate closed.
 - Devices without CDP (some APs, unmanaged switches): entered by hand, marked `source: manual`. `retention.prune` deletes in batches
   nightly.
 
@@ -368,39 +380,43 @@ app first takes the backup, then adds the minimal config for it to work with thi
 script planned in 4.1 (`scripts/switch-config/`) with a page, and moves "pushing config from the UI" out of 10 for this
 one template.
 
-- **Adding a device** (map arrange mode, `/settings/topology`, and `/devices`, which replaced the "Add device" page
-  `/settings/setup` on 2026-11-17, the user's request: a devices page with the add buttons on it): access points and the rest are only pinged, watched at once. A switch or core is only added when the
-  monitor's SSH works (the user's call, 2026-11-17: there are no waiting devices, no "Add without activating", and the
-  `device.pending` column was dropped, its rows deleted, in migration 0007). **Add** first has the monitor read
-  `show version` at the address with its own account (`SWITCH_SSH_USER`), which also names a switch left without a
-  name by its hostname and fills in the model, so the form has no model field for them. When that fails nothing is
-  stored and a dialog says why (the SSH side's reason). Then the device is stored and the monitor signs in again by
-  the row: the sign-in backs the config up and pins the host key (should it fail, the row is deleted again). The
-  device is monitored, and the template's sections it still lacks (planned as below, the clock left out) are kept in
-  `device.setup_missing`: the devices page marks it "Needs setup" (with a filter for them) and offers
-  Check again and Set up, and SNMP is polled only when neither `snmp` nor `access` is missing.
-- **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
-  SSH doesn't work): "Add a range" on `/devices` takes a first and last address (at most 256), a building, and
-  optionally a floor and upstream device for all of them. `device.addRange` streams each address's outcome: an address
-  a device already has is left alone; a TCP probe of port 22 (2 s, 32 at once) skips the silent ones; the monitor's own
-  account reads `show version` for the hostname and model; then each is added as **Add** adds one (4 at once). Where
-  nothing answers, the sign-in fails, or the output isn't IOS, nothing is stored.
-  Stop or closing the sheet ends the stream and starts no more addresses. On the simulated network, `SIM_UNLISTED`
-  (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at 192.168.0.97–99 (the last refuses the
-  monitor's account).
-- **Set up** is for a monitored switch that lacks some of the template: the devices page, or `/settings/setup/$deviceId`
-  directly.
+- **Adding a switch** (`/devices/add`, 2026-11-17: it replaced the add form, the range sheet and the `/settings/setup`
+  pages), in stages:
+  1. **Address**: the monitor signs in with its own account (`SWITCH_SSH_USER`), pins the host key, reads
+     `show version` (hostname, model), `show cdp neighbors detail` and the running-config, backs the config up, and
+     stores the switch unfinished (`device.setup_stage`), in the building whose map it was added from, or none. When it
+     can't sign in nothing is stored and the page says why (the SSH side's reason). The tree runs.
+  2. **What it is**: switch or core, guessed from the model; the page shows where it will hang in the tree, or why it
+     can't yet.
+  3. **Set up**: the template lines it lacks (below), applied once an admin agrees; Save (`write memory`) is a separate
+     yes.
+  4. **Check**: the first ping and SNMP answers, then it is finished.
+
+  An unfinished switch shows "Not finished" on `/devices` with **Continue**, which reopens the flow where it stopped.
+
+- **A range** (the user's request, 2026-11-17: add switches by a range of IPs, named by SSH, and none whose SSH doesn't
+  work): the same stages as one table, for at most 256 addresses. `device.addRange` streams each address's outcome: an
+  address a device already has is left alone; a TCP probe of port 22 (2 s, 32 at once) skips the silent ones; the rest
+  are added as one switch is (4 at once), or reported with the reason. Stop ends the stream and starts no more
+  addresses. The set-up reads 3 switches at once and applies one at a time, with Stop after the switch in hand. On the
+  simulated network, `SIM_UNLISTED` (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at
+  192.168.0.97–99 (the last refuses the monitor's account).
+- **Access points and other devices**: a short form (name, address, and for an other device an icon); they are only
+  pinged. An other device's link is drawn on the map (3.7).
+- **Building and floor** are never asked in a form: the floor changes by dragging on the map, the building in arrange
+  mode's devices panel.
+- **Fix**: Check again (on a switch's page, or for a selection on `/devices`) signs in again and keeps the template's
+  sections the switch still lacks in `device.setup_missing`; the devices page and the switch's page show them, and its
+  page offers **Fix**, which runs the set-up stage in place. SNMP is polled only when neither `snmp` nor `access` is
+  missing.
 - **Group actions** (the user's request, 2026-11-17): admins tick devices on `/devices` (a box per row, one for every
-  row shown; only the rows shown are acted on) and a bar offers: **Check again** (`setup.checkMany`, streamed, 4
-  switches at once, a toast sums it up), **Back up the config** (`config.fetchSome` queues `config.fetch` for those
-  the archive reads), **Set up** (`/settings/setup?ids=`: every switch read and planned as on its own page, 3 at once;
-  one confirmed yes applies the plans one switch at a time, with Stop after the switch in hand; then one Save for those
-  set up), **Move** (`device.move`: one building and floor, optionally one parent; a parent that is one of them or
-  below one is refused; a device whose floor changes loses its map position) and **Remove** (`device.remove`, after a
-  dialog naming them: ports, links, traffic and config versions go with them, events stay, the switches are untouched).
+  row shown; only the rows shown are acted on) and a bar at the top of the table offers: **Check again**
+  (`setup.checkMany`, streamed, 4 switches at once, a toast sums it up), **Back up the config** (`config.fetchSome`
+  queues `config.fetch` for those the archive reads) and **Remove** (`device.remove`, after a dialog naming them:
+  ports, links, traffic and config versions go with them, events stay, the switches are untouched).
 - **The monitor's account** (the user's call, 2026-11-17: no username and password on the page): every stored switch
   already takes the monitor's own privilege-15 account (`SWITCH_SSH_USER`), so the setup reads, applies and saves with
-  it. Opening the page reads the switch and shows the plan; one button applies it. The steps run in the request (the
+  it. The set-up stage reads the switch and shows the plan; one button applies it. The steps run in the request (the
   apply streams its steps, oRPC `asyncIteratorObject`).
 - **Backup first**: the running-config is stored as a config version (trigger `setup`) before anything is typed, and
   pins the SSH host key (3.5). `show version` fills in the model, serial number and IOS version.

@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import {
   CircleAlertIcon,
@@ -24,14 +24,13 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/primi
 import { Label } from "#/components/primitive/label/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
 import { Spinner } from "#/components/primitive/spinner/spinner";
-import { toast } from "#/components/primitive/toast/toast";
 import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { DEVICE_STATE_LOOK, DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
+import { useCheckAgain } from "#/hooks/use-check-again";
 import { useSearchText } from "#/hooks/use-search-text";
-import { describeApiFailure } from "#/lib/api-error";
 import { DEVICE_KIND_LABEL, SETUP_SECTION_LABEL } from "#/lib/device-labels";
 import { formatDate, formatList, formatNumber } from "#/lib/locale";
 import { cn } from "#/lib/utils";
@@ -204,12 +203,10 @@ function AdminNotices({ devices }: { devices: DeviceRow[] }) {
 }
 
 /**
- * The selection bar, told whether the setup can run (the monitor's address is set). It slides open with the first
- * device selected and shut with the last, so the list below moves rather than jumps; while it shuts it still shows
- * the devices it last had.
+ * The selection bar. It slides open with the first device selected and shut with the last, so the list below moves
+ * rather than jumps; while it shuts it still shows the devices it last had.
  */
 function AdminSelectionBar({ devices, onClear }: { devices: DeviceRow[]; onClear: () => void }) {
-  const { data: settings } = useSuspenseQuery(settingsQuery());
   const open = devices.length > 0;
   const [held, setHeld] = useState(devices);
   // Kept in step while open (a new array each render, so compared by what it holds), left as it was once shut.
@@ -228,7 +225,7 @@ function AdminSelectionBar({ devices, onClear }: { devices: DeviceRow[]; onClear
       {/* Room at the sides and top for the bar's ring and shadow, which the hiding would otherwise cut off. */}
       <div className="-mx-2 -mt-1 min-h-0 overflow-hidden px-2 pt-1">
         <div className="pb-6">
-          <SelectionBar devices={open ? devices : held} setupOn={Boolean(settings.monitor)} onClear={onClear} />
+          <SelectionBar devices={open ? devices : held} onClear={onClear} />
         </div>
       </div>
     </div>
@@ -496,10 +493,6 @@ function DeviceTableRow({
 }
 
 /*===== Setup =====*/
-/**
- * A switch's setup: complete, or the sections it lacks with Check again and Set up. Only switches and cores are set
- * up; the rest are only pinged.
- */
 /** The add flow's stage an unfinished switch stopped at. */
 const STAGE_LABEL: Record<SetupStage, () => string> = {
   kind: m.add_stage_kind,
@@ -507,6 +500,10 @@ const STAGE_LABEL: Record<SetupStage, () => string> = {
   check: m.add_stage_check,
 };
 
+/**
+ * A switch's setup: complete, or the sections it lacks with Check again and Fix (on its page). Only switches and
+ * cores are set up; the rest are only pinged.
+ */
 function SetupCell({ device }: { device: DeviceRow }) {
   // Loaded with the page for admins, the only ones this column is shown to.
   const { data: settings } = useSuspenseQuery(settingsQuery());
@@ -554,44 +551,16 @@ function SetupCell({ device }: { device: DeviceRow }) {
         {/* Setup tells the switch the monitor's address: nothing to set up without one. */}
         {settings.monitor && (
           <Link
-            to="/settings/setup/$deviceId"
+            to="/devices/$deviceId"
             params={{ deviceId: String(device.id) }}
+            search={{ fix: true }}
             className={buttonVariants({ size: "sm" })}
           >
             <WrenchIcon data-icon="inline-start" />
-            {m.setup_start()}
+            {m.device_fix()}
           </Link>
         )}
       </div>
     </div>
-  );
-}
-
-/**
- * The monitor signs in to the switch with its own account again (`setup.activate`) and checks what it still lacks. The
- * toast says how it went.
- */
-function useCheckAgain(name: string) {
-  const queryClient = useQueryClient();
-  return useMutation(
-    orpc.setup.activate.mutationOptions({
-      onSuccess: async ({ missing }) => {
-        await Promise.all(
-          [orpc.device.key(), orpc.map.key(), orpc.availability.key()].map((queryKey) =>
-            queryClient.invalidateQueries({ queryKey }),
-          ),
-        );
-        const complete = missing.length === 0;
-        toast.add({
-          title: complete ? m.setup_check_complete({ name }) : m.setup_check_still_missing({ name }),
-          type: complete ? "success" : "warning",
-        });
-      },
-      onError: (error) =>
-        toast.add({
-          title: describeApiFailure({ error, fallback: m.setup_failed() }).message ?? m.setup_failed(),
-          type: "error",
-        }),
-    }),
   );
 }

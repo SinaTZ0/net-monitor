@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute, notFound, stripSearchParams } from "@tanstack/react-router";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -7,16 +7,22 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
+import { toast } from "#/components/primitive/toast/toast";
 import { BuildingMapCanvas } from "#/components/shared/building-map/building-map";
+import type { Placement } from "#/components/shared/building-map/building-map";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
+import { describeApiFailure } from "#/lib/api-error";
 import { collectorStatusQuery, mapSnapshotQuery } from "#/lib/live-queries";
 import { orNotFound } from "#/lib/not-found";
 import { pageMeta } from "#/lib/seo";
+import { orpc } from "#/orpc/client";
 import { m } from "#/paraglide/messages";
 import { DeviceSheet } from "#/routes/map_buildingId/components/device-sheet";
 import { DevicesPanel } from "#/routes/map_buildingId/components/devices-panel";
 import { FloorSheet } from "#/routes/map_buildingId/components/floor-sheet";
+import { LinkDialog } from "#/routes/map_buildingId/components/link-dialog";
+import type { LinkDraft } from "#/routes/map_buildingId/components/link-dialog";
 import { LinkSheet } from "#/routes/map_buildingId/components/link-sheet";
 import { MapLegend } from "#/routes/map_buildingId/components/map-legend";
 import { MapTopBar } from "#/routes/map_buildingId/components/map-top-bar";
@@ -105,6 +111,36 @@ function BuildingMapPage() {
   const [floorSheet, setFloorSheet] = useAtom(mapFloorSheetAtom);
   const editArea = useCallback((areaId: number) => setFloorSheet({ kind: "edit", areaId }), [setFloorSheet]);
   const { viewer } = Route.useRouteContext();
+
+  /*------ Another Building's Device ------*/
+  // Dropped from the devices panel (or placed from its menu): it moves to this building now, with the floor it landed
+  // on; where on the floor is the placement, saved with the layout. It stays here if the arranging is cancelled.
+  const queryClient = useQueryClient();
+  const { mutate: moveHere } = useMutation(
+    orpc.device.move.mutationOptions({
+      onSuccess: () =>
+        Promise.all([orpc.map.key(), orpc.device.key()].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+      onError: (error) =>
+        toast.add({
+          title:
+            describeApiFailure({ error, fallback: m.map_devices_bring_failed() }).message ??
+            m.map_devices_bring_failed(),
+          type: "error",
+        }),
+    }),
+  );
+  const placeHere = useCallback(
+    (deviceId: number, placement: Placement) => {
+      if (placement.position !== null) placeDevice(deviceId, placement);
+      moveHere({ deviceIds: [deviceId], buildingId, areaId: placement.areaId });
+    },
+    [moveHere, buildingId, placeDevice],
+  );
+
+  /*------ Drawn Links ------*/
+  const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null);
+  const drawLink = useCallback((deviceId: number, toDeviceId: number) => setLinkDraft({ deviceId, toDeviceId }), []);
+
   // A new building's map: nothing to draw until it has a floor or a device.
   const empty = snapshot.areas.length === 0 && !snapshot.devices.some((device) => device.buildingId === buildingId);
   // Arranging is for the building on screen: another building, or another page, starts out of it.
@@ -149,9 +185,11 @@ function BuildingMapPage() {
                     onOpenBuilding={openBuilding}
                     onOpenLink={openLink}
                     onEditArea={editArea}
+                    onDrawLink={drawLink}
                     onLayoutChange={setLayout}
                     placements={placements}
                     onPlace={placeDevice}
+                    onBringHere={placeHere}
                   />
                 </ClientOnly>
               </div>
@@ -179,6 +217,8 @@ function BuildingMapPage() {
                 snapshot={snapshot}
                 placements={placements}
                 onPlace={placeDevice}
+                onBringHere={placeHere}
+                onLink={(deviceId) => setLinkDraft({ deviceId })}
                 // The add page puts it in this building; the arrangement so far stays in memory meanwhile.
                 onAdd={() => void navigate({ to: "/devices/add", search: { building: buildingId } })}
               />
@@ -205,7 +245,9 @@ function BuildingMapPage() {
         range={search.range}
         onRangeChange={(range) => navigate({ search: (prev) => ({ ...prev, range }), replace: true })}
         onClose={() => navigate({ search: (prev) => ({ ...prev, link: undefined, range: undefined }) })}
+        canRemove={viewer.role === "admin"}
       />
+      <LinkDialog snapshot={snapshot} draft={linkDraft} onClose={() => setLinkDraft(null)} />
       <FloorSheet snapshot={snapshot} state={floorSheet} onClose={() => setFloorSheet(null)} />
     </ReactFlowProvider>
   );

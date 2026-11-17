@@ -196,6 +196,24 @@
   "map_link_utilisation_label": "بهره‌وری",
   "map_link_chart_title": "ترافیک",
   "map_link_chart_label": "ترافیک {name}",
+  "map_link_draw": "برای لینک کردن {name} تا یک سوئیچ یا هاب بکشید",
+  "map_link_title": "لینک {name}",
+  "map_link_description": "دستگاه بالادستی‌اش از این لینک پیروی می‌کند. جای لینکی را که الان دارد می‌گیرد.",
+  "map_link_to": "سوئیچ یا هاب",
+  "map_link_pick": "یکی را انتخاب کنید",
+  "map_link_port": "پورت سوئیچ",
+  "map_link_port_hint": "اختیاری. با پورت، لینک ترافیک آن را نشان می‌دهد و با قطع شدنش قطع می‌شود. چند دستگاه می‌توانند یک پورت را با هم داشته باشند.",
+  "map_link_port_hub": "مانیتور پورت‌های هاب را نمی‌شناسد.",
+  "map_link_no_port": "بدون پورت",
+  "map_link_submit": "لینک کن",
+  "map_link_added": "{name} به {to} لینک شد.",
+  "map_link_failed": "لینک ذخیره نشد.",
+  "map_link_remove": "حذف لینک",
+  "map_link_removed": "لینک حذف شد.",
+  "map_link_remove_failed": "لینک حذف نشد.",
+  "map_link_error_from": "فقط دستگاه‌های دیگر با دست لینک می‌شوند.",
+  "map_link_error_to": "آن را به یک سوئیچ یا هاب لینک کنید.",
+  "map_link_error_port": "آن سوئیچ چنین پورتی ندارد.",
   "map_legend_low": "کمتر از ۵۰٪ پر",
   "map_legend_medium": "۵۰ تا ۷۵٪ پر",
   "map_legend_high": "بیش از ۷۵٪ پر",
@@ -522,11 +540,7 @@
   "device_error_ip_in_use": "دستگاه دیگری همین آدرس را دارد.",
   "device_error_building": "این ساختمان دیگر وجود ندارد.",
   "device_error_area": "این طبقه در ساختمان انتخاب‌شده نیست.",
-  "device_form_building": "ساختمان",
-  "device_form_area": "طبقه",
-  "device_form_area_none": "بدون طبقه",
   "device_add_cancel": "انصراف",
-  "device_form_loading": "در حال بارگذاری گزینه‌ها…",
   "device_range_open": "افزودن از بازهٔ آدرس",
   "device_range_from": "آدرس اول",
   "device_range_to": "آدرس آخر",
@@ -564,15 +578,21 @@
   "map_devices_search": "جستجوی نام یا آدرس",
   "map_devices_unplaced": "بیرون از نقشه",
   "map_devices_unplaced_hint": "یکی را روی یک طبقه بکشید، یا از منوی کنارش طبقه‌ای انتخاب کنید.",
-  "map_devices_off_floor": "روی نقشه، بیرون از طبقه‌ها",
   "map_devices_core_tags": "به شکل برچسب پورت کنار سوئیچ‌ها",
   "map_devices_none": "دستگاهی پیدا نشد.",
-  "map_devices_empty_group": "خالی",
   "map_devices_actions": "کارهای {name}",
   "map_devices_place_on": "گذاشتن روی",
   "map_devices_remove": "برداشتن از نقشه",
   "map_devices_show": "{name}: نشان دادن روی نقشه",
   "map_devices_drag": "{name}: آن را روی یک طبقه بکشید",
+  "map_devices_no_building": "هنوز در هیچ ساختمانی نیست",
+  "map_devices_no_building_hint": "یکی را روی یک طبقه بکشید تا به این ساختمان بیاید.",
+  "map_devices_placed": "روی این نقشه",
+  "map_devices_drag_here": "{name}: آن را روی یک طبقه بکشید تا به این ساختمان بیاید",
+  "map_devices_bring_to": "آوردن به اینجا، روی",
+  "map_devices_bring_unplaced": "این ساختمان، هنوز بیرون از نقشه",
+  "map_devices_bring_failed": "دستگاه به این ساختمان منتقل نشد.",
+  "map_devices_link": "لینک به یک سوئیچ…",
   "topology_add_device": "افزودن این دستگاه",
   "setup_off_title": "آماده‌سازی خاموش است",
   "setup_off_body": "نشانی پایش برای سوئیچ‌ها (MONITOR_ADDRESS) در تنظیمات سرور خالی است. بدون آن نمی‌توان به سوئیچ گفت پایش را راه بدهد و syslog را برایش بفرستد.",
@@ -582,14 +602,13 @@
   "setup_settings_account": "حساب SSH پایش",
   "setup_settings_ready": "آماده",
   "setup_settings_missing": "تنظیم نشده",
-  "setup_start": "آماده‌سازی",
   "setup_incomplete_missing": "نیست:",
   "setup_check_again": "بررسی دوباره",
   "setup_check_complete": "{name} حالا همهٔ تنظیمات پایش را دارد.",
   "setup_check_still_missing": "{name} هنوز همهٔ تنظیمات پایش را ندارد.",
   "devices_title": "دستگاه‌ها",
   "devices_intro": "همهٔ دستگاه‌هایی که پایش می‌شوند، جایشان و وضعیت کنونی‌شان. هر کدام را باز کنید تا پورت‌ها، ترافیک و رویدادهایش را ببینید.",
-  "devices_intro_admin": "همهٔ دستگاه‌هایی که پایش می‌شوند، جایشان و وضعیت کنونی‌شان. سوئیچ فقط وقتی اضافه می‌شود که پایش با حساب خودش واردش شود؛ سوئیچی که «نیازمند آماده‌سازی» است بخشی از تنظیمات پایش را ندارد و «آماده‌سازی» آن‌ها را اضافه می‌کند.",
+  "devices_intro_admin": "همهٔ دستگاه‌هایی که پایش می‌شوند، جایشان و وضعیت کنونی‌شان. سوئیچ فقط وقتی اضافه می‌شود که پایش با حساب خودش واردش شود؛ سوئیچی که «نیازمند آماده‌سازی» است بخشی از تنظیمات پایش را ندارد و «درست‌کردن» آن‌ها را اضافه می‌کند.",
   "devices_filters": "فیلترها",
   "devices_filter_state": "وضعیت",
   "devices_filter_any_state": "همهٔ وضعیت‌ها",
@@ -619,7 +638,6 @@
     }
   ],
   "setup_failed": "کار انجام نشد. دوباره تلاش کنید.",
-  "setup_device_title": "آماده‌سازی {device}",
   "setup_clock": "تنظیم ساعت",
   "setup_clock_hint": "زمان از {server} گرفته شود و ساعت تابستانی برداشته شود (ایران از ۱۴۰۱ آن را ندارد).",
   "setup_reading": "پایش با حساب خودش سوئیچ را می‌خواند و از آن پشتیبان می‌گیرد…",
@@ -755,44 +773,9 @@
       }
     }
   ],
-  "devices_group_setup": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "آماده‌سازی ({countText})"
-      }
-    }
-  ],
-  "devices_group_move": "جابه‌جایی…",
   "devices_group_remove": "حذف…",
   "devices_group_clear": "لغو انتخاب",
   "devices_group_failed": "کار انجام نشد. دوباره تلاش کنید.",
-  "devices_move_title": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "جابه‌جایی {countText} دستگاه"
-      }
-    }
-  ],
-  "devices_move_description": "دستگاه‌های انتخاب‌شده را در یک ساختمان و طبقه بگذارید. دستگاهی که طبقه‌اش عوض شود دوباره روی نقشه چیده می‌شود.",
-  "devices_move_area_hint": "بدون طبقه از نقشه برداشته می‌شوند و در فهرست دستگاه‌های نقشه منتظر می‌مانند.",
-  "devices_move_submit": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "جابه‌جایی {countText} دستگاه"
-      }
-    }
-  ],
-  "devices_move_done": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} دستگاه جابه‌جا شد."
-      }
-    }
-  ],
   "devices_remove_title": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -826,19 +809,6 @@
       }
     }
   ],
-  "setup_group_title_plain": "آماده‌سازی سوئیچ‌ها",
-  "setup_group_title": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "آماده‌سازی {countText} سوئیچ"
-      }
-    }
-  ],
-  "setup_group_intro": "پایش هر سوئیچ را با حساب خودش می‌خواند، از آن پشتیبان می‌گیرد و خط‌هایی را که ندارد برنامه‌ریزی می‌کند، مثل آماده‌سازی یک سوئیچ. با یک تأیید برنامه‌ها یکی‌یکی روی سوئیچ‌ها اعمال می‌شود؛ سوئیچی که کارش جایی ناموفق شود پیکربندی قبلی‌اش را پس می‌گیرد.",
-  "setup_group_none": "هیچ‌کدام از دستگاه‌های انتخاب‌شده سوئیچ نیست. به دستگاه‌ها برگردید و سوئیچ انتخاب کنید.",
-  "setup_group_step_plan": "۱. پشتیبان، برنامه و اعمال",
-  "setup_group_plan_intro": "برنامهٔ هر سوئیچ را باز کنید تا خط‌هایش را ببینید. تا روی سوئیچ‌ها ذخیره نکنید، راه‌اندازی دوباره همه را برمی‌دارد.",
   "setup_group_count_reading": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -852,14 +822,6 @@
       "declarations": ["input count", "local countText = count: number"],
       "match": {
         "": "{countText} آمادهٔ اعمال"
-      }
-    }
-  ],
-  "setup_group_count_nothing": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} بی‌نیاز از تغییر"
       }
     }
   ],
@@ -887,8 +849,6 @@
       }
     }
   ],
-  "setup_group_stop": "توقف پس از این سوئیچ",
-  "setup_group_stopping": "پس از این سوئیچ متوقف می‌شود…",
   "setup_group_confirm_title": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -1350,5 +1310,9 @@
     }
   ],
   "devices_unfinished_body": "هر کدام در مرحله‌ای ماند که صفحه‌اش بسته شد. با هم ادامه دهید، یا تک‌تک از فهرست.",
-  "devices_continue_all": "ادامهٔ همه"
+  "devices_continue_all": "ادامهٔ همه",
+  "device_fix": "درست‌کردن",
+  "device_fix_title": "درست‌کردن تنظیمات پایش",
+  "device_missing_title": "بخشی از تنظیمات پایش روی این سوئیچ نیست",
+  "device_missing_body": "«درست‌کردن» سوئیچ را می‌خواند و فقط آنچه را ندارد اضافه می‌کند؛ ذخیره روی سوئیچ فقط با تأیید شما انجام می‌شود."
 }

@@ -16,7 +16,6 @@ import type {
   DeviceDetail,
   DeviceEditField,
   DeviceEditOptions,
-  DeviceFormOptions,
   DeviceMoveInput,
   DevicePort,
   DeviceUpdateInput,
@@ -35,7 +34,6 @@ import {
   findDeviceRows,
   findDeviceSummary,
   findEditableDevice,
-  findFormOptions,
   findPorts,
   findRecentEvents,
   insertDevice,
@@ -109,6 +107,7 @@ export async function readDeviceDetail({
         side: device.side as DeviceSide | null,
         icon: knownIcon(device.icon),
         setupStage: knownStage(device.setupStage),
+        missing: (device.missing ?? []).filter(isSetupSection),
         state: (device.state ?? "unknown") as DeviceState,
         since: device.since ?? null,
         rttMs: device.rttMs ?? null,
@@ -151,18 +150,6 @@ export async function listDeviceRows({ db }: { db: Database }) {
 }
 
 /*===== Adding a Device =====*/
-/** The add form's choices: buildings with their floors, and every device as a possible parent. */
-export async function readDeviceFormOptions({ db }: { db: Database }): Promise<DeviceFormOptions> {
-  const { buildings, areas, devices } = await findFormOptions({ db });
-  return {
-    buildings: buildings.map((row) => ({
-      ...row,
-      areas: areas.filter((entry) => entry.buildingId === row.id).map(({ id, name }) => ({ id, name })),
-    })),
-    devices: devices.map((row) => ({ ...row, kind: knownKind(row.kind) })),
-  };
-}
-
 /** Field messages for a building or floor that doesn't exist or doesn't fit; empty when both do. */
 async function checkPlace({
   db,

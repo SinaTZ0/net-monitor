@@ -13,6 +13,11 @@ export type MapActions = {
   onOpenLink?: (linkId: number) => void;
   /** In edit mode, a floor's name opens its details (rename, level, delete). Without it the name is text. */
   onEditArea?: (areaId: number) => void;
+  /**
+   * In edit mode, an other device was linked by drawing from its handle to a switch or a hub (an other device with the
+   * `network` icon). Without it, other devices have no handle.
+   */
+  onDrawLink?: (deviceId: number, toDeviceId: number) => void;
   /** In edit mode, an area was resized: its new box, in canvas units. */
   onResizeArea?: (areaId: number, box: { x: number; y: number; width: number; height: number }) => void;
 };

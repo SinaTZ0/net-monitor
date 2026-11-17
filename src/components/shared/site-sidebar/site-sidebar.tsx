@@ -104,13 +104,9 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
 
-  /**
-   * The map lives under its own address (`/map/…`), so the map item stays lit there too; a switch's setup page is
-   * reached from the devices page, so that item stays lit on it.
-   */
+  /** The map lives under its own address (`/map/…`), so the map item stays lit there too. */
   const isActive = (to: NavItem["to"]) => {
     if (to === "/") return Boolean(matchRoute({ to: "/" }) || matchRoute({ to: "/map/$buildingId", fuzzy: true }));
-    if (to === "/devices" && matchRoute({ to: "/settings/setup/$deviceId" })) return true;
     return Boolean(matchRoute({ to, fuzzy: true }));
   };
 

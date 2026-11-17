@@ -61,8 +61,7 @@ const USAGE = `Usage: pnpm sim [command]
                           added with "Add" under this name then lets the monitor sign in. The switch needn't exist yet
   ssh account <name> off  take it away again
 
-Every simulated switch takes admin / admin over SSH (an admin's own account, for /settings/setup/<id>) and has a shell with
-configuration mode.
+Every simulated switch takes admin / admin over SSH (an admin's own account) and has a shell with configuration mode.
 
 Switching a device off or on also sends its neighbours' port-down or port-up lines, as real switches log them.
 Syslog goes to SYSLOG_PORT on this machine; the collector must run as \`pnpm collector:sim\`. The configs live in

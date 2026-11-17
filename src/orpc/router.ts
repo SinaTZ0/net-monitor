@@ -27,7 +27,6 @@ import {
   deviceSetStageProcedure,
   deviceDetailProcedure,
   deviceEditOptionsProcedure,
-  deviceFormOptionsProcedure,
   deviceListProcedure,
   deviceMoveProcedure,
   deviceRemoveProcedure,
@@ -35,7 +34,13 @@ import {
 } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
-import { mapCampusProcedure, mapSavePositionsProcedure, mapSnapshotProcedure } from "#/orpc/map/procedure";
+import {
+  mapAddLinkProcedure,
+  mapCampusProcedure,
+  mapRemoveLinkProcedure,
+  mapSavePositionsProcedure,
+  mapSnapshotProcedure,
+} from "#/orpc/map/procedure";
 import {
   notificationCreateChannelProcedure,
   notificationDeleteChannelProcedure,
@@ -104,7 +109,6 @@ export const router = implementer.router({
     detail: deviceDetailProcedure,
     all: deviceAllProcedure,
     list: deviceListProcedure,
-    formOptions: deviceFormOptionsProcedure,
     addSwitch: deviceAddSwitchProcedure,
     confirmKind: deviceConfirmKindProcedure,
     setStage: deviceSetStageProcedure,
@@ -123,6 +127,8 @@ export const router = implementer.router({
     campus: mapCampusProcedure,
     snapshot: mapSnapshotProcedure,
     savePositions: mapSavePositionsProcedure,
+    addLink: mapAddLinkProcedure,
+    removeLink: mapRemoveLinkProcedure,
   },
   notification: {
     overview: notificationOverviewProcedure,

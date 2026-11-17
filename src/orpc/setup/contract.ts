@@ -7,14 +7,14 @@ import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
 
 /*===== Device Setup =====*/
-// `/settings/setup/$deviceId` (PLAN.md 3.10): for a monitored switch that lacks some of the template (PLAN.md 4.1), the monitor
-// signs in with its own account, backs the config up, shows the lines the switch lacks, types them once an admin
-// agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step.
+// The add flow's set-up stage and Fix on a switch's page (PLAN.md 3.10): for a switch that lacks some of the template
+// (PLAN.md 4.1), the monitor signs in with its own account, backs the config up, shows the lines the switch lacks, types
+// them once an admin agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step.
 
 const idSchema = z.int().positive();
 
 const settingsSchema = z.object({
-  /** `MONITOR_ADDRESS`: empty turns the page off. */
+  /** `MONITOR_ADDRESS`: empty turns setting up off (the add flow's set-up stage, Fix). */
   monitor: z.string(),
   ntpServer: z.string(),
   /** Whether the monitor's SNMP user and its switch account can be given (their keys and password are set). */

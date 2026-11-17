@@ -1,10 +1,10 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client.server";
 import type { Database } from "#/db/client.server";
-import { area, building, device } from "#/db/schema";
-import { saveMapPositions } from "#/orpc/map/service";
+import { area, building, device, link } from "#/db/schema";
+import { addDrawnLink, saveMapPositions } from "#/orpc/map/service";
 
 /*===== Map =====*/
 // Runs against the real database (`DATABASE_URL`, after `pnpm db:migrate`), inside a transaction that is rolled back.
@@ -80,5 +80,48 @@ describe("saveMapPositions", () => {
   it("refuses a building that doesn't exist", async () => {
     const input = { buildingId: 2_147_483_000, areas: [], devices: [], unplaced: [] };
     expect(await saveMapPositions({ db, input })).toEqual({ kind: "not-found" });
+  });
+});
+
+describe("addDrawnLink", () => {
+  it("replaces an other device's link up, and refuses a far end that can't take one", async () => {
+    await inRollback(async (tx) => {
+      const [home] = await tx
+        .insert(building)
+        .values({ name: `test-links-${Date.now()}` })
+        .returning({ id: building.id });
+      const at = { buildingId: home.id, source: "manual" };
+      // TEST-NET addresses: nothing real answers there.
+      const [first, second, printer, camera] = await tx
+        .insert(device)
+        .values([
+          { ...at, kind: "switch", name: "test-first", mgmtIp: "192.0.2.20" },
+          { ...at, kind: "switch", name: "test-second", mgmtIp: "192.0.2.21" },
+          { ...at, kind: "other", name: "test-printer", mgmtIp: "192.0.2.22", icon: "printer" },
+          { ...at, kind: "other", name: "test-camera", mgmtIp: "192.0.2.23", icon: "cctv" },
+        ])
+        .returning({ id: device.id });
+
+      await addDrawnLink({ db: tx, input: { deviceId: printer.id, toDeviceId: first.id, port: null } });
+      const moved = await addDrawnLink({ db: tx, input: { deviceId: printer.id, toDeviceId: second.id, port: null } });
+      // Another device that isn't a hub can't take a link, nor can a switch hang from one by hand.
+      const toCamera = await addDrawnLink({
+        db: tx,
+        input: { deviceId: printer.id, toDeviceId: camera.id, port: null },
+      });
+      const fromSwitch = await addDrawnLink({
+        db: tx,
+        input: { deviceId: first.id, toDeviceId: second.id, port: null },
+      });
+
+      expect(moved.kind).toBe("added");
+      expect(toCamera).toEqual({ kind: "invalid", fields: { toDeviceId: expect.any(String) } });
+      expect(fromSwitch).toEqual({ kind: "invalid", fields: { deviceId: expect.any(String) } });
+      const links = await tx
+        .select({ to: link.bDeviceId, port: link.aPort, measureSide: link.measureSide })
+        .from(link)
+        .where(eq(link.aDeviceId, printer.id));
+      expect(links).toEqual([{ to: second.id, port: "", measureSide: "b" }]);
+    });
   });
 });
