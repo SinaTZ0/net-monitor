@@ -53,10 +53,10 @@ pnpm errors                   # optional, in a second terminal: error viewer on 
 | `pnpm lint` / `lint:fix` / `typecheck` | oxlint + message check; its automatic fixes; compile, routes + tsc    |
 | `pnpm lint:tw`                         | Lists non-canonical Tailwind classes (advisory)                       |
 | `pnpm i18n:compile`                    | Compiles `messages/` into `src/paraglide/`                            |
-| `pnpm format` / `format:check`         | Prettier (sorts Tailwind classes); the check CI runs                  |
+| `pnpm format` / `format:check`         | Prettier (sorts Tailwind classes)                                     |
 | `pnpm test` / `test:watch`             | Vitest (integration tests need the database)                          |
 | `pnpm test:e2e`                        | Playwright against the production build (needs `pnpm services`)       |
-| `pnpm check`                           | typecheck, lint, format check and tests, as CI                        |
+| `pnpm check`                           | typecheck, lint, format check and tests                               |
 | `pnpm storybook`                       | Component previews on port 6006                                       |
 | `pnpm services` / `services:down`      | Starts `compose.dev.yaml`; stops it                                   |
 | `pnpm db:generate` / `db:migrate`      | Record a schema change as a migration; apply it                       |
