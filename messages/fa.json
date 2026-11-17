@@ -270,8 +270,6 @@
   "device_field_uptime": "مدت روشن بودن",
   "device_field_last_snmp": "آخرین خواندن SNMP",
   "device_snmp_off": "SNMP خاموش",
-  "device_uptime_days": "{days} روز و {hours} ساعت",
-  "device_uptime_hours": "{hours} ساعت و {minutes} دقیقه",
   "device_traffic_title": "ترافیک",
   "device_chart_label": "ترافیک {device} {port}",
   "device_ports_title": "پورت‌ها",

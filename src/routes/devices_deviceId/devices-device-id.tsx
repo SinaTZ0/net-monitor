@@ -15,7 +15,7 @@ import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout
 import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
 import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
 import { collectorStatusQuery } from "#/lib/live-queries";
-import { formatDate, formatNumber } from "#/lib/locale";
+import { formatDate, formatDuration, formatNumber } from "#/lib/locale";
 import { kindNeedsSetup } from "#/lib/network-constants";
 import { orNotFound } from "#/lib/not-found";
 import { pageMeta } from "#/lib/seo";
@@ -72,15 +72,6 @@ const backLink =
 
 /*===== Page =====*/
 const dateTime = { dateStyle: "medium", timeStyle: "short" } as const;
-
-function formatUptime(seconds: number): string {
-  const days = Math.floor(seconds / 86_400);
-  const hours = Math.floor((seconds % 86_400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return days > 0
-    ? m.device_uptime_days({ days: formatNumber(days), hours: formatNumber(hours) })
-    : m.device_uptime_hours({ hours: formatNumber(hours), minutes: formatNumber(minutes) });
-}
 
 function DevicePage() {
   const deviceId = parseDeviceId(Route.useParams().deviceId)!;
@@ -192,7 +183,7 @@ function DevicePage() {
         <Readout
           size="compact"
           label={m.device_field_uptime()}
-          value={device.uptimeSeconds === null ? "—" : formatUptime(device.uptimeSeconds)}
+          value={device.uptimeSeconds === null ? "—" : formatDuration(device.uptimeSeconds * 1000)}
         />
         <Readout
           size="compact"

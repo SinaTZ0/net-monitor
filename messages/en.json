@@ -270,8 +270,6 @@
   "device_field_uptime": "Uptime",
   "device_field_last_snmp": "Last SNMP poll",
   "device_snmp_off": "SNMP off",
-  "device_uptime_days": "{days} days, {hours} hours",
-  "device_uptime_hours": "{hours} hours, {minutes} minutes",
   "device_traffic_title": "Traffic",
   "device_chart_label": "Traffic on {device} {port}",
   "device_ports_title": "Ports",

@@ -15,7 +15,9 @@ import { readSimOutages, readSimState } from "#/sim/state.server";
 // `SIM_SNMP_BASE_PORT + device id`, with the collector's SNMPv3 user, so the poller runs exactly as against the real
 // ones. What they report comes from `src/sim/snmp-model.ts`. A switch `pnpm sim` turns off (or that chaos takes, or that
 // sits behind one that is off) closes its agent and stops answering; turned on again, it boots afresh: uptime and
-// counters start from zero, as after a real reload.
+// counters start from zero, as after a real reload. When the collector starts, the switches that are on have been up
+// for weeks (`upFor`), as a real network's have: booting them all with the dev server would give every switch an
+// uptime of minutes.
 //
 // The ports and neighbours are worked out from the database when the collector starts: restart it after
 // `pnpm db:seed:sim`.
@@ -48,6 +50,17 @@ type Running = {
   base: Map<number, PortCounters>;
   segmentStart: number;
 };
+
+const DAY_MS = 86_400_000;
+
+/**
+ * How long a switch that is on when the collector starts has been up: 4 to 88 days and part of one, fixed by its ID,
+ * so each switch reads differently and the same one reads the same after every restart. The poller only compares
+ * uptimes within one run (a smaller one is a reboot), so starting from a time in the past reports none.
+ */
+function upFor(deviceId: number): number {
+  return (((deviceId * 7919) % 85) + 4) * DAY_MS + ((deviceId * 37_123_457) % DAY_MS);
+}
 
 /** The SNMP view of the network at this moment, which the agents' handlers read. */
 type World = { on: Set<string>; onIds: Set<number>; bursts: ModelBurst[] };
@@ -100,11 +113,14 @@ function startAgent({
   sw,
   credentials,
   world,
+  bootMs,
   log,
 }: {
   sw: SimSwitch;
   credentials: SnmpCredentials;
   world: () => World;
+  /** When the switch booted: now, or weeks ago for one that was already on when the collector started. */
+  bootMs: number;
   log: Logger;
 }): Running {
   const agent = snmp.createAgent({ port: simSnmpTarget(sw.device).port, address: "127.0.0.1" }, (error: unknown) => {
@@ -119,7 +135,7 @@ function startAgent({
     privKey: credentials.privKey,
   });
 
-  const running: Running = { agent, sw, bootMs: Date.now(), base: new Map(), segmentStart: Date.now() };
+  const running: Running = { agent, sw, bootMs, base: new Map(), segmentStart: Date.now() };
   const portsByIndex = new Map(sw.ports.map((port) => [port.ifIndex, port]));
   const mib = agent.getMib();
 
@@ -290,6 +306,8 @@ export async function startSimulatedSnmp({
   /*------ The World Now ------*/
   let world: World = { on: new Set(), onIds: new Set(), bursts: [] };
   const running = new Map<number, Running>();
+  /** Switches that have had an agent in this run: one started again was off, and boots afresh. */
+  const started = new Set<number>();
 
   async function refresh(): Promise<void> {
     const [state, outages] = await Promise.all([readSimState(), readSimOutages()]);
@@ -333,7 +351,10 @@ export async function startSimulatedSnmp({
       const on = world.onIds.has(sw.device.id) && !state.snmpOff.includes(sw.device.name);
       const agent = running.get(sw.device.id);
       if (on && !agent) {
-        running.set(sw.device.id, startAgent({ sw, credentials, world: () => world, log }));
+        // Up since before the collector started, the first time; a switch turned on during the run boots now.
+        const bootMs = started.has(sw.device.id) ? now : now - upFor(sw.device.id);
+        started.add(sw.device.id);
+        running.set(sw.device.id, startAgent({ sw, credentials, world: () => world, bootMs, log }));
       } else if (!on && agent) {
         agent.agent.close();
         running.delete(sw.device.id);
