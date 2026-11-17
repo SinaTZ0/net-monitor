@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useMatches } from "@tanstack/react-router";
 import { LogOutIcon, UserIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -63,6 +63,8 @@ function AccountMenu({ viewer }: { viewer: Viewer }) {
  */
 export function SiteHeader({ viewer, tools }: { viewer: Viewer | null; tools?: ReactNode }) {
   const localeLinks = useLocaleLinks();
+  // On the sign-in page itself, a "Sign in" link would point at the form below it.
+  const onSignIn = useMatches({ select: (matches) => matches.some((match) => match.routeId === "/_site-layout/auth") });
 
   return (
     <header
@@ -104,7 +106,7 @@ export function SiteHeader({ viewer, tools }: { viewer: Viewer | null; tools?: R
         <ThemeToggle />
         {viewer ? (
           <AccountMenu viewer={viewer} />
-        ) : (
+        ) : onSignIn ? null : (
           // A link styled as a button: `<Button render={<Link />}>` would announce it as a button (`role="button"`).
           <Link to="/auth" className={buttonVariants({ size: "sm" })}>
             {m.nav_sign_in()}
