@@ -4,10 +4,13 @@ import { eq, sql } from "drizzle-orm";
 
 import { hideCommandSecrets, parseSyslogLine, syslogFact } from "#/collector/syslog-parse";
 import type { SyslogFact } from "#/collector/syslog-parse";
+import { createFolds } from "#/collector/syslog-folds";
 import { createConfigSessions, createSequenceTracker } from "#/collector/syslog-tracking";
 import type { ConfigSession, SequenceGap } from "#/collector/syslog-tracking";
 import { device, event, link, syslogMessage } from "#/db/schema";
 import type { Database } from "#/db/client.server";
+import { addFlapLine, startFlap } from "#/lib/mac-flap";
+import type { IpDuplicateData, MacFlapData } from "#/lib/mac-flap";
 import type { Logger } from "pino";
 import { recordEvents } from "#/orpc/event/record.server";
 import type { NewEvent } from "#/orpc/event/record.server";
@@ -108,6 +111,9 @@ export async function startSyslogListener({
   const sequences = createSequenceTracker();
   /** The open failed-login event per sender, user and address, to fold the next line of the same attempt into. */
   const failedLogins = new Map<string, { eventId: number; at: number }>();
+  /** The open MAC-flap event per sender and port pair, and duplicate-address event per sender, address and MAC. */
+  const flaps = createFolds<MacFlapData>();
+  const duplicates = createFolds<IpDuplicateData>();
   let directory = await readDirectory(db);
   const isSystem = (user: string | null) => systemUser !== "" && user === systemUser;
 
@@ -212,6 +218,43 @@ export async function startSyslogListener({
       case "config_saved":
         entry = { ...common, type: "config_saved", actorUser: fact.user, actorIp: fact.ip };
         break;
+      /*------ Folded Repeats ------*/
+      // The first line makes the event (and its notification, sent a little later with the count so far); the next
+      // lines of the same episode only update its data (`src/collector/syslog-folds.ts`).
+      case "mac_flap": {
+        const key = `${source} ${fact.ports.join(" ")}`;
+        const open = flaps.find(key, at);
+        if (open) {
+          const data = addFlapLine({ data: open.data, mac: fact.mac, vlan: fact.vlan, at });
+          await tx.update(event).set({ data }).where(eq(event.id, open.eventId));
+          flaps.keep(key, { eventId: open.eventId, data, at });
+          return 0;
+        }
+        const data = startFlap({ mac: fact.mac, vlan: fact.vlan, ports: fact.ports, at });
+        const [id] = await recordEvents({ db: tx, events: [{ ...common, type: "mac_flap", data }] });
+        flaps.keep(key, { eventId: id, data, at });
+        return 1;
+      }
+      case "ip_duplicate": {
+        const key = `${source} ${fact.ip} ${fact.mac}`;
+        const open = duplicates.find(key, at);
+        if (open) {
+          const data: IpDuplicateData = { ...open.data, count: open.data.count + 1, lastAt: at.toISOString() };
+          await tx.update(event).set({ data }).where(eq(event.id, open.eventId));
+          duplicates.keep(key, { eventId: open.eventId, data, at });
+          return 0;
+        }
+        const data: IpDuplicateData = {
+          ip: fact.ip,
+          interface: fact.interface,
+          mac: fact.mac,
+          count: 1,
+          lastAt: at.toISOString(),
+        };
+        const [id] = await recordEvents({ db: tx, events: [{ ...common, type: "ip_duplicate", data }] });
+        duplicates.keep(key, { eventId: id, data, at });
+        return 1;
+      }
       case "port_down":
       case "port_up":
       case "port_errdisabled": {
@@ -234,6 +277,8 @@ export async function startSyslogListener({
     const abandoned: ConfigSession[] = sessions.expired(now);
     for (const [key, open] of failedLogins)
       if (now.getTime() - open.at > FAILED_LOGIN_FOLD_MS) failedLogins.delete(key);
+    flaps.expire(now);
+    duplicates.expire(now);
     if (gaps.length === 0 && abandoned.length === 0) return;
     const events: NewEvent[] = [];
     for (const gap of gaps) {

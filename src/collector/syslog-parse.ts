@@ -1,3 +1,4 @@
+import { dottedMac, portPair } from "#/lib/mac-flap";
 import { shortPortName } from "#/lib/port-names";
 
 /*===== Syslog Parsing =====*/
@@ -87,7 +88,9 @@ export type SyslogFact =
   | { type: "config_changed"; user: string; ip: string | null; via: string }
   | { type: "config_saved"; user: string | null; ip: string | null }
   | { type: "port_down" | "port_up"; port: string; admin: boolean }
-  | { type: "port_errdisabled"; port: string; reason: string };
+  | { type: "port_errdisabled"; port: string; reason: string }
+  | { type: "mac_flap"; mac: string; vlan: number; ports: [string, string] }
+  | { type: "ip_duplicate"; ip: string; interface: string; mac: string };
 
 /** `[user: x] [Source: 1.2.3.4]`: SEC_LOGIN writes its details as bracketed pairs. */
 function bracketed(text: string): Map<string, string> {
@@ -161,6 +164,31 @@ export function syslogFact(parsed: Pick<ParsedSyslog, "facility" | "mnemonic" | 
     case "PM-ERR_DISABLE": {
       const found = /^(\S+) error detected on (\S+?),/.exec(text);
       return found ? { type: "port_errdisabled", port: shortPortName(found[2]), reason: found[1] } : null;
+    }
+
+    /*------ MAC Flaps and Duplicate Addresses (PLAN.md 3.12) ------*/
+    // `Host 0050.56a1.0001 in vlan 2 is flapping between port Gi0/5 and port Gi0/7` (2960/3750, IOS 12.2–15.x and
+    // IOS-XE alike; a port can be a port-channel, `Po1`). The Catalyst 4500 says the same as `C4K_EBM-HOSTFLAPPING`
+    // with a colon MAC. The text is searched, not anchored: some releases put a `Switch 1 R0/0: fed:` before it.
+    case "SW_MATM-MACFLAP_NOTIF":
+    case "C4K_EBM-HOSTFLAPPING": {
+      const found = /Host (\S+) in vlan (\d+) is flapping between port (\S+) and port (\S+?)[.,]?(?:\s|$)/i.exec(text);
+      const mac = found ? dottedMac(found[1]) : null;
+      if (!found || !mac) return null;
+      return {
+        type: "mac_flap",
+        mac,
+        vlan: Number(found[2]),
+        ports: portPair(shortPortName(found[3]), shortPortName(found[4])),
+      };
+    }
+    // `Duplicate address 192.168.0.24 on Vlan1, sourced by 0011.2233.4455`: another machine answers ARP for one of the
+    // switch's own addresses.
+    case "IP-DUPADDR": {
+      const found = /Duplicate address ([\d.]+) on ([^,\s]+),? sourced by (\S+)/.exec(text);
+      const mac = found ? dottedMac(found[3]) : null;
+      if (!found || !mac || !IPV4.test(found[1])) return null;
+      return { type: "ip_duplicate", ip: found[1], interface: found[2], mac };
     }
     default:
       return null;

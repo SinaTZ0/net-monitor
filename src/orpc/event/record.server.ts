@@ -24,9 +24,10 @@ export type NewEvent = {
 
 /**
  * A failed SSH login logs one line per auth method the client tries (PLAN.md 3.2), and the syslog listener folds lines
- * a few seconds apart into one event. Its notification waits a little, so it goes out with the final count.
+ * a few seconds apart into one event. Its notification waits a little, so it goes out with the final count. A MAC flap
+ * waits longer: in the first half minute of a loop the other MACs join the event, and the message can say "loop".
  */
-const NOTIFY_DELAY_SECONDS: Partial<Record<EventType, number>> = { login_failed: 10 };
+const NOTIFY_DELAY_SECONDS: Partial<Record<EventType, number>> = { login_failed: 10, mac_flap: 30, ip_duplicate: 10 };
 
 /**
  * Inserts the events and queues a notification run for each one that isn't the system's, and a config fetch for each

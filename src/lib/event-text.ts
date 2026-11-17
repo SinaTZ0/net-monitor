@@ -1,4 +1,6 @@
 import { formatDate, formatNumber } from "#/lib/locale";
+import { readConflictData } from "#/lib/ip-conflict";
+import { isLoopEpisode, readDuplicateData, readFlapData } from "#/lib/mac-flap";
 import { DEVICE_ICONS, DEVICE_KINDS } from "#/lib/network-constants";
 import type { DeviceIcon, DeviceKind, EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
@@ -16,6 +18,8 @@ export type DescribableEvent = {
 };
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
+/** A Latin run (ports, MACs, addresses) isolated left-to-right inside a sentence of either direction. */
+const ltr = (text: string) => `\u2066${text}\u2069`;
 const asNumber = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 /** Who did it: `admin from 192.168.1.10`, or null for an event nobody did. */
@@ -121,6 +125,32 @@ export function eventDetails(event: DescribableEvent): string {
     }
     case "port_errdisabled":
       return m.event_detail_errdisabled({ port: asString(data.port), reason: asString(data.reason) });
+    case "mac_flap": {
+      const flap = readFlapData(data);
+      if (!flap) return "";
+      // Latin runs isolated left-to-right (LRI … PDI), or the Persian sentence reorders the ports and the count.
+      const ports = ltr(`${flap.ports[0]} ⇄ ${flap.ports[1]}`);
+      const macs = new Set(flap.macs.map((entry) => entry.mac)).size;
+      return isLoopEpisode(flap)
+        ? m.loop_detail_loop({ ports, macs, reports: flap.count })
+        : m.loop_detail_flap({ ports, mac: ltr(flap.mac), vlan: flap.vlan, reports: flap.count });
+    }
+    case "ip_duplicate": {
+      const duplicate = readDuplicateData(data);
+      return duplicate
+        ? m.loop_detail_duplicate({ ip: ltr(duplicate.ip), mac: ltr(duplicate.mac), reports: duplicate.count })
+        : "";
+    }
+    case "ip_conflict": {
+      const conflict = readConflictData(data);
+      return conflict
+        ? m.ipc_detail({
+            ip: ltr(conflict.ip),
+            macs: ltr(conflict.machines.map((machine) => machine.mac).join(" ⇄ ")),
+            changes: conflict.changes,
+          })
+        : "";
+    }
     case "syslog_gap":
       return m.event_detail_gap({ count: formatNumber(asNumber(data.to) - asNumber(data.from) + 1) });
     case "collector_stale": {

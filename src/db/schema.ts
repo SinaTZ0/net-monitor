@@ -633,6 +633,120 @@ export const hubNote = pgTable(
   (table) => [unique("hub_note_device_id_port_unique").on(table.deviceId, table.port)],
 );
 
+/**
+ * Where each MAC was seen, from the same MAC-table reads as `mac_port` (PLAN.md 3.12, item 3, find a host): one row per
+ * switch, access port, VLAN and MAC, its first and last sighting. Only access ports: an uplink holds every MAC of the
+ * network, so a host must never be "found" there. A host that moved leaves its old rows behind, which is its history.
+ */
+export const macSeen = pgTable(
+  "mac_seen",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    /** The short port name (`Gi0/7`). */
+    port: text("port").notNull(),
+    vlan: integer("vlan").notNull(),
+    /** Cisco's dotted form, lower case (`0050.56a1.0001`). */
+    mac: text("mac").notNull(),
+    firstSeenAt: timestamptz("first_seen_at").notNull(),
+    lastSeenAt: timestamptz("last_seen_at").notNull(),
+  },
+  (table) => [
+    unique("mac_seen_device_id_port_vlan_mac_unique").on(table.deviceId, table.port, table.vlan, table.mac),
+    index("mac_seen_mac_idx").on(table.mac),
+    index("mac_seen_last_seen_at_idx").on(table.lastSeenAt),
+  ],
+);
+
+/**
+ * The cores' ARP tables (`show ip arp`), which IP each MAC had: one row per core, IP and MAC, first and last seen. An
+ * IP that changed MAC keeps a row per MAC, and the change is written to `arp_change`. Read every 5 minutes.
+ */
+export const arpEntry = pgTable(
+  "arp_entry",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** The core whose table listed it. */
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    ip: inet("ip").notNull(),
+    /** Cisco's dotted form, lower case (`0011.2233.4455`). */
+    mac: text("mac").notNull(),
+    /** The interface the core learned it on (`Vlan10`, `GigabitEthernet1/0/1`). */
+    interface: text("interface").notNull(),
+    /** The VLAN, when the interface is a `VlanN` one. */
+    vlan: integer("vlan"),
+    /** The core's own address (age `-` in the table), not a host's. */
+    own: boolean("own").notNull().default(false),
+    firstSeenAt: timestamptz("first_seen_at").notNull(),
+    lastSeenAt: timestamptz("last_seen_at").notNull(),
+  },
+  (table) => [
+    unique("arp_entry_device_id_ip_mac_unique").on(table.deviceId, table.ip, table.mac),
+    index("arp_entry_ip_idx").on(table.ip),
+    index("arp_entry_mac_idx").on(table.mac),
+    index("arp_entry_last_seen_at_idx").on(table.lastSeenAt),
+  ],
+);
+
+/**
+ * An IP whose MAC changed between a core's ARP reads: `fromMac` was its MAC last seen (at `fromSeenAt`), `toMac` the
+ * one this read found. A machine replaced, a DHCP lease reused, or two machines with one IP (A → B → A within minutes:
+ * the IP-conflicts tool, PLAN.md 3.12 item 4).
+ */
+export const arpChange = pgTable(
+  "arp_change",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    ip: inet("ip").notNull(),
+    fromMac: text("from_mac").notNull(),
+    toMac: text("to_mac").notNull(),
+    /** When `fromMac` was last seen with the IP: a few minutes before `at` is a flip, days before a reuse. */
+    fromSeenAt: timestamptz("from_seen_at").notNull(),
+    at: timestamptz("at").notNull(),
+  },
+  (table) => [index("arp_change_ip_at_idx").on(table.ip, table.at), index("arp_change_at_idx").on(table.at)],
+);
+
+/**
+ * An IP an admin marked as a known conflict on the IP-conflicts tool (PLAN.md 3.12, item 4), with a note saying why (a
+ * lab's test machines, a failover pair). Kept apart from `arp_change`, which ages out: the mark stays for the next
+ * time the IP flips, which then raises no alert.
+ */
+export const ipConflictNote = pgTable(
+  "ip_conflict_note",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    ip: inet("ip").notNull(),
+    note: text("note").notNull(),
+    notedBy: text("noted_by").references(() => user.id, { onDelete: "set null" }),
+    notedAt: timestamptz("noted_at").notNull().defaultNow(),
+  },
+  (table) => [unique("ip_conflict_note_ip_unique").on(table.ip)],
+);
+
+/** Each core's last ARP read: when, how many entries, and why it failed if it did. */
+export const arpRead = pgTable("arp_read", {
+  deviceId: integer("device_id")
+    .primaryKey()
+    .references(() => device.id, { onDelete: "cascade" }),
+  /** When someone asked for a read now; the read is still running while this is later than `attemptedAt`. */
+  queuedAt: timestamptz("queued_at"),
+  attemptedAt: timestamptz("attempted_at"),
+  /** The last read that worked. */
+  readAt: timestamptz("read_at"),
+  /** Entries in the last read that worked. */
+  entries: integer("entries"),
+  /** Why the last attempt failed (never a password); null when it worked. */
+  error: text("error"),
+});
+
 /*===== Deploy Steps =====*/
 // The server's record of the deploy steps it ran (`deploy/steps/`, docs/deployment.md → Deploy Steps). Only the deploy
 // tool reads and writes it, through psql; the app never does. It lives in the database so that a restored dump rolls

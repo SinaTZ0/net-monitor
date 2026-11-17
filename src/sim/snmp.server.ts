@@ -40,7 +40,7 @@ const RO = snmp.MaxAccess["read-only"];
 const NA = snmp.MaxAccess["not-accessible"];
 
 /*===== One Switch =====*/
-type PortCounters = { outBytes: number; inBytes: number };
+type PortCounters = { outBytes: number; inBytes: number; inErrors: number; outErrors: number };
 
 type Running = {
   agent: Agent;
@@ -62,8 +62,11 @@ function upFor(deviceId: number): number {
   return (((deviceId * 7919) % 85) + 4) * DAY_MS + ((deviceId * 37_123_457) % DAY_MS);
 }
 
-/** The SNMP view of the network at this moment, which the agents' handlers read. */
-type World = { on: Set<string>; onIds: Set<number>; bursts: ModelBurst[] };
+/**
+ * The SNMP view of the network at this moment, which the agents' handlers read. `errors`: input errors per minute that
+ * `pnpm sim errors` put on ports, by `<device>:<port>`.
+ */
+type World = { on: Set<string>; onIds: Set<number>; bursts: ModelBurst[]; errors: Map<string, number> };
 
 function counter64(value: number): Buffer {
   const buffer = Buffer.alloc(8);
@@ -91,15 +94,48 @@ function portBytes({ port, fromMs, toMs, world }: { port: SimPort; fromMs: numbe
   return { outBytes: outBytes * port.traffic.share, inBytes: inBytes * port.traffic.share };
 }
 
-/** A port's counters now: what it had at the segment's start, plus what moved since. Management VLAN: a trickle. */
-function countersNow({ running, port, world, now }: { running: Running; port: SimPort; world: World; now: number }) {
-  const base = running.base.get(port.ifIndex) ?? { outBytes: 0, inBytes: 0 };
+/** Errors per second a port makes now: none while it is down, else what `pnpm sim errors` set or its own. */
+function errorRates({ running, port, world }: { running: Running; port: SimPort; world: World }) {
+  if (operStatus(port, world) !== 1) return { inRate: 0, outRate: 0 };
+  const set = world.errors.get(`${running.sw.device.name}:${port.name}`);
+  return set === undefined ? { inRate: port.errorRate, outRate: port.outErrorRate } : { inRate: set / 60, outRate: 0 };
+}
+
+/**
+ * A port's counters now: what it had at the segment's start, plus what moved since. Management VLAN: a trickle. A
+ * port's errors before the first segment are its own rate over the uptime, so a switch up for weeks has a count.
+ */
+function countersNow({
+  running,
+  port,
+  world,
+  now,
+}: {
+  running: Running;
+  port: SimPort;
+  world: World;
+  now: number;
+}): PortCounters {
+  const sinceBoot = (running.segmentStart - running.bootMs) / 1000;
+  const base = running.base.get(port.ifIndex) ?? {
+    outBytes: 0,
+    inBytes: 0,
+    inErrors: port.errorRate * sinceBoot,
+    outErrors: port.outErrorRate * sinceBoot,
+  };
   if (port.name === "Vl1") {
     const seconds = (now - running.bootMs) / 1000;
-    return { outBytes: seconds * 600, inBytes: seconds * 450 };
+    return { outBytes: seconds * 600, inBytes: seconds * 450, inErrors: 0, outErrors: 0 };
   }
   const moved = portBytes({ port, fromMs: running.segmentStart, toMs: now, world });
-  return { outBytes: base.outBytes + moved.outBytes, inBytes: base.inBytes + moved.inBytes };
+  const { inRate, outRate } = errorRates({ running, port, world });
+  const seconds = Math.max(0, now - running.segmentStart) / 1000;
+  return {
+    outBytes: base.outBytes + moved.outBytes,
+    inBytes: base.inBytes + moved.inBytes,
+    inErrors: base.inErrors + inRate * seconds,
+    outErrors: base.outErrors + outRate * seconds,
+  };
 }
 
 function operStatus(port: SimPort, world: World): number {
@@ -177,8 +213,10 @@ function startAgent({
     handler: (request: MibRequest) => {
       const { column, port } = cell(request, OID.ifEntry);
       if (port && column === 8) request.instanceNode.value = operStatus(port, world());
-      if (port && column === 14) {
-        request.instanceNode.value = Math.floor(((Date.now() - running.bootMs) / 1000) * port.errorRate) % 2 ** 32;
+      if (port && (column === 14 || column === 20)) {
+        const counters = countersNow({ running, port, world: world(), now: Date.now() });
+        // Counter32: wraps at 2³², as a real switch's does.
+        request.instanceNode.value = Math.floor(column === 14 ? counters.inErrors : counters.outErrors) % 2 ** 32;
       }
       request.done();
     },
@@ -304,7 +342,7 @@ export async function startSimulatedSnmp({
   const switches = buildSimNetwork({ devices, links }).filter((sw) => enabled.has(sw.device.id));
 
   /*------ The World Now ------*/
-  let world: World = { on: new Set(), onIds: new Set(), bursts: [] };
+  let world: World = { on: new Set(), onIds: new Set(), bursts: [], errors: new Map() };
   const running = new Map<number, Running>();
   /** Switches that have had an agent in this run: one started again was off, and boots afresh. */
   const started = new Set<number>();
@@ -328,14 +366,16 @@ export async function startSimulatedSnmp({
         from: Date.parse(burst.from),
         until: Date.parse(burst.until),
       })),
+      errors: new Map(state.errors.map((entry) => [`${entry.device}:${entry.port}`, entry.perMinute])),
     };
 
-    // Which devices are on changed: fold every port's counters up to now, so the users that stop (or start) count
-    // only from here on. Counters never go back.
+    // Which devices are on (or the bursts, or the errors) changed: fold every port's counters up to now, so the users
+    // that stop (or start) count only from here on. Counters never go back.
     const changed =
       next.on.size !== world.on.size ||
       [...next.on].some((name) => !world.on.has(name)) ||
-      JSON.stringify(next.bursts) !== JSON.stringify(world.bursts);
+      JSON.stringify(next.bursts) !== JSON.stringify(world.bursts) ||
+      JSON.stringify([...next.errors]) !== JSON.stringify([...world.errors]);
     if (changed) {
       for (const entry of running.values()) {
         for (const port of entry.sw.ports) {

@@ -12,6 +12,14 @@ export type PortConfig = {
   vlans: Record<string, number>;
   /** Voice VLAN (`switchport voice vlan`) by short port name: an IP phone's own VLAN (the hub finder). */
   voiceVlans: Record<string, number>;
+  /** Ports switched off by hand (`shutdown`): the unused-port list shows them apart. */
+  shutdownPorts: string[];
+  /** Members of a port-channel (`channel-group`): links between switches, never a wall jack. */
+  channelPorts: string[];
+  /** A duplex set by hand (`duplex half` / `duplex full`), by short port name: a classic cause of errors. */
+  duplex: Record<string, "half" | "full">;
+  /** The port's `description`, by short port name. */
+  descriptions: Record<string, string>;
 };
 
 /**
@@ -22,7 +30,16 @@ export type PortConfig = {
 export function readPortConfig(config: string): PortConfig {
   const lines = config.split("\n");
   const offEverywhere = lines.includes("no logging event link-status global");
-  const result: PortConfig = { silentPorts: [], trunkPorts: [], vlans: {}, voiceVlans: {} };
+  const result: PortConfig = {
+    silentPorts: [],
+    trunkPorts: [],
+    vlans: {},
+    voiceVlans: {},
+    shutdownPorts: [],
+    channelPorts: [],
+    duplex: {},
+    descriptions: {},
+  };
 
   let port: string | null = null;
   let logs: boolean | null = null;
@@ -50,6 +67,11 @@ export function readPortConfig(config: string): PortConfig {
     if (setting === "no logging event link-status") logs = false;
     else if (setting === "logging event link-status") logs = true;
     else if (setting === "switchport mode trunk") result.trunkPorts.push(port);
+    else if (setting === "shutdown") result.shutdownPorts.push(port);
+    else if (setting.startsWith("channel-group ")) result.channelPorts.push(port);
+    else if (setting === "duplex half" || setting === "duplex full")
+      result.duplex[port] = setting === "duplex half" ? "half" : "full";
+    else if (setting.startsWith("description ")) result.descriptions[port] = setting.slice("description ".length);
     else {
       const vlan = /^switchport access vlan (\d+)$/.exec(setting);
       if (vlan) result.vlans[port] = Number(vlan[1]);

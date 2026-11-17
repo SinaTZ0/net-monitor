@@ -3,6 +3,7 @@ import type { PortMac } from "#/db/schema";
 import { findFetchStatus } from "#/orpc/config/repository";
 import { archiveAccount, targetOf } from "#/orpc/config/service";
 import { ConfigFetchError, execOnce } from "#/orpc/config/ssh.server";
+import { saveMacSightings } from "#/orpc/host/repository";
 import { HUB_WINDOW_DAYS } from "#/orpc/hub/contract";
 import type { HubList, HubPort } from "#/orpc/hub/contract";
 import { groupByPort, isVirtualMac, judgePort, parseMacTable } from "#/orpc/hub/mac-table";
@@ -41,7 +42,7 @@ const portKey = (deviceId: number, port: string) => `${deviceId}:${port}`;
  * Which ports of these devices are left out (uplinks and chains on the map, switches and routers CDP sees) and which
  * are an access point's (an AP link on the map, or an AP that CDP sees).
  */
-async function portRoles({ db, deviceIds, now }: { db: Database; deviceIds: number[]; now: Date }) {
+export async function portRoles({ db, deviceIds, now }: { db: Database; deviceIds: number[]; now: Date }) {
   const [links, cdp] = await Promise.all([
     findLinkPorts({ db, deviceIds }),
     findCdpPorts({ db, deviceIds, since: new Date(now.getTime() - CDP_RECENT_MS) }),
@@ -71,7 +72,8 @@ export type ReadOutcome =
 /**
  * Reads one switch's MAC table and updates its ports: a port with more than one MAC is listed (or its sighting
  * renewed), a listed port with fewer has what it holds now updated, and a port that turned out to be an uplink or a
- * trunk is dropped. Records the attempt either way. Safe to run twice.
+ * trunk is dropped. Every access port's MACs are recorded too (`mac_seen`, for find a host). Records the attempt either
+ * way. Safe to run twice.
  *
  * Signs in with the monitor's own account and the host key the config archive pinned; with none pinned yet, the
  * first one offered is taken, as the archive does, but not pinned (only the archive pins).
@@ -147,6 +149,11 @@ export async function readSwitchMacs({
         await updateMacPort({ db: tx, id: row.id, macs: held.get(row.port) ?? [], at: now, seen: false, peak: false });
     }
     await deleteMacPorts({ db: tx, ids: dropped });
+    // Every access port's MACs, not only the busy ones: where each machine is, for find a host.
+    const sightings = [...held]
+      .filter(([port]) => isAccessPort(port))
+      .flatMap(([port, macs]) => macs.map((entry) => ({ port, ...entry })));
+    await saveMacSightings({ db: tx, deviceId, entries: sightings, at: now });
     await saveMacRead({ db: tx, deviceId, at: now, error: null });
   });
   return { kind: "read", ports: multi.length };

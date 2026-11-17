@@ -42,6 +42,10 @@ import {
   jackWatchProcedure,
 } from "#/orpc/jack/procedure";
 import { hubListProcedure, hubNoteProcedure, hubReadProcedure } from "#/orpc/hub/procedure";
+import { portsErrorsProcedure, portsUnusedProcedure } from "#/orpc/ports/procedure";
+import { loopListProcedure } from "#/orpc/loop/procedure";
+import { hostFindProcedure, hostReadProcedure } from "#/orpc/host/procedure";
+import { conflictListProcedure, conflictNoteProcedure } from "#/orpc/conflict/procedure";
 import {
   mapAddLinkProcedure,
   mapCampusProcedure,
@@ -143,6 +147,21 @@ export const router = implementer.router({
     list: hubListProcedure,
     read: hubReadProcedure,
     note: hubNoteProcedure,
+  },
+  ports: {
+    unused: portsUnusedProcedure,
+    errors: portsErrorsProcedure,
+  },
+  loop: {
+    list: loopListProcedure,
+  },
+  host: {
+    find: hostFindProcedure,
+    read: hostReadProcedure,
+  },
+  conflict: {
+    list: conflictListProcedure,
+    note: conflictNoteProcedure,
   },
   map: {
     campus: mapCampusProcedure,

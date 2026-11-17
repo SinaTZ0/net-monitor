@@ -89,10 +89,16 @@ pnpm sim chaos on             # now and then a random device goes off by itself 
 pnpm sim burst s_411 600 5    # a 600 Mbps file copy to a user on s_411 for 5 minutes: s_411 → s_412 → s_413 → core
 pnpm sim snmp off s_111       # s_111 answers ping but not SNMP: degraded after ~2 minutes
 pnpm sim plug s_411 Gi0/9 hub # a hub under a desk on s_411 Gi0/9, for the hub finder (also vms, phone; off)
+pnpm sim dupip 10.20.8.15     # two machines share 10.20.8.15: its MAC flips on each core ARP read (off to stop)
+pnpm sim errors s_411 Gi0/3 60 # 60 input errors a minute on an up port, for the error-port list (`off` stops them)
+pnpm sim history 45           # as if the switches were watched for 45 days: some down ports last up weeks ago
 pnpm sim reset                # everything on, no loss, no chaos, no bursts, nothing plugged
 pnpm sim syslog change s_413  # a login, three commands on Gi0/5 and the CONFIG_I that closes the session
 pnpm sim syslog fail s_413    # a failed SSH login (two log lines, folded into one event)
 pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-data/syslog/)
+pnpm sim syslog loop s_212    # a loop: 12 MACs flapping between s_212's uplink and Gi0/9 (/tools/loops)
+pnpm sim syslog flap s_311    # one MAC flapping between Gi0/5 and Gi0/7 (a laptop between dock and Wi-Fi)
+pnpm sim syslog dupaddr s_111 # another machine answers for s_111's own address (%IP-4-DUPADDR)
 pnpm sim config s_413 'interface GigabitEthernet0/9' 'shutdown'   # a change syslog never hears of
 pnpm sim save s_413           # write memory: until then a change is unsaved (running ≠ startup)
 pnpm sim ssh rekey s_413      # a new SSH host key, as a replaced switch has (restart collector:sim; `off` undoes it)

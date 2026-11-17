@@ -1811,5 +1811,754 @@
     }
   ],
   "hub_empty_title": "No switches to read yet",
-  "hub_empty_details": "Once switches are added and set up, their MAC tables are read and checked here."
+  "hub_empty_details": "Once switches are added and set up, their MAC tables are read and checked here.",
+  "loop_event_type_mac_flap": "MAC flapping",
+  "loop_event_type_ip_duplicate": "Switch address in use elsewhere",
+  "loop_detail_flap": [
+    {
+      "declarations": [
+        "input ports",
+        "input mac",
+        "input vlan",
+        "local vlanText = vlan: number",
+        "input reports",
+        "local reportsText = reports: number"
+      ],
+      "match": {
+        "": "{mac} in VLAN {vlanText} between {ports} · {reportsText} reports"
+      }
+    }
+  ],
+  "loop_detail_loop": [
+    {
+      "declarations": [
+        "input ports",
+        "input macs",
+        "local macsText = macs: number",
+        "input reports",
+        "local reportsText = reports: number"
+      ],
+      "match": {
+        "": "likely loop: {macsText} MACs between {ports} · {reportsText} reports"
+      }
+    }
+  ],
+  "loop_detail_duplicate": [
+    {
+      "declarations": ["input ip", "input mac", "input reports", "local reportsText = reports: number"],
+      "match": {
+        "": "{ip} also answered by {mac} · {reportsText} reports"
+      }
+    }
+  ],
+  "loop_notify_flap": [
+    {
+      "declarations": ["input device", "input mac", "input vlan", "input a", "input b"],
+      "match": {
+        "": "🔀 MAC {mac} (VLAN {vlan}) is flapping on {device} between {a} and {b}"
+      }
+    }
+  ],
+  "loop_notify_loop": [
+    {
+      "declarations": ["input device", "input count", "input a", "input b"],
+      "match": {
+        "": "🔁 Likely loop on {device}: {count} MACs flapping between {a} and {b}"
+      }
+    }
+  ],
+  "loop_notify_reports": [
+    {
+      "declarations": ["input count"],
+      "match": {
+        "": "{count} reports so far"
+      }
+    }
+  ],
+  "loop_notify_duplicate": [
+    {
+      "declarations": ["input device", "input ip", "input mac", "input iface"],
+      "match": {
+        "": "⚠️ Another machine ({mac}) is using {device}'s address {ip} on {iface}"
+      }
+    }
+  ],
+  "loop_nav": "Loops and MAC flaps",
+  "loop_title": "Loops and MAC flaps",
+  "loop_description": "MAC addresses the switches saw moving between two ports: a loop, or a machine on the move.",
+  "loop_intro": "When a switch sees the same MAC address on two ports in turn, it logs it. Many MACs at once between the same two ports is a loop: a cable from one wall jack to another, or a small switch plugged in twice.",
+  "loop_hint": [
+    {
+      "declarations": [
+        "input seconds",
+        "local secondsText = seconds: number",
+        "input minMacs",
+        "local minMacsText = minMacs: number"
+      ],
+      "match": {
+        "": "From the switches' logs, refreshed every {secondsText} seconds. {minMacsText} or more MACs flapping between the same two ports at once count as a loop."
+      }
+    }
+  ],
+  "loop_window_legend": "Period",
+  "loop_window_day": "Last 24 hours",
+  "loop_window_week": "Last 7 days",
+  "loop_loops_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Likely loops ({countText})"
+      }
+    }
+  ],
+  "loop_moves_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Machines moving ({countText})"
+      }
+    }
+  ],
+  "loop_moves_details": "One MAC between two ports: usually a laptop between its dock and Wi-Fi, or a virtual machine moving. Worth a look only if it goes on.",
+  "loop_none_day": "No flaps in the last 24 hours",
+  "loop_none_week": "No flaps in the last 7 days",
+  "loop_none_details": "No switch logged a MAC address moving between two ports.",
+  "loop_kind_loop": "Likely loop",
+  "loop_kind_move": "Machine moving",
+  "loop_why_loop": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} different MACs flapped between these two ports at once. Something likely joins them: a cable between two wall jacks, or a small switch plugged in twice."
+      }
+    }
+  ],
+  "loop_why_move": "One machine was seen on both ports in turn.",
+  "loop_why_moves": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} machines were seen on both ports in turn, not all at once."
+      }
+    }
+  ],
+  "loop_look_here": [
+    {
+      "declarations": ["input port"],
+      "match": {
+        "": "Look at {port} first: the other port is an uplink, where these MACs normally are."
+      }
+    }
+  ],
+  "loop_port_link": "Link to",
+  "loop_port_trunk": "Trunk",
+  "loop_fact_reports": "Reports",
+  "loop_fact_peak": "Most MACs at once",
+  "loop_fact_first": "First",
+  "loop_fact_last": "Last",
+  "loop_bursts": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "in {countText} bursts"
+      }
+    }
+  ],
+  "loop_macs_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "MACs involved ({countText})"
+      }
+    }
+  ],
+  "loop_macs_more": "More MACs flapped than are listed here.",
+  "loop_mac_reports": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText}×"
+      }
+    }
+  ],
+  "loop_trust_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} switches may not send their flap lines"
+      }
+    }
+  ],
+  "loop_trust_details": "A loop behind these switches would not show here.",
+  "loop_problem_never_logged": "has never sent a log line",
+  "loop_empty_title": "No switches yet",
+  "loop_empty_details": "Once switches are added and send their logs to the monitor, MAC flaps and loops show here.",
+  "loop_trust_list": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Which switches ({countText})"
+      }
+    }
+  ],
+  "host_nav": "Find a host",
+  "host_title": "Find a host",
+  "host_description": "The switch port, wall jack and place of a machine, from its MAC or IP.",
+  "host_intro": "Type a machine's MAC or IP to see which switch and port it is plugged into, where its wall jack is, and where it was seen before.",
+  "host_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input arpMinutes",
+        "local arpMinutesText = arpMinutes: number",
+        "input days",
+        "local daysText = days: number"
+      ],
+      "match": {
+        "": "Switches' MAC tables are read every {minutesText} minutes and the cores' ARP tables every {arpMinutesText}; the answer looks back {daysText} days."
+      }
+    }
+  ],
+  "host_field": "MAC or IP",
+  "host_field_hint": "A MAC in any form (aa:bb:cc:dd:ee:ff, aabb.ccdd.eeff…), its last 4 or more digits as printed on a sticker, or an IPv4 address.",
+  "host_search": "Find",
+  "host_searching": "Looking…",
+  "host_no_account_title": "The monitor has no switch account",
+  "host_no_account_details": "Without SWITCH_SSH_USER and SWITCH_SSH_PASSWORD on the server, no switch or core is read, so no host can be found.",
+  "host_status_mac": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "MAC tables last read {ago} ago"
+      }
+    }
+  ],
+  "host_status_mac_never": "No switch's MAC table has been read yet.",
+  "host_status_arp": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "Cores' ARP last read {ago} ago"
+      }
+    }
+  ],
+  "host_status_arp_never": "No core's ARP table has been read yet.",
+  "host_status_arp_none": "No core is read for ARP (a core with SSH on).",
+  "host_invalid_title": "That isn't a MAC or an IP",
+  "host_invalid_details": [
+    {
+      "declarations": ["input digits", "local digitsText = digits: number"],
+      "match": {
+        "": "Type a whole MAC, at least {digitsText} of its hex digits, or an IPv4 address such as 10.20.8.15."
+      }
+    }
+  ],
+  "host_none_title": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Not seen in the last {daysText} days"
+      }
+    }
+  ],
+  "host_none_details": "No switch has seen this MAC on an access port, and no core has it in its ARP table. The machine may have been off since, or be behind a switch the monitor doesn't read.",
+  "host_none_ip_title": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "No machine had this IP in the last {daysText} days"
+      }
+    }
+  ],
+  "host_none_ip_details": "No core's ARP table has listed it. The IP may be unused, or in a network another router serves.",
+  "host_ip_no_core_title": "No core is read for ARP",
+  "host_ip_no_core_details": "An IP is found through a core's ARP table. Turn SSH on for a core on Devices; until then, search by MAC.",
+  "host_ip_not_read_title": "The core's ARP table hasn't been read yet",
+  "host_ip_not_read_details": "Read it now, or search by MAC.",
+  "host_never_read_title": "No switch has been read yet",
+  "host_never_read_details": "The MAC tables are read every half hour. Read them now on the hub finder, or come back after the next round.",
+  "host_read_arp": "Read the ARP now",
+  "host_matches": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} found"
+      }
+    }
+  ],
+  "host_truncated": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Only the first {countText}: type more digits to narrow it down."
+      }
+    }
+  ],
+  "host_ip_several": "This IP had more than one MAC: the latest first. Two at once may be a duplicate IP.",
+  "host_virtual": "Virtual machine",
+  "host_own": "The core's own address",
+  "host_via_ap": "Wireless, through an access point",
+  "host_had_ip": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "Had this IP {ago} ago"
+      }
+    }
+  ],
+  "host_had_ip_now": "Has this IP now",
+  "host_ips": "IP",
+  "host_no_place": "Not seen on any access port: it may be behind a switch the monitor doesn't read, or be a router.",
+  "host_fact_vlan": "VLAN",
+  "host_fact_last": "Last seen",
+  "host_fact_first": "First seen here",
+  "host_fact_ip": "IP",
+  "host_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} ago"
+      }
+    }
+  ],
+  "host_here": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "There at the switch's last read, {ago} ago"
+      }
+    }
+  ],
+  "host_gone": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "Not there at the switch's last read, {ago} ago: unplugged, off, or moved"
+      }
+    }
+  ],
+  "host_history": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Where it was before ({countText})"
+      }
+    }
+  ],
+  "host_history_span": [
+    {
+      "declarations": ["input from", "input to"],
+      "match": {
+        "": "{from} to {to}"
+      }
+    }
+  ],
+  "host_read_again": "Read this switch again",
+  "host_reading": "Reading…",
+  "host_read_queued": "Reading now; the answer updates by itself.",
+  "host_read_failed": "The read couldn't start. Try again.",
+  "host_results": "Results",
+  "host_mac": "MAC",
+  "ports_building": "Building",
+  "ports_all_buildings": "All buildings",
+  "ports_unplaced": "Not in a building yet",
+  "ports_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} ago"
+      }
+    }
+  ],
+  "ports_jack": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "Jack {label}"
+      }
+    }
+  ],
+  "ports_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ],
+  "ports_empty_details": "Once switches are added and polled over SNMP, their ports are checked here.",
+  "unused_nav": "Unused ports",
+  "unused_title": "Unused ports",
+  "unused_description": "Access ports with nothing plugged in for a month, switch by switch.",
+  "unused_intro": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Access ports nothing has been plugged into for {daysText} days, switch by switch: ports to reclaim, and wall jacks that may be dead."
+      }
+    }
+  ],
+  "unused_hint": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Every poll notes when a port was last up. Trunks, port-channels and links on the map are left out, and a port never seen up counts only once its switch has been watched for {daysText} days."
+      }
+    }
+  ],
+  "unused_empty_title": "No switches to check yet",
+  "unused_stat_unused": "Unused ports",
+  "unused_stat_of": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "of {countText} access ports"
+      }
+    }
+  ],
+  "unused_stat_shutdown": "Shut down by hand",
+  "unused_stat_waiting": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Switches watched under {daysText} days"
+      }
+    }
+  ],
+  "unused_count": [
+    {
+      "declarations": [
+        "input unused",
+        "local unusedText = unused: number",
+        "input total",
+        "local totalText = total: number"
+      ],
+      "match": {
+        "": "{unusedText} of {totalText} unused"
+      }
+    }
+  ],
+  "unused_never": "never up",
+  "unused_waiting": [
+    {
+      "declarations": ["input days", "local daysText = days: number", "input count", "local countText = count: number"],
+      "match": {
+        "": "Watched for only {daysText} days: {countText} ports not seen up yet."
+      }
+    }
+  ],
+  "unused_waiting_from": [
+    {
+      "declarations": ["input date"],
+      "match": {
+        "": "They count as unused from {date} if they stay down."
+      }
+    }
+  ],
+  "unused_shutdown_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Shut down by hand ({countText})"
+      }
+    }
+  ],
+  "unused_down_note": "The switch is down now: its ports are as last seen.",
+  "unused_not_polled": "SNMP hasn't listed this switch's ports yet.",
+  "unused_none": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Every access port was up in the last {daysText} days."
+      }
+    }
+  ],
+  "unused_all_used_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Every port in use ({countText} switches)"
+      }
+    }
+  ],
+  "unused_none_title": "No unused ports",
+  "unused_none_details": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "Every access port was up in the last {daysText} days, or its switch hasn't been watched that long yet."
+      }
+    }
+  ],
+  "errport_nav": "Error ports",
+  "errport_title": "Error ports",
+  "errport_description": "Ports counting damaged or failed frames, most errors first, with their likely cause.",
+  "errport_intro": "Ports that counted damaged or failed frames, most errors first, with what most likely causes them.",
+  "errport_hint": [
+    {
+      "declarations": [
+        "input seconds",
+        "local secondsText = seconds: number",
+        "input minutes",
+        "local minutesText = minutes: number"
+      ],
+      "match": {
+        "": "Every port's error counters are read: links on the map every {secondsText} seconds, the other ports every {minutesText} minutes."
+      }
+    }
+  ],
+  "errport_empty_title": "No switches to check yet",
+  "errport_window": "Period",
+  "errport_window_24h": "Last 24 hours",
+  "errport_window_7d": "Last 7 days",
+  "errport_stat_ports": "Ports with errors",
+  "errport_stat_errors": "Errors",
+  "errport_stat_now": "Erring in the last hour",
+  "errport_none_title": "No errors",
+  "errport_none_24h": "No port counted an error in the last 24 hours.",
+  "errport_none_7d": "No port counted an error in the last 7 days.",
+  "errport_still": "Still erring",
+  "errport_quiet": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "Quiet for {duration}"
+      }
+    }
+  ],
+  "errport_port_down": "Down now",
+  "errport_fact_errors": "Errors",
+  "errport_split": [
+    {
+      "declarations": [
+        "input received",
+        "local receivedText = received: number",
+        "input sent",
+        "local sentText = sent: number"
+      ],
+      "match": {
+        "": "{receivedText} in · {sentText} out"
+      }
+    }
+  ],
+  "errport_fact_rate": "Against traffic",
+  "errport_rate": [
+    {
+      "declarations": ["input rate"],
+      "match": {
+        "": "{rate} per GB"
+      }
+    }
+  ],
+  "errport_rate_idle": "Almost no traffic",
+  "errport_fact_last": "Last errors",
+  "errport_fact_polls": "Polls with errors",
+  "errport_polls": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} polls"
+      }
+    }
+  ],
+  "errport_last_hour": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} in the last hour"
+      }
+    }
+  ],
+  "errport_link_uplink": "Uplink",
+  "errport_link_chain": "Link to a switch",
+  "errport_link_ap": "Access point link",
+  "errport_duplex_half": "Duplex half, set by hand",
+  "errport_duplex_full": "Duplex full, set by hand",
+  "errport_causes_title": "Likely causes",
+  "errport_cause_duplex_set": "The duplex is set by hand on this port. If the device at the other end negotiates, the two ends disagree (a duplex mismatch): set both to auto.",
+  "errport_cause_duplex": "Errors both ways usually mean a duplex mismatch: one end full duplex, the other half. Check the network card settings of the device at the other end.",
+  "errport_cause_cable": "A bad patch cord, cable or wall jack: swap the patch cord first, then test the cable.",
+  "errport_cause_link_cable": "The cable or SFP module between the two switches: reseat it, or swap it.",
+  "errport_cause_nic": "A failing network card in the device at the other end.",
+  "errport_list_label": "Ports with errors, most first",
+  "ipc_nav": "IP conflicts",
+  "ipc_title": "IP conflicts",
+  "ipc_description": "Machines sharing one IP, and the switch port each one is plugged into.",
+  "ipc_intro": "Two machines set to one IP take turns with it, and each drops off the network while the other has it. Here are the IPs whose machine keeps changing in the core's ARP table, and the switches whose own address another machine took, each with the switch port the machine is plugged into.",
+  "ipc_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input returnMinutes",
+        "local returnMinutesText = returnMinutes: number"
+      ],
+      "match": {
+        "": "The cores' ARP tables are read every {minutesText} minutes. An IP is a conflict when a machine takes it back within {returnMinutesText} minutes of losing it; a single change is a machine replaced or a DHCP lease moving, not a conflict."
+      }
+    }
+  ],
+  "ipc_no_account_details": "Without SWITCH_SSH_USER and SWITCH_SSH_PASSWORD on the server no core's ARP table is read; only the switches' logs below speak.",
+  "ipc_no_core_title": "No core's ARP table is read",
+  "ipc_no_core_details": "Conflicts between machines are found in a core's ARP table: turn SSH on for a core on Devices. Until then only the switches' own addresses taken, from their logs, are listed.",
+  "ipc_reading": "Reading the ARP tables…",
+  "ipc_cores": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Cores read: {countText}"
+      }
+    }
+  ],
+  "ipc_conflicts_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "IPs in conflict: {countText}"
+      }
+    }
+  ],
+  "ipc_conflicts_unread": "Nothing to show here until a core's ARP table has been read.",
+  "ipc_none_day": "No IP conflict in the last 24 hours",
+  "ipc_none_week": "No IP conflict in the last 7 days",
+  "ipc_none_details": "No IP went back and forth between machines in the cores' ARP tables.",
+  "ipc_known_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Known conflicts: {countText}"
+      }
+    }
+  ],
+  "ipc_known_details": "An admin marked them and said why; they raise no alerts.",
+  "ipc_taken_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Switch addresses taken: {countText}"
+      }
+    }
+  ],
+  "ipc_taken_details": "A switch logs it when another machine answers for one of its own addresses.",
+  "ipc_taken_none_day": "No switch logged its address taken in the last 24 hours.",
+  "ipc_taken_none_week": "No switch logged its address taken in the last 7 days.",
+  "ipc_taken_by": "Taken by",
+  "ipc_seen_on": "In the ARP table of",
+  "ipc_known": "Known",
+  "ipc_active": "Going on now",
+  "ipc_stopped": "Stopped",
+  "ipc_why": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} machines take turns with this IP; each loses the network while another has it."
+      }
+    }
+  ],
+  "ipc_noted": [
+    {
+      "declarations": ["input note"],
+      "match": {
+        "": "Known: {note}"
+      }
+    }
+  ],
+  "ipc_fact_changes": "Changes",
+  "ipc_changes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText}×"
+      }
+    }
+  ],
+  "ipc_fact_last": "Last change",
+  "ipc_fact_first": "Started",
+  "ipc_machines": "The machines",
+  "ipc_holds": "Has the IP now",
+  "ipc_takes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Took the IP {countText}×"
+      }
+    }
+  ],
+  "ipc_place_unknown": "Not seen on an access port: on Wi-Fi, on a server port, or behind a switch the monitor doesn't read.",
+  "ipc_place_seen": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "Seen there {ago} ago"
+      }
+    }
+  ],
+  "ipc_find_host": "Find this host",
+  "ipc_note_action": "Mark as known",
+  "ipc_note_edit": "Edit the note",
+  "ipc_note_field": "Why is this expected?",
+  "ipc_note_hint": "For example: the lab's test machines. Leave it empty to remove the mark. A known IP raises no alerts.",
+  "ipc_note_save": "Save",
+  "ipc_note_cancel": "Cancel",
+  "ipc_note_saved": "Marked as known.",
+  "ipc_note_removed": "Mark removed.",
+  "ipc_note_failed": "The note couldn't be saved. Try again.",
+  "ipc_note_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} characters."
+      }
+    }
+  ],
+  "ipc_event_type": "IP conflict",
+  "ipc_detail": [
+    {
+      "declarations": ["input ip", "input macs", "input changes", "local changesText = changes: number"],
+      "match": {
+        "": "{ip}: {macs} · {changesText} changes"
+      }
+    }
+  ],
+  "ipc_notify": [
+    {
+      "declarations": ["input device", "input ip", "input count"],
+      "match": {
+        "": "⚠️ {count} machines share IP {ip} (ARP of {device})"
+      }
+    }
+  ],
+  "ipc_notify_machine": [
+    {
+      "declarations": ["input mac", "input port"],
+      "match": {
+        "": "• {mac}: {port}"
+      }
+    }
+  ],
+  "ipc_notify_machine_where": [
+    {
+      "declarations": ["input mac", "input port", "input where"],
+      "match": {
+        "": "• {mac}: {port} ({where})"
+      }
+    }
+  ],
+  "ipc_notify_machine_unknown": [
+    {
+      "declarations": ["input mac"],
+      "match": {
+        "": "• {mac}: on no access port the monitor reads"
+      }
+    }
+  ],
+  "ipc_notify_changes": [
+    {
+      "declarations": ["input count"],
+      "match": {
+        "": "Its MAC has changed {count} times so far."
+      }
+    }
+  ]
 }

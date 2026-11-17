@@ -91,6 +91,10 @@ export type LinkSide = (typeof LINK_SIDES)[number];
  * `device_edited`: an admin changed a device's kind, address or upstream device in the app (`device.update`).
  * `terminal_opened`: an admin opened a terminal on a switch in the app (`terminal.open`). It signs in with the monitor's
  * own account, whose logins and changes are the system's and never alert, so this is the record of who it was.
+ * `mac_flap`: a MAC learned on two ports in turn (`%SW_MATM-4-MACFLAP_NOTIF`), one event per switch and port pair while
+ * the lines keep coming (`src/lib/mac-flap.ts`); many MACs at once is a loop. `ip_duplicate`: another machine answers
+ * for one of the switch's own addresses (`%IP-4-DUPADDR`). `ip_conflict`: a core's ARP table found an IP flip-flopping
+ * between machines (`src/lib/ip-conflict.ts`), raised by the ARP read once per IP per few hours.
  */
 export const EVENT_TYPES = [
   "login_success",
@@ -106,6 +110,9 @@ export const EVENT_TYPES = [
   "port_down",
   "port_up",
   "port_errdisabled",
+  "mac_flap",
+  "ip_duplicate",
+  "ip_conflict",
   "syslog_gap",
   "collector_stale",
   "daily_report",

@@ -45,6 +45,11 @@ export const routes = rootRoute("__root.tsx", [
       route("/network-tree", "network_tree/network-tree.tsx"),
       route("/tools/jack-finder", "tools_jack_finder/tools-jack-finder.tsx"),
       route("/tools/hub-finder", "tools_hub_finder/tools-hub-finder.tsx"),
+      route("/tools/unused-ports", "tools_unused_ports/tools-unused-ports.tsx"),
+      route("/tools/error-ports", "tools_error_ports/tools-error-ports.tsx"),
+      route("/tools/find-host", "tools_find_host/tools-find-host.tsx"),
+      route("/tools/ip-conflicts", "tools_ip_conflicts/tools-ip-conflicts.tsx"),
+      route("/tools/loops", "tools_loops/tools-loops.tsx"),
       layout("admin_layout/admin-layout.tsx", [
         route("/devices/add", "devices_add/devices-add.tsx"),
         route("/configs", "configs/configs.tsx"),

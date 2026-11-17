@@ -1,11 +1,12 @@
 import { rm } from "node:fs/promises";
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
 import { shortPortName } from "#/lib/port-names";
 import { env } from "#/env.server";
-import { device, deviceStatus, link } from "#/db/schema";
+import { device, deviceStatus, link, networkInterface } from "#/db/schema";
+import { ageSimNetwork } from "#/sim/port-history.server";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
 import { changeSimConfig, readSimExtras, saveSimConfig, writeSimExtras } from "#/sim/config.server";
 import { switchHostKeyFile, writeHostKey } from "#/sim/ssh.server";
@@ -13,10 +14,14 @@ import {
   capturedLines,
   changeCommands,
   changeLines,
+  dupAddrLines,
   failedLines,
+  flapLines,
   loginLines,
+  loopLines,
   portLines,
   sendSimSyslog,
+  simMac,
 } from "#/sim/syslog.server";
 import type { SimState } from "#/sim/network";
 
@@ -43,7 +48,17 @@ const USAGE = `Usage: pnpm sim [command]
                           port, for the hub finder; its next read (every 30 min, or "Read now") finds it
   plug <switch> <port> off | plug off
                           take one away, or all of them
-  reset                   everything on, no loss, no chaos, no bursts, nothing plugged
+  errors <switch> <port> [per-minute]
+                          input errors on a port that is up (a bad cable), 20 a minute by default, for the
+                          error-port list; they show after its next poll (5 minutes, 30 s on a map link)
+  errors <switch> <port> off | errors off
+                          stop one, or all of them (the ports that err by themselves keep on)
+  history [days]          as if the monitor had watched the switches for <days> days (45): their added time moves
+                          back, and some ports that are down get a last-up time from weeks ago (the unused-port list)
+  dupip <ip> [on|off]     two machines share the IP: the core's ARP table (show ip arp, read every 5 min or on
+                          demand) gives it one MAC, then another, alternating read by read; for the IP-conflicts tool
+  dupip off               no IP shared
+  reset                   everything on, no loss, no chaos, no bursts, nothing plugged, no errors
 
   syslog login <switch> [user] [from]       a successful SSH login (admin from 192.168.1.10 by default)
   syslog fail <switch> [user] [from] [n]    n failed attempts (1), two log lines each, as SSH clients make
@@ -53,6 +68,14 @@ const USAGE = `Usage: pnpm sim [command]
   syslog port <switch> <port> down|up       a port's LINK and LINEPROTO lines
   syslog gap <switch>     two messages with three numbers skipped between them (a lost-messages warning)
   syslog replay <switch>  the session captured from s_111 (field-data/syslog/), sent as that switch
+  syslog flap <switch> [port-a] [port-b] [n]
+                          one MAC flapping between two ports (Gi0/5 and Gi0/7), n lines (6) 1.5 s apart: a laptop
+                          between its dock and Wi-Fi; one event on /tools/loops, a machine moving
+  syslog loop <switch> [port-a] [port-b]
+                          a loop: 12 MACs in 3 VLANs flapping between the switch's uplink (else Gi0/24) and Gi0/9,
+                          three rounds; one event, a likely loop on /tools/loops
+  syslog dupaddr <switch> [mac]
+                          another machine (0011.2233.4455) answers for the switch's own address: three DUPADDR lines
 
   config <switch> <command>...
                           change the switch's config without a word in syslog (as when the messages are lost):
@@ -193,11 +216,39 @@ async function syslog([scenario, target, ...rest]: string[]): Promise<void> {
     case "replay":
       sent = await sendSimSyslog({ address, raw: capturedLines() });
       break;
+    case "flap": {
+      const [a = "Gi0/5", b = "Gi0/7", n] = rest;
+      const count = Math.max(1, Number(n) || 6);
+      const lines = flapLines({ mac: simMac(0xa1), vlan: 10, a: shortPortName(a), b: shortPortName(b), count });
+      sent = await sendSimSyslog({ address, lines, spacingMs: 1500 });
+      break;
+    }
+    case "loop": {
+      const a = shortPortName(rest[0] || (await uplinkOf(address)) || "Gi0/24");
+      const b = shortPortName(rest[1] || "Gi0/9");
+      sent = await sendSimSyslog({ address, lines: loopLines({ a, b, macs: 12, rounds: 3 }), spacingMs: 50 });
+      break;
+    }
+    case "dupaddr": {
+      const mac = rest[0] || "0011.2233.4455";
+      sent = await sendSimSyslog({ address, lines: dupAddrLines({ ip: address, mac, count: 3 }), spacingMs: 1000 });
+      break;
+    }
     default:
       console.info(USAGE);
       process.exit(1);
   }
   console.info(`Sent ${sent} syslog lines as ${address}.`);
+}
+
+/** The switch's port on its first link on the map (its uplink, usually), or null without one. */
+async function uplinkOf(address: string): Promise<string | null> {
+  const [row] = await db.select({ id: device.id }).from(device).where(eq(device.mgmtIp, address));
+  if (!row) return null;
+  const links = await db.select().from(link);
+  const found = links.find((entry) => entry.aDeviceId === row.id || entry.bDeviceId === row.id);
+  if (!found) return null;
+  return found.aDeviceId === row.id ? found.aPort : found.bPort;
 }
 
 /** The switches at the other end of each device's links log their port going down or up, if they are on. */
@@ -351,8 +402,80 @@ switch (command) {
     );
     break;
   }
+  case "errors": {
+    if (args[0] === "off") {
+      state.errors = [];
+      break;
+    }
+    const [target, port, rate] = args;
+    const perMinute = rate === undefined ? 20 : Number(rate);
+    if (!target || !port || (rate !== "off" && !(perMinute > 0))) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    const { name } = deviceOf(target);
+    const short = shortPortName(port);
+    state.errors = state.errors.filter((entry) => entry.device !== name || entry.port !== short);
+    if (rate !== "off") state.errors.push({ device: name, port: short, perMinute });
+    console.info(
+      rate === "off" ? `No extra errors on ${name} ${short}.` : `${name} ${short} makes ${perMinute} errors a minute.`,
+    );
+    // A port with nothing plugged in counts no errors: say so, rather than leave the list empty without a word.
+    const [polled] = await db
+      .select({ operStatus: networkInterface.operStatus })
+      .from(networkInterface)
+      .innerJoin(device, eq(device.id, networkInterface.deviceId))
+      .where(and(eq(device.name, name), eq(networkInterface.ifName, short)));
+    if (rate !== "off" && polled?.operStatus !== "up") {
+      console.warn(
+        `${name} ${short} isn't up (${polled?.operStatus ?? "never polled"}): it counts no errors until it is.`,
+      );
+    }
+    break;
+  }
+  case "history": {
+    // Rewrites history in the database: never against a production one.
+    if (env.NODE_ENV === "production") {
+      console.error("pnpm sim history is for development only.");
+      process.exit(1);
+    }
+    const days = Number(args[0] ?? 45);
+    if (!(days >= 1)) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    const aged = await ageSimNetwork({ db, days });
+    console.info(
+      `${aged.switches} switches watched for ${days} days now; ${aged.ports} ports got a last-up time in the past.`,
+    );
+    await db.$client.end();
+    process.exit(0);
+    break;
+  }
+  case "dupip": {
+    // Two machines with one IP: the core's ARP table gives the IP one MAC, then the other, read after read.
+    if (args[0] === "off") {
+      state.duplicateIps = [];
+      console.info("No IP is shared now.");
+      break;
+    }
+    const [ip, mode = "on"] = args;
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip ?? "") || !["on", "off"].includes(mode)) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    state.duplicateIps = state.duplicateIps.filter((entry) => entry !== ip);
+    if (mode === "on") state.duplicateIps.push(ip);
+    console.info(
+      mode === "on"
+        ? `Two machines share ${ip} now: the core that serves it shows its MAC flipping on each \`show ip arp\`.`
+        : `${ip} has one machine again.`,
+    );
+    break;
+  }
   case "reset":
-    Object.assign(state, { off: [], lossPercent: 0, chaos: false, bursts: [], snmpOff: [], plugs: [] });
+    state.duplicateIps = [];
+    Object.assign(state, { off: [], lossPercent: 0, chaos: false, bursts: [], snmpOff: [], plugs: [], errors: [] });
     break;
   default:
     console.info(USAGE);

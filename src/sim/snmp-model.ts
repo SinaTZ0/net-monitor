@@ -59,6 +59,8 @@ export type SimPort = {
   peerDeviceId: number | null;
   /** Input errors per second: a few ports have a bad cable. */
   errorRate: number;
+  /** Output errors per second: some of those also have a duplex mismatch (late collisions on the way out). */
+  outErrorRate: number;
 };
 
 export type SimCdpNeighbor = {
@@ -198,6 +200,19 @@ function speedOf(port: string): number {
 export function longPortName(port: string): string {
   const prefix = /^[A-Za-z]+/.exec(port)?.[0] ?? "";
   return LONG_PREFIXES[prefix] ? LONG_PREFIXES[prefix] + port.slice(prefix.length) : port;
+}
+
+/*===== Errors =====*/
+const NO_ERRORS = { errorRate: 0, outErrorRate: 0 };
+
+/**
+ * The errors a connected access port makes on its own, for the error-port list (PLAN.md 3.12, item 5): about one in
+ * twenty has a bad cable (input errors, a little over one a minute), and a third of those a duplex mismatch as well
+ * (output errors too). Fixed by the port's key, so the same ports err on every run; `pnpm sim errors` adds more.
+ */
+function builtInErrors({ key, plugged }: { key: string; plugged: boolean }) {
+  if (!plugged || unit(`${key}:errors`) >= 0.05) return NO_ERRORS;
+  return { errorRate: 0.02, outErrorRate: unit(`${key}:duplex`) < 0.33 ? 0.008 : 0 };
 }
 
 /*===== Rates =====*/
@@ -384,11 +399,11 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
         speedMbps: speedOf(name),
         traffic: user ? { down: [user], up: [], share: 1 } : null,
         peerDeviceId: null,
-        errorRate: user && unit(`${entry.name}:${name}:errors`) < 0.05 ? 0.02 : 0,
+        ...builtInErrors({ key: `${entry.name}:${name}`, plugged: user !== null }),
       });
     }
     // The management VLAN: a trickle of SNMP, SSH and syslog.
-    addPort("Vl1", { alias: "", speedMbps: 1000, traffic: null, peerDeviceId: null, errorRate: 0 });
+    addPort("Vl1", { alias: "", speedMbps: 1000, traffic: null, peerDeviceId: null, ...NO_ERRORS });
     byName.get("Vl1")!.ifIndex = 1;
 
     /*------ Link Ports ------*/
@@ -412,7 +427,7 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
         const existing = byName.get(name);
         const port =
           existing ??
-          addPort(name, { alias, speedMbps: speedOf(name), traffic: null, peerDeviceId: null, errorRate: 0 });
+          addPort(name, { alias, speedMbps: speedOf(name), traffic: null, ...NO_ERRORS, peerDeviceId: null });
         port.alias = alias;
         port.peerDeviceId = peer?.id ?? null;
         port.traffic = portTraffic ? mergeTraffic(port.traffic, { ...portTraffic, share }) : port.traffic;
@@ -420,7 +435,7 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
       if (end.members.length > 0) {
         const channel =
           byName.get(end.port) ??
-          addPort(end.port, { alias, speedMbps: 0, traffic: null, peerDeviceId: null, errorRate: 0 });
+          addPort(end.port, { alias, speedMbps: 0, traffic: null, peerDeviceId: null, ...NO_ERRORS });
         channel.speedMbps = end.members.reduce((sum, member) => sum + speedOf(member), 0);
         channel.peerDeviceId = peer?.id ?? null;
         channel.traffic = portTraffic ? { ...portTraffic, share: 1 } : null;
@@ -446,7 +461,7 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
             speedMbps: speedOf(reportedLocal),
             traffic: null,
             peerDeviceId: null,
-            errorRate: 0,
+            ...NO_ERRORS,
           });
         cdp.push({
           localPort: reportedLocal,

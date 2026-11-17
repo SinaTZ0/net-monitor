@@ -1,5 +1,7 @@
 import { deviceEditChanges } from "#/lib/event-text";
 import { APP_TIME_ZONE } from "#/lib/locale";
+import { readConflictData } from "#/lib/ip-conflict";
+import { isLoopEpisode, readDuplicateData, readFlapData } from "#/lib/mac-flap";
 import type { EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
 import type { Locale } from "#/paraglide/runtime";
@@ -132,6 +134,45 @@ export function renderEvent({
     case "port_errdisabled":
       lines.push(m.notify_port_errdisabled({ device, port, reason: asString(data.reason) }, o));
       break;
+    case "mac_flap": {
+      const flap = readFlapData(data);
+      if (!flap) break;
+      const [a, b] = flap.ports;
+      const macs = new Set(flap.macs.map((entry) => entry.mac)).size;
+      lines.push(
+        isLoopEpisode(flap)
+          ? m.loop_notify_loop({ device, count: number.format(macs) + (flap.truncated ? "+" : ""), a, b }, o)
+          : m.loop_notify_flap({ device, mac: flap.mac, vlan: String(flap.vlan), a, b }, o),
+        flap.count > 1 ? m.loop_notify_reports({ count: number.format(flap.count) }, o) : null,
+      );
+      break;
+    }
+    case "ip_duplicate": {
+      const duplicate = readDuplicateData(data);
+      if (!duplicate) break;
+      lines.push(
+        m.loop_notify_duplicate({ device, ip: duplicate.ip, mac: duplicate.mac, iface: duplicate.interface }, o),
+      );
+      break;
+    }
+    case "ip_conflict": {
+      const conflict = readConflictData(data);
+      if (!conflict) break;
+      lines.push(
+        m.ipc_notify({ device, ip: conflict.ip, count: number.format(conflict.machines.length) }, o),
+        ...conflict.machines.map((machine) => {
+          if (!machine.port) return m.ipc_notify_machine_unknown({ mac: machine.mac }, o);
+          const where = [machine.jack && m.jack_named({ label: machine.jack }, o), machine.place]
+            .filter(Boolean)
+            .join(" · ");
+          return where
+            ? m.ipc_notify_machine_where({ mac: machine.mac, port: machine.port, where }, o)
+            : m.ipc_notify_machine({ mac: machine.mac, port: machine.port }, o);
+        }),
+        m.ipc_notify_changes({ count: number.format(conflict.changes) }, o),
+      );
+      break;
+    }
     case "syslog_gap": {
       const count = asNumber(data.to) - asNumber(data.from) + 1;
       lines.push(m.notify_syslog_gap({ device, count: number.format(count) }, o));
@@ -164,11 +205,15 @@ export function renderEvent({
       ? "/events"
       : event.type === "config_changed"
         ? `/configs/${event.device.id}?event=${event.id}`
-        : event.type === "config_unsaved"
-          ? `/configs/${event.device.id}?from=startup`
-          : event.type === "ssh_host_key_changed"
-            ? `/configs/${event.device.id}`
-            : `/devices/${event.device.id}`;
+        : event.type === "mac_flap"
+          ? "/tools/loops"
+          : event.type === "ip_duplicate" || event.type === "ip_conflict"
+            ? "/tools/ip-conflicts"
+            : event.type === "config_unsaved"
+              ? `/configs/${event.device.id}?from=startup`
+              : event.type === "ssh_host_key_changed"
+                ? `/configs/${event.device.id}`
+                : `/devices/${event.device.id}`;
     lines.push(`${origin}${prefix}${path}`);
   }
   return lines.filter((line): line is string => line !== null && line !== "").join("\n");

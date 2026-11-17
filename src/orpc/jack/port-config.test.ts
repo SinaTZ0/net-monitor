@@ -35,6 +35,10 @@ describe("readPortConfig", () => {
       trunkPorts: ["Gi0/24"],
       vlans: { "Gi0/1": 48 },
       voiceVlans: { "Gi0/1": 300 },
+      shutdownPorts: [],
+      channelPorts: [],
+      duplex: {},
+      descriptions: {},
     });
   });
 
@@ -47,5 +51,24 @@ describe("readPortConfig", () => {
       " switchport mode trunk\n logging event link-status\n!\ninterface Port",
     );
     expect(readPortConfig(config).silentPorts).toEqual(["Gi0/1", "Gi0/2"]);
+  });
+
+  it("finds shut-down ports, port-channel members, a duplex set by hand and descriptions", () => {
+    const config = [
+      "interface GigabitEthernet0/3",
+      " description Room 312",
+      " duplex half",
+      " shutdown",
+      "!",
+      "interface GigabitEthernet0/23",
+      " channel-group 1 mode active",
+      "!",
+    ].join("\n");
+    expect(readPortConfig(config)).toMatchObject({
+      shutdownPorts: ["Gi0/3"],
+      channelPorts: ["Gi0/23"],
+      duplex: { "Gi0/3": "half" },
+      descriptions: { "Gi0/3": "Room 312" },
+    });
   });
 });

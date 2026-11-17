@@ -1811,5 +1811,754 @@
     }
   ],
   "hub_empty_title": "هنوز سوئیچی برای خواندن نیست",
-  "hub_empty_details": "وقتی سوئیچ‌ها اضافه و راه‌اندازی شوند، جدول MAC آن‌ها اینجا خوانده و بررسی می‌شود."
+  "hub_empty_details": "وقتی سوئیچ‌ها اضافه و راه‌اندازی شوند، جدول MAC آن‌ها اینجا خوانده و بررسی می‌شود.",
+  "loop_event_type_mac_flap": "جابه‌جایی MAC",
+  "loop_event_type_ip_duplicate": "نشانی سوئیچ در دست دستگاه دیگر",
+  "loop_detail_flap": [
+    {
+      "declarations": [
+        "input ports",
+        "input mac",
+        "input vlan",
+        "local vlanText = vlan: number",
+        "input reports",
+        "local reportsText = reports: number"
+      ],
+      "match": {
+        "": "{mac} در VLAN {vlanText} بین {ports} · {reportsText} گزارش"
+      }
+    }
+  ],
+  "loop_detail_loop": [
+    {
+      "declarations": [
+        "input ports",
+        "input macs",
+        "local macsText = macs: number",
+        "input reports",
+        "local reportsText = reports: number"
+      ],
+      "match": {
+        "": "احتمال حلقه: {macsText} MAC بین {ports} · {reportsText} گزارش"
+      }
+    }
+  ],
+  "loop_detail_duplicate": [
+    {
+      "declarations": ["input ip", "input mac", "input reports", "local reportsText = reports: number"],
+      "match": {
+        "": "{mac} هم به {ip} پاسخ می‌دهد · {reportsText} گزارش"
+      }
+    }
+  ],
+  "loop_notify_flap": [
+    {
+      "declarations": ["input device", "input mac", "input vlan", "input a", "input b"],
+      "match": {
+        "": "🔀 MAC {mac} (VLAN {vlan}) روی {device} مدام بین {a} و {b} جابه‌جا می‌شود"
+      }
+    }
+  ],
+  "loop_notify_loop": [
+    {
+      "declarations": ["input device", "input count", "input a", "input b"],
+      "match": {
+        "": "🔁 احتمال حلقه روی {device}: {count} MAC مدام بین {a} و {b} جابه‌جا می‌شوند"
+      }
+    }
+  ],
+  "loop_notify_reports": [
+    {
+      "declarations": ["input count"],
+      "match": {
+        "": "تا این لحظه {count} گزارش"
+      }
+    }
+  ],
+  "loop_notify_duplicate": [
+    {
+      "declarations": ["input device", "input ip", "input mac", "input iface"],
+      "match": {
+        "": "⚠️ دستگاه دیگری ({mac}) نشانی {ip} سوئیچ {device} را روی {iface} به کار می‌برد"
+      }
+    }
+  ],
+  "loop_nav": "حلقه و جابه‌جایی MAC",
+  "loop_title": "حلقه و جابه‌جایی MAC",
+  "loop_description": "نشانی‌های MAC که سوئیچ‌ها میان دو پورت در رفت‌وآمد دیدند: یک حلقه، یا دستگاهی که جابه‌جا می‌شود.",
+  "loop_intro": "وقتی سوئیچ یک نشانی MAC را به نوبت روی دو پورت ببیند، آن را در لاگ می‌نویسد. اگر چندین MAC هم‌زمان میان همان دو پورت جابه‌جا شوند، حلقه در کار است: کابلی از یک پریز به پریز دیگر، یا سوئیچ کوچکی که دو بار وصل شده.",
+  "loop_hint": [
+    {
+      "declarations": [
+        "input seconds",
+        "local secondsText = seconds: number",
+        "input minMacs",
+        "local minMacsText = minMacs: number"
+      ],
+      "match": {
+        "": "از لاگ سوئیچ‌ها، هر {secondsText} ثانیه تازه می‌شود. اگر {minMacsText} MAC یا بیشتر هم‌زمان میان همان دو پورت جابه‌جا شوند، حلقه به شمار می‌آید."
+      }
+    }
+  ],
+  "loop_window_legend": "بازه",
+  "loop_window_day": "۲۴ ساعت گذشته",
+  "loop_window_week": "۷ روز گذشته",
+  "loop_loops_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "احتمال حلقه ({countText})"
+      }
+    }
+  ],
+  "loop_moves_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "دستگاه‌های در رفت‌وآمد ({countText})"
+      }
+    }
+  ],
+  "loop_moves_details": "یک MAC میان دو پورت: معمولاً لپ‌تاپی که میان داک و وای‌فای می‌رود، یا ماشین مجازی‌ای که جابه‌جا می‌شود. فقط اگر ادامه پیدا کند ارزش بررسی دارد.",
+  "loop_none_day": "در ۲۴ ساعت گذشته جابه‌جایی‌ای دیده نشد",
+  "loop_none_week": "در ۷ روز گذشته جابه‌جایی‌ای دیده نشد",
+  "loop_none_details": "هیچ سوئیچی رفت‌وآمد یک نشانی MAC میان دو پورت را گزارش نکرده است.",
+  "loop_kind_loop": "احتمال حلقه",
+  "loop_kind_move": "جابه‌جایی دستگاه",
+  "loop_why_loop": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} MAC متفاوت هم‌زمان میان این دو پورت جابه‌جا شدند. احتمالاً چیزی این دو را به هم وصل کرده: کابلی میان دو پریز، یا سوئیچ کوچکی که دو بار وصل شده."
+      }
+    }
+  ],
+  "loop_why_move": "یک دستگاه به نوبت روی هر دو پورت دیده شد.",
+  "loop_why_moves": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} دستگاه به نوبت روی هر دو پورت دیده شدند، نه همه با هم."
+      }
+    }
+  ],
+  "loop_look_here": [
+    {
+      "declarations": ["input port"],
+      "match": {
+        "": "اول {port} را بررسی کنید؛ پورت دیگر آپ‌لینک است و این MACها معمولاً آنجا هستند."
+      }
+    }
+  ],
+  "loop_port_link": "پیوند به",
+  "loop_port_trunk": "ترانک",
+  "loop_fact_reports": "گزارش‌ها",
+  "loop_fact_peak": "بیشترین MAC هم‌زمان",
+  "loop_fact_first": "نخستین",
+  "loop_fact_last": "آخرین",
+  "loop_bursts": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "در {countText} نوبت"
+      }
+    }
+  ],
+  "loop_macs_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "MACهای درگیر ({countText})"
+      }
+    }
+  ],
+  "loop_macs_more": "MACهای بیشتری از آنچه اینجا آمده جابه‌جا شدند.",
+  "loop_mac_reports": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار"
+      }
+    }
+  ],
+  "loop_trust_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "شاید {countText} سوئیچ گزارش جابه‌جایی‌ها را نفرستند"
+      }
+    }
+  ],
+  "loop_trust_details": "اگر پشت این سوئیچ‌ها حلقه‌ای باشد، اینجا دیده نمی‌شود.",
+  "loop_problem_never_logged": "تا کنون هیچ لاگی نفرستاده",
+  "loop_empty_title": "هنوز سوئیچی نیست",
+  "loop_empty_details": "وقتی سوئیچ‌ها اضافه شوند و لاگ‌هایشان را به سامانه بفرستند، جابه‌جایی‌های MAC و حلقه‌ها اینجا دیده می‌شوند.",
+  "loop_trust_list": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "کدام سوئیچ‌ها ({countText})"
+      }
+    }
+  ],
+  "host_nav": "یافتن سیستم",
+  "host_title": "یافتن سیستم",
+  "host_description": "پورت سوئیچ، پریز و محل یک سیستم، از روی MAC یا IP آن.",
+  "host_intro": "MAC یا IP یک سیستم را بنویسید تا ببینید به کدام سوئیچ و پورت وصل است، پریزش کجاست و پیش‌تر کجا دیده شده.",
+  "host_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input arpMinutes",
+        "local arpMinutesText = arpMinutes: number",
+        "input days",
+        "local daysText = days: number"
+      ],
+      "match": {
+        "": "جدول MAC سوئیچ‌ها هر {minutesText} دقیقه و جدول ARP کورها هر {arpMinutesText} دقیقه خوانده می‌شود؛ پاسخ تا {daysText} روز گذشته را می‌گردد."
+      }
+    }
+  ],
+  "host_field": "MAC یا IP",
+  "host_field_hint": "MAC به هر شکلی (aa:bb:cc:dd:ee:ff یا aabb.ccdd.eeff و…)، دست‌کم چهار رقم آخرش مثل برچسب پشت دستگاه، یا یک آدرس IPv4.",
+  "host_search": "پیدا کن",
+  "host_searching": "در حال جستجو…",
+  "host_no_account_title": "سامانه حساب سوئیچ ندارد",
+  "host_no_account_details": "تا SWITCH_SSH_USER و SWITCH_SSH_PASSWORD روی سرور تنظیم نشوند، هیچ سوئیچ و کوری خوانده نمی‌شود و سیستمی پیدا نمی‌شود.",
+  "host_status_mac": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "جدول‌های MAC آخرین بار {ago} پیش خوانده شدند"
+      }
+    }
+  ],
+  "host_status_mac_never": "هنوز جدول MAC هیچ سوئیچی خوانده نشده است.",
+  "host_status_arp": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "جدول ARP کورها آخرین بار {ago} پیش خوانده شد"
+      }
+    }
+  ],
+  "host_status_arp_never": "هنوز جدول ARP هیچ کوری خوانده نشده است.",
+  "host_status_arp_none": "هیچ کوری برای ARP خوانده نمی‌شود (کوری که SSH آن روشن باشد).",
+  "host_invalid_title": "این نه MAC است نه IP",
+  "host_invalid_details": [
+    {
+      "declarations": ["input digits", "local digitsText = digits: number"],
+      "match": {
+        "": "یک MAC کامل، دست‌کم {digitsText} رقم آن، یا یک آدرس IPv4 مثل 10.20.8.15 بنویسید."
+      }
+    }
+  ],
+  "host_none_title": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "در {daysText} روز گذشته دیده نشده"
+      }
+    }
+  ],
+  "host_none_details": "هیچ سوئیچی این MAC را روی پورت کاربر ندیده و در جدول ARP هیچ کوری هم نیست. شاید سیستم از آن موقع خاموش بوده، یا پشت سوئیچی است که سامانه نمی‌خواندش.",
+  "host_none_ip_title": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "در {daysText} روز گذشته هیچ سیستمی این IP را نداشته"
+      }
+    }
+  ],
+  "host_none_ip_details": "در جدول ARP هیچ کوری نیامده است. شاید این IP آزاد است، یا در شبکه‌ای است که روتر دیگری سرویسش می‌دهد.",
+  "host_ip_no_core_title": "هیچ کوری برای ARP خوانده نمی‌شود",
+  "host_ip_no_core_details": "IP از روی جدول ARP کور پیدا می‌شود. SSH یک کور را در صفحهٔ دستگاه‌ها روشن کنید؛ تا آن موقع با MAC بگردید.",
+  "host_ip_not_read_title": "جدول ARP کور هنوز خوانده نشده",
+  "host_ip_not_read_details": "همین حالا بخوانیدش، یا با MAC بگردید.",
+  "host_never_read_title": "هنوز هیچ سوئیچی خوانده نشده",
+  "host_never_read_details": "جدول‌های MAC هر نیم ساعت خوانده می‌شوند. همین حالا از صفحهٔ یافتن هاب بخوانیدشان، یا بعد از دور بعدی برگردید.",
+  "host_read_arp": "خواندن ARP همین حالا",
+  "host_matches": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} مورد پیدا شد"
+      }
+    }
+  ],
+  "host_truncated": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "فقط {countText} مورد اول؛ برای محدودتر شدن رقم‌های بیشتری بنویسید."
+      }
+    }
+  ],
+  "host_ip_several": "این IP بیش از یک MAC داشته؛ جدیدترین اول. دو MAC هم‌زمان می‌تواند یعنی IP تکراری.",
+  "host_virtual": "ماشین مجازی",
+  "host_own": "آدرس خود کور",
+  "host_via_ap": "بی‌سیم، از طریق اکسس‌پوینت",
+  "host_had_ip": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "{ago} پیش این IP را داشته"
+      }
+    }
+  ],
+  "host_had_ip_now": "الان این IP را دارد",
+  "host_ips": "IP",
+  "host_no_place": "روی هیچ پورت کاربری دیده نشده؛ شاید پشت سوئیچی است که سامانه نمی‌خواندش، یا خودش روتر است.",
+  "host_fact_vlan": "VLAN",
+  "host_fact_last": "آخرین بار دیده شده",
+  "host_fact_first": "اولین بار اینجا",
+  "host_fact_ip": "IP",
+  "host_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} پیش"
+      }
+    }
+  ],
+  "host_here": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "در آخرین خواندن سوئیچ ({ago} پیش) همین‌جا بود"
+      }
+    }
+  ],
+  "host_gone": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "در آخرین خواندن سوئیچ ({ago} پیش) اینجا نبود: جدا شده، خاموش است یا جابه‌جا شده"
+      }
+    }
+  ],
+  "host_history": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "پیش‌تر کجا دیده شده ({countText})"
+      }
+    }
+  ],
+  "host_history_span": [
+    {
+      "declarations": ["input from", "input to"],
+      "match": {
+        "": "از {from} تا {to}"
+      }
+    }
+  ],
+  "host_read_again": "دوباره خواندن این سوئیچ",
+  "host_reading": "در حال خواندن…",
+  "host_read_queued": "در حال خواندن؛ پاسخ خودش به‌روز می‌شود.",
+  "host_read_failed": "خواندن آغاز نشد. دوباره امتحان کنید.",
+  "host_results": "نتیجه‌ها",
+  "host_mac": "MAC",
+  "ports_building": "ساختمان",
+  "ports_all_buildings": "همه ساختمان‌ها",
+  "ports_unplaced": "هنوز در ساختمانی نیست",
+  "ports_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} پیش"
+      }
+    }
+  ],
+  "ports_jack": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "پریز {label}"
+      }
+    }
+  ],
+  "ports_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ],
+  "ports_empty_details": "وقتی سوئیچ‌ها اضافه شوند و SNMP آن‌ها خوانده شود، پورت‌هایشان اینجا بررسی می‌شود.",
+  "unused_nav": "پورت‌های بی‌استفاده",
+  "unused_title": "پورت‌های بی‌استفاده",
+  "unused_description": "پورت‌های دسترسی که یک ماه است چیزی به آن‌ها وصل نشده، سوئیچ به سوئیچ.",
+  "unused_intro": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "پورت‌های دسترسی که {daysText} روز است چیزی به آن‌ها وصل نشده، سوئیچ به سوئیچ: پورت‌هایی برای پس گرفتن، و پریزهای دیواری که شاید خراب باشند."
+      }
+    }
+  ],
+  "unused_hint": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "هر بار خواندن، زمان آخرین وصل‌بودن هر پورت را ثبت می‌کند. ترانک‌ها، پورت‌چنل‌ها و لینک‌های روی نقشه حساب نمی‌شوند، و پورتی که هیچ‌وقت وصل دیده نشده فقط وقتی حساب می‌شود که سوئیچش {daysText} روز زیر نظر بوده باشد."
+      }
+    }
+  ],
+  "unused_empty_title": "هنوز سوئیچی برای بررسی نیست",
+  "unused_stat_unused": "پورت بی‌استفاده",
+  "unused_stat_of": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "از {countText} پورت دسترسی"
+      }
+    }
+  ],
+  "unused_stat_shutdown": "بسته‌شده با shutdown",
+  "unused_stat_waiting": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "سوئیچ کمتر از {daysText} روز زیر نظر"
+      }
+    }
+  ],
+  "unused_count": [
+    {
+      "declarations": [
+        "input unused",
+        "local unusedText = unused: number",
+        "input total",
+        "local totalText = total: number"
+      ],
+      "match": {
+        "": "{unusedText} از {totalText} بی‌استفاده"
+      }
+    }
+  ],
+  "unused_never": "هرگز وصل نشده",
+  "unused_waiting": [
+    {
+      "declarations": ["input days", "local daysText = days: number", "input count", "local countText = count: number"],
+      "match": {
+        "": "فقط {daysText} روز زیر نظر بوده: {countText} پورت هنوز وصل دیده نشده."
+      }
+    }
+  ],
+  "unused_waiting_from": [
+    {
+      "declarations": ["input date"],
+      "match": {
+        "": "اگر قطع بمانند، از {date} بی‌استفاده حساب می‌شوند."
+      }
+    }
+  ],
+  "unused_shutdown_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "بسته‌شده با shutdown ({countText})"
+      }
+    }
+  ],
+  "unused_down_note": "سوئیچ الان در دسترس نیست؛ پورت‌ها همان‌طورند که آخرین بار دیده شدند.",
+  "unused_not_polled": "SNMP هنوز پورت‌های این سوئیچ را نخوانده است.",
+  "unused_none": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "همه پورت‌های دسترسی در {daysText} روز گذشته وصل بوده‌اند."
+      }
+    }
+  ],
+  "unused_all_used_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "همه پورت‌ها در استفاده ({countText} سوئیچ)"
+      }
+    }
+  ],
+  "unused_none_title": "پورت بی‌استفاده‌ای نیست",
+  "unused_none_details": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "همه پورت‌های دسترسی در {daysText} روز گذشته وصل بوده‌اند، یا سوئیچشان هنوز این‌قدر زیر نظر نبوده است."
+      }
+    }
+  ],
+  "errport_nav": "پورت‌های خطادار",
+  "errport_title": "پورت‌های خطادار",
+  "errport_description": "پورت‌هایی که فریم خراب یا ناموفق شمرده‌اند، بیشترین خطا اول، همراه با علت محتمل.",
+  "errport_intro": "پورت‌هایی که فریم خراب یا ناموفق شمرده‌اند، بیشترین خطا اول، همراه با محتمل‌ترین علت.",
+  "errport_hint": [
+    {
+      "declarations": [
+        "input seconds",
+        "local secondsText = seconds: number",
+        "input minutes",
+        "local minutesText = minutes: number"
+      ],
+      "match": {
+        "": "شمارنده‌های خطای همه پورت‌ها خوانده می‌شود: لینک‌های روی نقشه هر {secondsText} ثانیه و بقیه پورت‌ها هر {minutesText} دقیقه."
+      }
+    }
+  ],
+  "errport_empty_title": "هنوز سوئیچی برای بررسی نیست",
+  "errport_window": "بازه",
+  "errport_window_24h": "۲۴ ساعت گذشته",
+  "errport_window_7d": "۷ روز گذشته",
+  "errport_stat_ports": "پورت خطادار",
+  "errport_stat_errors": "خطا",
+  "errport_stat_now": "خطادار در ساعت گذشته",
+  "errport_none_title": "خطایی نیست",
+  "errport_none_24h": "هیچ پورتی در ۲۴ ساعت گذشته خطا نشمرده است.",
+  "errport_none_7d": "هیچ پورتی در ۷ روز گذشته خطا نشمرده است.",
+  "errport_still": "هنوز خطا می‌دهد",
+  "errport_quiet": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} است خطا نداده"
+      }
+    }
+  ],
+  "errport_port_down": "الان قطع است",
+  "errport_fact_errors": "خطا",
+  "errport_split": [
+    {
+      "declarations": [
+        "input received",
+        "local receivedText = received: number",
+        "input sent",
+        "local sentText = sent: number"
+      ],
+      "match": {
+        "": "{receivedText} ورودی · {sentText} خروجی"
+      }
+    }
+  ],
+  "errport_fact_rate": "نسبت به ترافیک",
+  "errport_rate": [
+    {
+      "declarations": ["input rate"],
+      "match": {
+        "": "{rate} در هر گیگابایت"
+      }
+    }
+  ],
+  "errport_rate_idle": "تقریباً بی‌ترافیک",
+  "errport_fact_last": "آخرین خطا",
+  "errport_fact_polls": "دفعات خطا",
+  "errport_polls": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار خواندن"
+      }
+    }
+  ],
+  "errport_last_hour": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} در ساعت گذشته"
+      }
+    }
+  ],
+  "errport_link_uplink": "آپ‌لینک",
+  "errport_link_chain": "لینک به سوئیچ",
+  "errport_link_ap": "لینک اکسس‌پوینت",
+  "errport_duplex_half": "دوبلکس half، دستی تنظیم شده",
+  "errport_duplex_full": "دوبلکس full، دستی تنظیم شده",
+  "errport_causes_title": "علت‌های محتمل",
+  "errport_cause_duplex_set": "دوبلکس این پورت دستی تنظیم شده است. اگر دستگاه آن سر خودکار مذاکره کند، دو طرف با هم نمی‌خوانند (ناهمخوانی دوبلکس): هر دو را روی auto بگذارید.",
+  "errport_cause_duplex": "خطا در هر دو جهت معمولاً یعنی ناهمخوانی دوبلکس: یک سر full و سر دیگر half. تنظیمات کارت شبکه دستگاه آن سر را ببینید.",
+  "errport_cause_cable": "پچ‌کورد، کابل یا پریز دیواری خراب: اول پچ‌کورد را عوض کنید، بعد کابل را تست کنید.",
+  "errport_cause_link_cable": "کابل یا ماژول SFP بین دو سوئیچ: دوباره جا بزنید یا عوضش کنید.",
+  "errport_cause_nic": "کارت شبکه خراب در دستگاه آن سر.",
+  "errport_list_label": "پورت‌های خطادار، بیشترین خطا اول",
+  "ipc_nav": "تداخل IP",
+  "ipc_title": "تداخل IP",
+  "ipc_description": "سیستم‌هایی که یک IP مشترک دارند و پورت سوئیچی که هر کدام به آن وصل است.",
+  "ipc_intro": "وقتی دو سیستم یک IP داشته باشند، IP مدام میانشان دست‌به‌دست می‌شود و هر کدام تا وقتی IP دست دیگری است از شبکه قطع می‌شود. این‌جا IPهایی را می‌بینید که در جدول ARP کور مدام صاحبشان عوض می‌شود، و سوئیچ‌هایی که سیستم دیگری آدرس خودشان را گرفته؛ هر کدام با پورت سوئیچی که سیستم به آن وصل است.",
+  "ipc_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input returnMinutes",
+        "local returnMinutesText = returnMinutes: number"
+      ],
+      "match": {
+        "": "جدول ARP کورها هر {minutesText} دقیقه خوانده می‌شود. IPای تداخل حساب می‌شود که سیستمی کمتر از {returnMinutesText} دقیقه پس از ازدست‌دادنش دوباره آن را بگیرد؛ یک بار عوض‌شدن یعنی سیستم عوض شده یا DHCP آن IP را به سیستم دیگری داده، نه تداخل."
+      }
+    }
+  ],
+  "ipc_no_account_details": "تا SWITCH_SSH_USER و SWITCH_SSH_PASSWORD روی سرور تنظیم نشوند، جدول ARP هیچ کوری خوانده نمی‌شود و فقط بخش لاگ سوئیچ‌ها در پایین کار می‌کند.",
+  "ipc_no_core_title": "جدول ARP هیچ کوری خوانده نمی‌شود",
+  "ipc_no_core_details": "تداخل میان سیستم‌ها از جدول ARP کور پیدا می‌شود؛ SSH یک کور را در صفحهٔ دستگاه‌ها روشن کنید. تا آن موقع فقط آدرس‌های خود سوئیچ‌ها که گرفته شده‌اند، از روی لاگشان، فهرست می‌شوند.",
+  "ipc_reading": "در حال خواندن جدول‌های ARP…",
+  "ipc_cores": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "کورهای خوانده‌شده: {countText}"
+      }
+    }
+  ],
+  "ipc_conflicts_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "IPهای دارای تداخل: {countText}"
+      }
+    }
+  ],
+  "ipc_conflicts_unread": "تا جدول ARP یک کور خوانده نشود، این بخش خالی می‌ماند.",
+  "ipc_none_day": "در ۲۴ ساعت گذشته تداخل IP نبوده است",
+  "ipc_none_week": "در ۷ روز گذشته تداخل IP نبوده است",
+  "ipc_none_details": "در جدول ARP کورها هیچ IPای میان دو سیستم رفت‌وبرگشت نداشته است.",
+  "ipc_known_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "تداخل‌های شناخته‌شده: {countText}"
+      }
+    }
+  ],
+  "ipc_known_details": "مدیر علامتشان زده و دلیلش را نوشته؛ برایشان هشداری فرستاده نمی‌شود.",
+  "ipc_taken_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "آدرس‌های گرفته‌شدهٔ سوئیچ‌ها: {countText}"
+      }
+    }
+  ],
+  "ipc_taken_details": "وقتی سیستم دیگری به یکی از آدرس‌های خود سوئیچ پاسخ بدهد، سوئیچ آن را لاگ می‌کند.",
+  "ipc_taken_none_day": "در ۲۴ ساعت گذشته هیچ سوئیچی گرفته‌شدن آدرسش را لاگ نکرده است.",
+  "ipc_taken_none_week": "در ۷ روز گذشته هیچ سوئیچی گرفته‌شدن آدرسش را لاگ نکرده است.",
+  "ipc_taken_by": "گرفته‌شده توسط",
+  "ipc_seen_on": "در جدول ARP",
+  "ipc_known": "شناخته‌شده",
+  "ipc_active": "در جریان",
+  "ipc_stopped": "متوقف شده",
+  "ipc_why": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سیستم به نوبت این IP را می‌گیرند و هر کدام تا وقتی IP دست دیگری است، از شبکه قطع می‌شود."
+      }
+    }
+  ],
+  "ipc_noted": [
+    {
+      "declarations": ["input note"],
+      "match": {
+        "": "شناخته‌شده: {note}"
+      }
+    }
+  ],
+  "ipc_fact_changes": "دفعات تغییر",
+  "ipc_changes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار"
+      }
+    }
+  ],
+  "ipc_fact_last": "آخرین تغییر",
+  "ipc_fact_first": "شروع",
+  "ipc_machines": "سیستم‌ها",
+  "ipc_holds": "دارندهٔ فعلی IP",
+  "ipc_takes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار IP را گرفت"
+      }
+    }
+  ],
+  "ipc_place_unknown": "روی هیچ پورت دسترسی دیده نشده: شاید بی‌سیم است، روی پورت سرور است، یا پشت سوئیچی است که سامانه نمی‌خواند.",
+  "ipc_place_seen": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "{ago} پیش آن‌جا دیده شد"
+      }
+    }
+  ],
+  "ipc_find_host": "یافتن این سیستم",
+  "ipc_note_action": "علامت‌زدن به‌عنوان شناخته‌شده",
+  "ipc_note_edit": "ویرایش یادداشت",
+  "ipc_note_field": "چرا این تداخل عادی است؟",
+  "ipc_note_hint": "مثلاً: سیستم‌های آزمایشی آزمایشگاه. برای برداشتن علامت خالی بگذارید. برای IP شناخته‌شده هشداری فرستاده نمی‌شود.",
+  "ipc_note_save": "ذخیره",
+  "ipc_note_cancel": "انصراف",
+  "ipc_note_saved": "به‌عنوان شناخته‌شده علامت خورد.",
+  "ipc_note_removed": "علامت برداشته شد.",
+  "ipc_note_failed": "یادداشت ذخیره نشد. دوباره امتحان کنید.",
+  "ipc_note_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} نویسه."
+      }
+    }
+  ],
+  "ipc_event_type": "تداخل IP",
+  "ipc_detail": [
+    {
+      "declarations": ["input ip", "input macs", "input changes", "local changesText = changes: number"],
+      "match": {
+        "": "{ip}: {macs} · {changesText} بار تغییر"
+      }
+    }
+  ],
+  "ipc_notify": [
+    {
+      "declarations": ["input device", "input ip", "input count"],
+      "match": {
+        "": "⚠️ {count} سیستم IP {ip} را با هم دارند (ARP روی {device})"
+      }
+    }
+  ],
+  "ipc_notify_machine": [
+    {
+      "declarations": ["input mac", "input port"],
+      "match": {
+        "": "• {mac}: {port}"
+      }
+    }
+  ],
+  "ipc_notify_machine_where": [
+    {
+      "declarations": ["input mac", "input port", "input where"],
+      "match": {
+        "": "• {mac}: {port} ({where})"
+      }
+    }
+  ],
+  "ipc_notify_machine_unknown": [
+    {
+      "declarations": ["input mac"],
+      "match": {
+        "": "• {mac}: روی هیچ پورت دسترسی‌ای که سامانه می‌خواند نیست"
+      }
+    }
+  ],
+  "ipc_notify_changes": [
+    {
+      "declarations": ["input count"],
+      "match": {
+        "": "MAC آن تا حالا {count} بار عوض شده است."
+      }
+    }
+  ]
 }

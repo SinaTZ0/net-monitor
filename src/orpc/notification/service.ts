@@ -53,6 +53,14 @@ export const DEFAULT_RULES: Record<EventType, { enabled: boolean; throttleSecond
   port_up: { enabled: true, throttleSeconds: 0 },
   // Storm-control errdisables an access port and recovers it 30 s later, over and over (PLAN.md 3.8).
   port_errdisabled: { enabled: false, throttleSeconds: 900 },
+  // One event per switch and port pair while the flapping lasts (a new one each hour of a loop that goes on); a
+  // quarter-hour throttle keeps several port pairs of one loop to one message (PLAN.md 3.12).
+  mac_flap: { enabled: true, throttleSeconds: 900 },
+  // The switch's own address taken by another machine: rare and worth knowing, but it repeats until someone acts.
+  ip_duplicate: { enabled: true, throttleSeconds: 3600 },
+  // Two machines on one IP: deduplicated per IP where it is raised (one per 6 hours), so no throttle here, which would
+  // hold back a second IP flipping on the same core.
+  ip_conflict: { enabled: true, throttleSeconds: 0 },
   syslog_gap: { enabled: false, throttleSeconds: 3600 },
   collector_stale: { enabled: true, throttleSeconds: 0 },
   daily_report: { enabled: true, throttleSeconds: 0 },

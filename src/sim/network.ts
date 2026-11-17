@@ -35,6 +35,16 @@ export const simStateSchema = z.object({
     .default([]),
   /** What `pnpm sim plug` put behind access ports (`src/sim/mac-table.ts`). */
   plugs: z.array(simPlugSchema).default([]),
+  /**
+   * IPs `pnpm sim dupip` gave a second machine (`src/sim/arp-table.ts`): the core's ARP table shows the IP's MAC
+   * alternating between the two from one read to the next, for the IP-conflicts tool.
+   */
+  duplicateIps: z.array(z.string()).default([]),
+  /**
+   * Input errors `pnpm sim errors` put on ports (a bad cable), per minute, for the error-port list. Replaces the port's
+   * own errors (`src/sim/snmp-model.ts`) while set.
+   */
+  errors: z.array(z.object({ device: z.string(), port: z.string(), perMinute: z.number().positive() })).default([]),
 });
 export type SimState = z.infer<typeof simStateSchema>;
 

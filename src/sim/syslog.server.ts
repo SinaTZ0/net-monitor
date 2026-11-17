@@ -87,6 +87,65 @@ export function portLines({ port, state }: { port: string; state: "up" | "down" 
   ];
 }
 
+/*------ MAC Flaps and Duplicate Addresses (the loop page, PLAN.md 3.12) ------*/
+/** A made-up MAC in Cisco's dotted form, from a number: `0050.56a1.0003`-like but stable per number. */
+export function simMac(n: number): string {
+  const hex = (0x00163e000000 + n).toString(16).padStart(12, "0");
+  return `${hex.slice(0, 4)}.${hex.slice(4, 8)}.${hex.slice(8)}`;
+}
+
+/** One MAC seen on two ports in turn, `count` lines: a laptop between its dock and Wi-Fi, a VM migrating. */
+export function flapLines({
+  mac,
+  vlan,
+  a,
+  b,
+  count,
+}: {
+  mac: string;
+  vlan: number;
+  a: string;
+  b: string;
+  count: number;
+}) {
+  return Array.from({ length: count }, (_, n): SimLine => {
+    // IOS names the port it learned the MAC on last first, so the order swaps line by line.
+    const [from, to] = n % 2 === 0 ? [a, b] : [b, a];
+    return {
+      tag: "SW_MATM-4-MACFLAP_NOTIF",
+      severity: 4,
+      text: `Host ${mac} in vlan ${vlan} is flapping between port ${from} and port ${to}`,
+    };
+  });
+}
+
+/**
+ * A loop between two ports: every MAC the switch knows from one side shows up on the other too, so `macs` MACs (in a
+ * few VLANs) flap between the same two ports, round after round.
+ */
+export function loopLines({ a, b, macs, rounds }: { a: string; b: string; macs: number; rounds: number }) {
+  const vlans = [1, 10, 20];
+  return Array.from({ length: rounds }, (_, round) =>
+    Array.from(
+      { length: macs },
+      (__, n) => flapLines({ mac: simMac(n + 1), vlan: vlans[n % 3], a, b, count: 1 })[0],
+    ).map((line) =>
+      round % 2 === 0
+        ? line
+        : { ...line, text: line.text.replace(/port (\S+) and port (\S+)$/, "port $2 and port $1") },
+    ),
+  ).flat();
+}
+
+/** Another machine answers ARP for the switch's own address; IOS logs it again each time it does. */
+export function dupAddrLines({ ip, mac, count }: { ip: string; mac: string; count: number }): SimLine[] {
+  return Array.from({ length: count }, () => ({
+    tag: "IP-4-DUPADDR",
+    severity: 4,
+    text: `Duplicate address ${ip} on Vlan1, sourced by ${mac}`,
+  }));
+}
+
 /** The captured s_111 session (`field-data/syslog/`), as sent then: its own sequence numbers and device times. */
 export function capturedLines(): string[] {
   return readFileSync("field-data/syslog/s_111_2960g-2026-11-16.jsonl", "utf8")
@@ -116,11 +175,14 @@ export async function sendSimSyslog({
   lines = [],
   raw = [],
   skip = 0,
+  spacingMs = 20,
 }: {
   address: string;
   lines?: SimLine[];
   raw?: string[];
   skip?: number;
+  /** Time between lines: a flapping MAC is logged every few seconds, not all at once. */
+  spacingMs?: number;
 }): Promise<number> {
   const seqs = await readSeqs();
   let seq = seqs[address] ?? 1000;
@@ -151,7 +213,7 @@ export async function sendSimSyslog({
       ),
     );
     // A switch spaces a session's lines by its typing; a little spacing keeps their order on the loopback too.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, spacingMs));
   }
   socket.close();
   return datagrams.length;

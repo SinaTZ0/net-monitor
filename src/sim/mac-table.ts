@@ -90,19 +90,35 @@ function builtIn(name: string, access: SimPort[]): Map<string, SimPlug["kind"]> 
   return cases;
 }
 
-/** `show mac address-table dynamic` as a 2960 on IOS 15.0 prints it. */
-export function simMacTable({ name, config, plugs }: { name: string; config: string; plugs: SimPlug[] }): string {
-  const ports = portsOf(config).filter((port) => !port.shutdown);
-  const access = ports.filter((port) => !port.trunk);
+type SimMacRow = { vlan: number; mac: string; port: string };
+
+/** The MACs on the switch's access ports, port by port: what the core's ARP table gives IPs (`src/sim/arp-table.ts`). */
+export function simAccessMacs({
+  name,
+  config,
+  plugs,
+}: {
+  name: string;
+  config: string;
+  plugs: SimPlug[];
+}): SimMacRow[] {
+  const access = portsOf(config).filter((port) => !port.shutdown && !port.trunk);
   const cases = builtIn(name, access);
   for (const plug of plugs) if (plug.device === name) cases.set(shortPortName(plug.port), plug.kind);
 
-  const rows: { vlan: number; mac: string; port: string }[] = [];
+  const rows: SimMacRow[] = [];
   for (const port of access) {
     for (const entry of accessMacs({ name, port, kind: cases.get(port.port) ?? null })) {
       rows.push({ ...entry, port: port.port });
     }
   }
+  return rows;
+}
+
+/** `show mac address-table dynamic` as a 2960 on IOS 15.0 prints it. */
+export function simMacTable({ name, config, plugs }: { name: string; config: string; plugs: SimPlug[] }): string {
+  const ports = portsOf(config).filter((port) => !port.shutdown);
+  const rows = simAccessMacs({ name, config, plugs });
   // The rest of the network, learned on the uplink: the port-channel when the trunks form one.
   const uplink = ports.find((port) => port.trunk);
   if (uplink) {

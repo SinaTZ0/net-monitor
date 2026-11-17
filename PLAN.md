@@ -531,16 +531,80 @@ need a `vlan-<id>` context per VLAN on every switch), with the host key the conf
   floor, most MACs at once and when, MACs now, the MACs themselves on request; the harmless ones folded below, then
   the switches that couldn't be read and why. Filter by building.
 
-**3. Find a host.** A MAC (or an IP, once the core's ARP table is read) → the switch and access port it is on, from
-the same MAC-table reads.
+**3. Find a host (`/tools/find-host`) — built 2026-11-18.** A MAC or an IP → the switch and access port the machine is
+plugged into, with its wall jack, building and floor, VLAN, when it was first and last seen there, and where it was
+before.
 
-**4. IP conflicts.** Needs the core's ARP table (`ipNetToMediaTable` over SNMP, or `show ip arp`), so read access to the
-core stack first (9). An IP whose MAC flip-flops (A → B → A in a short window) is a duplicate; joined with the MAC
-tables, the alert says where both machines are. Duplicates of a switch's own address come for free: IOS logs
-`%IP-4-DUPADDR … sourced by <mac>`, one more syslog rule.
+- **MACs**: the hub finder's half-hourly reads now also keep every MAC of every access port (`mac_seen`: switch, port,
+  VLAN, MAC, first and last seen), same exclusions (trunks, port-channels, map links, CDP switches), so a host is never
+  "found" on an uplink. A machine that moved leaves its old rows: the card's "where it was before".
+- **IPs**: each core with SSH on answers `show ip arp` every 5 minutes (`host.arp-read-all` → `host.arp-read`) and on
+  "Read the ARP now", into `arp_entry` (core, IP, MAC, interface, VLAN, `own` for the core's own addresses, first and
+  last seen) and `arp_read` (status, like `mac_read`). An IP whose MAC differs from the one it last had on that core is
+  written to `arp_change` (IP, from, to, when the old MAC was last seen, at), ready for the IP-conflicts tool (4).
+- **Query** (`host.find`): a MAC in any form (`aa:bb…`, `aa-bb…`, `aabb.ccdd…`, no separators, any case), a part of
+  one from 4 hex digits (as on a sticker; ending-with first, at most 20), or an IPv4 address. In the address (`?q=`).
+- **Page**: one card per MAC: switch · port large, jack name, place, "there at the switch's last read" or "gone since",
+  VLAN, IP, the earlier places folded; "Read this switch again" (`host.read`) refreshes the answer in place. Empty
+  states say why: not seen in 30 days, no account, no core read for ARP, the ARP not read yet.
+- Kept 30 days (retention). `pnpm sim dupip <ip>` makes two machines share an IP on the simulated core.
+
+**4. IP conflicts (`/tools/ip-conflicts`) — built 2026-11-18.** Two machines with one IP, each with the switch port it
+is plugged into. Reads nothing new from the switches: the cores' ARP reads of find a host (3) and the switches' syslog.
+
+- **Rule** (`findConflicts`, `src/orpc/conflict/flips.ts`): an IP's `arp_change` rows per core are cut into episodes
+  (changes at most 60 minutes apart); an episode is a conflict when a MAC takes the IP back within 60 minutes of losing
+  it (A → B → A). A single change (a machine replaced, a DHCP lease moved) or a lease passed along (A → B → C) isn't.
+  Both numbers are named constants. A conflict whose last flip is within the hour is "going on now".
+- **Page**: last 24 hours or 7 days (`?days=7`). Conflicts going on now first, in the warning tone: the IP, the core and
+  interface, the number of changes, first and last flip, and each machine with how often it took the IP, whether it has
+  it at the last read, and where it is (switch · port, wall jack, building and floor, VLAN, last seen, from `mac_seen`;
+  "not seen on an access port" for Wi-Fi or a switch not read), with a link to find a host. Then the switches' own
+  addresses taken (`ip_duplicate` events, grouped per switch, address and MAC), with where the other machine is.
+- **Status**: when the cores' ARP was last read, a core whose read failed, and "Read the ARP now" (`host.read` with
+  `arp`); with no core read, a note that only the syslog half works.
+- **Known**: an admin marks an IP as a known conflict with a note (`ip_conflict_note`, per IP, `conflict.note`); it is
+  folded under "Known" and raises no alerts.
+- **Alert**: the ARP read raises an `ip_conflict` event for an IP flipping now (`src/orpc/conflict/alert.server.ts`),
+  at most once per IP per 6 hours, its data naming where each machine is plugged in; on by default for new channels,
+  no throttle. Notifications for `ip_duplicate` and `ip_conflict` link here.
 
 **5. Small ones from data already collected**: MAC flap / loop alerts (`%SW_MATM-4-MACFLAP_NOTIF` in syslog); ports
 unused for 30+ days (status history); error ports (CRC errors, half duplex, from the SNMP counters).
+
+- **MAC flap / loop alerts (`/tools/loops`) — built 2026-11-18.**
+  - **Syslog**: `%SW_MATM-4-MACFLAP_NOTIF` (and the Catalyst 4500's `%C4K_EBM-4-HOSTFLAPPING`) → a `mac_flap` event.
+    Lines of one switch and port pair fold into one event while they keep coming (5 min apart at most, an hour at
+    most per event), with each MAC, its VLAN and how often it was reported (`src/lib/mac-flap.ts`).
+  - **Loop or machine moving**: 5 or more different MACs in one episode (`LOOP_MIN_MACS`) is a likely loop, judged per
+    episode, so laptops docking one by one over a week don't add up to one. Loops are listed first, in the warning
+    tone; when one port is an uplink (a map link or a trunk), the page says to look at the other one.
+  - **Page**: last 24 h or 7 days, one card per switch and port pair with the ports' wall jacks, descriptions and map
+    links, reports, most MACs at once, first and last time, the MACs on request; the switches whose lines may not reach the monitor named; polled every 15 s.
+  - **Alerts**: both types are notification rules (new channels get them on: flaps throttled to one message per switch
+    per 15 min, sent 30 s after the first line so a loop's count is in it; duplicates per hour). The simulator sends
+    them: `pnpm sim syslog flap|loop|dupaddr`.
+- **Unused ports (`/tools/unused-ports`) — built 2026-11-18.**
+  - **Rule** (`judgePort`, `UNUSED_AFTER_DAYS` = 30): an access port is unused when the last poll that read it up
+    (`interface.last_up_at`) is 30+ days old. One never seen up counts only once the monitor has watched the switch
+    (its added time) that long; before that the card says "watched for only N days" and folds those ports.
+  - **Left out**: trunks and `channel-group` members (archived running-config), links on the map, port-channels, VLAN
+    interfaces, empty module slots (`notPresent`). Ports `shutdown` by hand are listed apart.
+  - **Page**: counts on top (unused of all access ports, shut down, switches watched under 30 days), then one card per
+    switch by building and floor: "N of M unused", the ports as chips with how long ago and the wall jack or
+    description; switches with every port in use folded at the end. Filter by building.
+- **Error ports (`/tools/error-ports`) — built 2026-11-18.** Every port's counters are polled (map links every 30 s,
+  the rest every 5 min), so the list covers all of them.
+  - **Data**: `traffic_sample.in_err` / `out_err` over the last 24 h or 7 days, per port: errors in and out, in the
+    last hour, polls with errors, first and last; bytes moved from the rates, for errors per GB. Port-channels and VLAN
+    interfaces left out. Most errors first (`rankErrorPorts`).
+  - **Causes** (`likelyCauses`, plain words on the card): input errors → patch cord, cable or wall jack, then the far
+    end's network card; output errors too → a duplex mismatch; a `duplex` set by hand in the running-config → that
+    first; on a link between switches → the cable or SFP. The negotiated duplex isn't polled
+    (`dot3StatsDuplexStatus` would need a column), so half duplex shows only when it is configured.
+  - **Simulator**: about one access port in twenty errs by itself (a third also on the way out);
+    `pnpm sim errors <switch> <port> [per-minute|off]` adds more; `pnpm sim history [days]` backdates the switches'
+    added time and gives some down ports a last-up time weeks ago, so the unused list has something to show.
 
 ---
 

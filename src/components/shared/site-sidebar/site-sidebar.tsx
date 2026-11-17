@@ -1,14 +1,19 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
+  ArrowLeftRightIcon,
   BellIcon,
+  CableIcon,
   CalendarCheckIcon,
   EthernetPortIcon,
   FileCodeIcon,
   ListTreeIcon,
   MapIcon,
   NetworkIcon,
+  RepeatIcon,
+  ScanSearchIcon,
   ScrollTextIcon,
   ServerIcon,
+  UnplugIcon,
   WaypointsIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -43,6 +48,11 @@ type NavItem = {
     | "/availability"
     | "/tools/jack-finder"
     | "/tools/hub-finder"
+    | "/tools/find-host"
+    | "/tools/ip-conflicts"
+    | "/tools/loops"
+    | "/tools/unused-ports"
+    | "/tools/error-ports"
     | "/configs"
     | "/settings/topology"
     | "/settings/notifications";
@@ -63,6 +73,11 @@ const MONITOR_ITEMS: NavItem[] = [
 const TOOL_ITEMS: NavItem[] = [
   { label: m.nav_jack_finder, to: "/tools/jack-finder", icon: EthernetPortIcon },
   { label: m.nav_hub_finder, to: "/tools/hub-finder", icon: WaypointsIcon },
+  { label: m.host_nav, to: "/tools/find-host", icon: ScanSearchIcon },
+  { label: m.ipc_nav, to: "/tools/ip-conflicts", icon: ArrowLeftRightIcon },
+  { label: m.loop_nav, to: "/tools/loops", icon: RepeatIcon },
+  { label: m.unused_nav, to: "/tools/unused-ports", icon: UnplugIcon },
+  { label: m.errport_nav, to: "/tools/error-ports", icon: CableIcon },
 ];
 
 const ADMIN_ITEMS: NavItem[] = [

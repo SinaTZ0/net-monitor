@@ -18,6 +18,10 @@ const RETENTION: { table: string; column: string; days: number }[] = [
   { table: "cdp_neighbor", column: "last_seen_at", days: 30 },
   // The hub finder lists a port for 7 days after its last sighting; a month keeps it for a look back.
   { table: "mac_port", column: "last_seen_at", days: 30 },
+  // Find a host answers from the last month: where a MAC was, which IP it had, and an IP's MAC changes.
+  { table: "mac_seen", column: "last_seen_at", days: 30 },
+  { table: "arp_entry", column: "last_seen_at", days: 30 },
+  { table: "arp_change", column: "at", days: 30 },
 ];
 
 /** Rows per delete: small enough that one statement never holds its locks for long beside the collector's writes. */

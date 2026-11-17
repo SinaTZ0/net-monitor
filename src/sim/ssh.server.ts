@@ -21,6 +21,7 @@ import {
   writeSimExtras,
 } from "#/sim/config.server";
 import { SimConfigSession, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
+import { nextSimArpRead, simArpTable } from "#/sim/arp-table";
 import { simMacTable } from "#/sim/mac-table";
 import { reachableDevices } from "#/sim/network";
 import { longPortName, simCdpOf } from "#/sim/snmp-model";
@@ -40,7 +41,7 @@ import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslo
 //
 // `exec` answers one command: `show running-config` prints `.sim/configs/<name>.cfg`, `show startup-config`
 // `<name>.startup.cfg`, plus `show version`, `show ip access-lists`, `show snmp user`, `show mac address-table`
-// (`src/sim/mac-table.ts`) and `write memory`. A `shell`
+// (`src/sim/mac-table.ts`), `show ip arp` (`src/sim/arp-table.ts`) and `write memory`. A `shell`
 // also takes `configure terminal` and the lines of `SimConfigSession` (`src/sim/ios-config.ts`); leaving it sends the
 // commands and `CONFIG_I` as syslog, as the archive's `log config` would.
 //
@@ -102,7 +103,15 @@ async function isOn({ id, devices }: { id: number; devices: { id: number; name: 
   return reachableDevices({ devices, off }).has(id);
 }
 
-type SimDevice = { id: number; name: string; address: string; parentId: number | null; model: string | null };
+type SimDevice = {
+  id: number;
+  name: string;
+  /** Unlisted switches have none; `show ip arp` lists hosts on a core only. */
+  kind?: string;
+  address: string;
+  parentId: number | null;
+  model: string | null;
+};
 
 /** How often new devices are looked for, to give them a server. */
 const REFRESH_MS = 5000;
@@ -156,10 +165,45 @@ export async function startSimulatedSsh({
     return simCdpOf({ devices: rows, links, name });
   };
 
+  /**
+   * The device's `show ip arp`: a core lists the hosts on the switches it is the nearest core above (itself included)
+   * and their management addresses; any other device only its own address.
+   */
+  const arpOf = async (entry: SimDevice) => {
+    const byId = new Map(devices.map((row) => [row.id, row]));
+    const coreOf = (row: SimDevice) => {
+      const seen = new Set<number>();
+      for (
+        let current: SimDevice | undefined = row;
+        current && !seen.has(current.id);
+        current = byId.get(current.parentId ?? -1)
+      ) {
+        seen.add(current.id);
+        if (current.kind === "core") return current.id;
+      }
+      return null;
+    };
+    const under = entry.kind === "core" ? devices.filter((row) => coreOf(row) === entry.id) : [entry];
+    const withConfig = under.filter((row) => row.kind === "switch" || row.kind === "core");
+    const [{ plugs, duplicateIps }, switches] = await Promise.all([
+      readSimState(),
+      Promise.all(withConfig.map(async (row) => ({ ...row, config: await readSimConfig(row) }))),
+    ]);
+    return simArpTable({
+      core: entry,
+      switches,
+      others: under.filter((row) => !withConfig.includes(row)),
+      plugs,
+      duplicates: entry.kind === "core" ? duplicateIps : [],
+      read: nextSimArpRead(entry.name),
+    });
+  };
+
   const serve = async ({ entry, port }: { entry: SimDevice; port: number }) => {
     const key = await hostKey(entry.name);
     const ref = { name: entry.name, address: entry.address };
     const cdp = () => cdpOf(entry.name);
+    const arp = () => arpOf(entry);
     const server = new ssh2.Server({ hostKeys: [key], algorithms: IOS_ALGORITHMS }, (client, info) => {
       const from = info.ip.replace(/^::ffff:/, "");
       let user = "";
@@ -193,13 +237,13 @@ export async function startSimulatedSsh({
           session.on("exec", (acceptExec, _reject, request) => {
             const stream = acceptExec();
             void (async () => {
-              stream.write(await execCommand({ entry, ref, cdp, command: request.command.trim(), user }));
+              stream.write(await execCommand({ entry, ref, cdp, arp, command: request.command.trim(), user }));
               stream.exit(0);
               stream.end();
             })().catch(() => stream.end());
           });
           session.on("shell", (acceptShell) => {
-            runShell({ stream: acceptShell(), entry, ref, cdp, user, from, log });
+            runShell({ stream: acceptShell(), entry, ref, cdp, arp, user, from, log });
           });
         });
       });
@@ -215,6 +259,7 @@ export async function startSimulatedSsh({
       .select({
         id: device.id,
         name: device.name,
+        kind: device.kind,
         address: device.mgmtIp,
         parentId: device.parentDeviceId,
         model: device.model,
@@ -252,12 +297,15 @@ async function execCommand({
   entry,
   ref,
   cdp,
+  arp,
   command,
   user,
 }: {
   entry: SimDevice;
   ref: { name: string; address: string };
   cdp: () => Promise<SimCdpNeighbor[]>;
+  /** `show ip arp` (`src/sim/arp-table.ts`). */
+  arp: () => Promise<string>;
   command: string;
   user: string;
 }): Promise<string> {
@@ -277,6 +325,7 @@ async function execCommand({
   }
   if (command === "show snmp user") return crlf(showSnmpUsers(await readSimExtras(entry.name)));
   if (command === "show cdp neighbors detail") return crlf(showCdpDetail(await cdp()));
+  if (/^show (ip )?arp$/.test(command)) return arp();
   if (/^show mac[ -]address-table( dynamic)?$/.test(command)) {
     const { plugs } = await readSimState();
     return simMacTable({ name: entry.name, config: await readSimConfig(ref), plugs });
@@ -315,6 +364,7 @@ function runShell({
   entry,
   ref,
   cdp,
+  arp,
   user,
   from,
   log,
@@ -323,6 +373,8 @@ function runShell({
   entry: SimDevice;
   ref: { name: string; address: string };
   cdp: () => Promise<SimCdpNeighbor[]>;
+  /** `show ip arp` (`src/sim/arp-table.ts`). */
+  arp: () => Promise<string>;
   user: string;
   from: string;
   log: Logger;
@@ -383,7 +435,7 @@ function runShell({
       stream.end();
       return;
     }
-    const output = command === "" ? "" : await execCommand({ entry, ref, cdp, command, user });
+    const output = command === "" ? "" : await execCommand({ entry, ref, cdp, arp, command, user });
     stream.write(`\r\n${output.replace(/(\r\n)+$/, "")}${output ? "\r\n" : ""}${await prompt()}`);
   };
 
