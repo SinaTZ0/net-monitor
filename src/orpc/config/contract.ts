@@ -117,7 +117,17 @@ const diffSchema = z.object({
   to: versionRefSchema,
   added: z.int(),
   removed: z.int(),
-  hunks: z.array(z.object({ lines: z.array(diffLineSchema) })),
+  hunks: z.array(
+    z.object({
+      lines: z.array(diffLineSchema),
+      /** Unchanged lines folded away before the hunk. */
+      skipped: z.int(),
+      /** The config block the hunk's first change is in, when the hunk doesn't show its header. */
+      section: z.string().nullable(),
+    }),
+  ),
+  /** Unchanged lines folded away after the last hunk. */
+  trailing: z.int(),
 });
 
 export type ConfigDiffResult = z.infer<typeof diffSchema>;

@@ -81,9 +81,20 @@ export type DiffLine = {
 };
 
 /** A run of changed lines with the unchanged ones around them; consecutive runs that touch are one hunk. */
-export type DiffHunk = { lines: DiffLine[] };
+export type DiffHunk = {
+  lines: DiffLine[];
+  /** Unchanged lines folded away before this hunk. */
+  skipped: number;
+  /**
+   * The block the hunk's first change sits in, when its header is folded away (`interface GigabitEthernet0/5` over an
+   * indented ` shutdown`), as git names the function a change is in. Null for a change at the top level, or a block
+   * whose header the hunk already shows.
+   */
+  section: string | null;
+};
 
-export type ConfigDiff = { added: number; removed: number; hunks: DiffHunk[] };
+/** `trailing`: unchanged lines folded away after the last hunk. */
+export type ConfigDiff = { added: number; removed: number; hunks: DiffHunk[]; trailing: number };
 
 /** How many unchanged lines are kept around a change. */
 export const DIFF_CONTEXT = 3;
@@ -119,8 +130,8 @@ export function diffConfigs({
       }
     }
   }
-  if (added + removed === 0 && context !== Infinity) return { added, removed, hunks: [] };
-  if (context === Infinity) return { added, removed, hunks: [{ lines: all }] };
+  if (added + removed === 0 && context !== Infinity) return { added, removed, hunks: [], trailing: 0 };
+  if (context === Infinity) return { added, removed, hunks: [{ lines: all, skipped: 0, section: null }], trailing: 0 };
 
   /*------ Keep the Lines Near a Change ------*/
   const keep = all.map(() => false);
@@ -130,18 +141,37 @@ export function diffConfigs({
   });
   const hunks: DiffHunk[] = [];
   let current: DiffLine[] | null = null;
+  let skipped = 0;
   all.forEach((line, index) => {
     if (!keep[index]) {
       current = null;
+      skipped += 1;
       return;
     }
     if (!current) {
       current = [];
-      hunks.push({ lines: current });
+      hunks.push({ lines: current, skipped, section: sectionOf({ lines: all, start: index }) });
+      skipped = 0;
     }
     current.push(line);
   });
-  return { added, removed, hunks };
+  return { added, removed, hunks, trailing: skipped };
+}
+
+/**
+ * The header of the block a hunk starting at `start` changes, if the hunk doesn't show it: an IOS config nests a
+ * block's lines under its header by a leading space, and `!` closes a block.
+ */
+function sectionOf({ lines, start }: { lines: DiffLine[]; start: number }): string | null {
+  const firstChange = lines.findIndex((line, index) => index >= start && line.kind !== "same");
+  if (firstChange === -1 || !lines[firstChange].text.startsWith(" ")) return null;
+  for (let index = firstChange - 1; index >= 0; index--) {
+    const text = lines[index].text;
+    if (text.startsWith(" ")) continue;
+    if (text.startsWith("!") || index >= start) return null;
+    return text;
+  }
+  return null;
 }
 
 /** Lines added and removed, without the hunks (the version list's `+5 −2`). */

@@ -570,7 +570,14 @@
   "configs_download": "دانلود",
   "configs_same": "این دو نسخه یکسان‌اند.",
   "configs_diff_caption": "تفاوت دو نسخهٔ پیکربندی",
-  "configs_lines_folded": "خط‌های بدون تغییر پنهان شده‌اند",
+  "configs_lines_folded": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} خط بدون تغییر"
+      }
+    }
+  ],
   "configs_line_added": "اضافه‌شده",
   "configs_line_removed": "حذف‌شده",
   "device_config_history": "تاریخچهٔ پیکربندی",

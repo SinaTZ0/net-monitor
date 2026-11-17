@@ -64,6 +64,21 @@ describe("maskSecrets", () => {
 });
 
 describe("diffConfigs", () => {
+  it("names the block a change is in when its header is folded away", () => {
+    const older = [
+      "hostname a",
+      "!",
+      "ip access-list extended web",
+      ...Array.from({ length: 6 }, (_, i) => ` permit tcp any host 10.0.0.${i} eq 443`),
+      "!",
+      "end",
+    ].join("\n");
+    const newer = older.replace(" permit tcp any host 10.0.0.5 eq 443", " deny ip any any");
+    const diff = diffConfigs({ older, newer });
+    expect(diff.hunks).toEqual([expect.objectContaining({ skipped: 5, section: "ip access-list extended web" })]);
+    expect(diff.trailing).toBe(0);
+  });
+
   it("counts the lines a change added and removed, with context around it", () => {
     const older = normalizeConfig(saved);
     const newer = older
@@ -77,6 +92,8 @@ describe("diffConfigs", () => {
     expect(texts).toContain("removed  description Magazine");
     expect(texts).toContain("added  description Room-205");
     expect(texts).toContain("added  shutdown");
+    // Each change sits under an interface the hunk shows: no block to name.
+    expect(diff.hunks.map((hunk) => hunk.section)).toEqual([null, null]);
     expect(diffConfigs({ older, newer: older }).hunks).toEqual([]);
   });
 });

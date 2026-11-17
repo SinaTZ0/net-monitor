@@ -570,7 +570,14 @@
   "configs_download": "Download",
   "configs_same": "These two versions are the same.",
   "configs_diff_caption": "Differences between two configuration versions",
-  "configs_lines_folded": "Unchanged lines hidden",
+  "configs_lines_folded": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} unchanged lines"
+      }
+    }
+  ],
   "configs_line_added": "added",
   "configs_line_removed": "removed",
   "device_config_history": "Configuration history",
