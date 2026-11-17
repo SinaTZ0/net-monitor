@@ -19,6 +19,11 @@ export const terminalTabsAtom = atom<TerminalTab[]>([]);
 export const activeTerminalAtom = atom<string | null>(null);
 /** Folded down to its tab strip, the terminals still running. */
 export const terminalDockFoldedAtom = atom(false);
+/**
+ * Side by side, the terminals switched off in the tab strip: they keep running out of sight. Kept as the hidden ones,
+ * so a terminal opened later shows.
+ */
+export const terminalSplitHiddenAtom = atom<string[]>([]);
 
 /*------ Saved in the Browser ------*/
 // Read when first used, not on the server: the dock only renders once a terminal is opened, in the browser.
@@ -52,5 +57,9 @@ export const closeTerminalAtom = atom(null, (get, set, key: string) => {
   if (index === -1) return;
   const rest = tabs.filter((tab) => tab.key !== key);
   set(terminalTabsAtom, rest);
+  set(
+    terminalSplitHiddenAtom,
+    get(terminalSplitHiddenAtom).filter((hidden) => hidden !== key),
+  );
   if (get(activeTerminalAtom) === key) set(activeTerminalAtom, rest[Math.min(index, rest.length - 1)]?.key ?? null);
 });

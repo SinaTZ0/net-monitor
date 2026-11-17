@@ -87,9 +87,12 @@ export function TerminalView({
       fit.fit();
       terminalRef.current = terminal;
       if (activeRef.current) terminal.focus();
-      // A hidden tab has no size: it is fitted when shown again.
+      // A hidden tab, or a column switched off, has no size: it is fitted when shown again. Placed in a column, it may
+      // come after `active` focused it, while it was out of the page: the focus that went nowhere is taken here.
       const sizeObserver = new ResizeObserver(() => {
-        if (host.clientWidth > 0) fit.fit();
+        if (host.clientWidth === 0) return;
+        fit.fit();
+        if (activeRef.current && document.activeElement === document.body) terminal.focus();
       });
       sizeObserver.observe(host);
       // The theme switches by a class on the root element.

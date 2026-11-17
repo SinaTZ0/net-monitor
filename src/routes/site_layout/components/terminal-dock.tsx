@@ -19,6 +19,7 @@ import {
   terminalDockFoldedAtom,
   terminalDockHeightAtom,
   terminalDockLayoutAtom,
+  terminalSplitHiddenAtom,
   terminalTabsAtom,
 } from "#/atoms/terminal";
 import type { TerminalTab } from "#/atoms/terminal";
@@ -26,6 +27,7 @@ import { Button } from "#/components/primitive/button/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#/components/primitive/resizable/resizable";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/primitive/tabs/tabs";
+import { ToggleGroup, ToggleGroupItem } from "#/components/primitive/toggle-group/toggle-group";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
@@ -34,7 +36,7 @@ import type { TerminalStatus } from "#/routes/site_layout/components/terminal-vi
 
 /*===== Terminal Dock =====*/
 // The terminals an admin opened from a device's menu, docked at the bottom of every page: a tab per terminal, and below
-// them the one shown, or on a desktop all of them side by side. It stays at the bottom of the window while the page
+// them the one shown, or on a desktop several side by side, each switched on or off by its tab. It stays at the bottom of the window while the page
 // scrolls, and its top edge drags to make it taller. Folded, only the tabs show; the terminals keep running.
 //
 // Each terminal lives in an element of its own (a portal), which the layout places in its tab's panel or its column:
@@ -64,6 +66,7 @@ export function TerminalDock() {
   const [folded, setFolded] = useAtom(terminalDockFoldedAtom);
   const [layout, setLayout] = useAtom(terminalDockLayoutAtom);
   const [height, setHeight] = useAtom(terminalDockHeightAtom);
+  const [splitHidden, setSplitHidden] = useAtom(terminalSplitHiddenAtom);
   const closeTerminal = useSetAtom(closeTerminalAtom);
   const openTerminal = useSetAtom(openTerminalAtom);
   const isMobile = useIsMobile();
@@ -76,9 +79,12 @@ export function TerminalDock() {
   const panesRef = useRef<HTMLDivElement>(null);
 
   if (tabs.length === 0) return null;
-  const shown = tabs.find((tab) => tab.key === active) ?? tabs[0];
   const canSplit = !isMobile && tabs.length > 1;
   const split = canSplit && layout === "split";
+  // Side by side, the columns switched on; one at a time, any of them can be shown.
+  const switchedOn = split ? tabs.filter((tab) => !splitHidden.includes(tab.key)) : tabs;
+  const visible = switchedOn.length > 0 ? switchedOn : tabs;
+  const shown = visible.find((tab) => tab.key === active) ?? visible[0];
 
   /** A terminal that ended or failed opens again as a new tab in its place. */
   const reopen = (tab: TerminalTab) => {
@@ -89,6 +95,25 @@ export function TerminalDock() {
     setActive(key);
     setFolded(false);
   };
+  /** Side by side, a tab switches its column on or off. The last column stays: switching it off would show nothing. */
+  const toggleColumns = (keys: string[]) => {
+    if (keys.length === 0) return;
+    setSplitHidden(tabs.filter((tab) => !keys.includes(tab.key)).map((tab) => tab.key));
+    // A column switched on takes the keyboard.
+    const added = keys.find((key) => !visible.some((tab) => tab.key === key));
+    if (added) setActive(added);
+    setFolded(false);
+  };
+  const closeButton = (tab: TerminalTab) => (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={m.terminal_close({ name: tab.deviceName })}
+      onClick={() => closeTerminal(tab.key)}
+    >
+      <XIcon />
+    </Button>
+  );
 
   const pane = (tab: TerminalTab) => (
     <TerminalPane
@@ -100,105 +125,130 @@ export function TerminalDock() {
     />
   );
 
+  /*------ Tabs ------*/
+  const bar = (
+    <div className="flex items-center gap-1 border-b px-2 py-1">
+      {split ? (
+        /*------ Side by Side: Columns On and Off ------*/
+        <ToggleGroup
+          multiple
+          size="sm"
+          spacing={1}
+          value={visible.map((tab) => tab.key)}
+          onValueChange={(keys) => toggleColumns(keys.map(String))}
+          aria-label={m.terminal_split_shown()}
+          className="min-w-0 flex-1 overflow-x-auto"
+        >
+          {tabs.map((tab) => (
+            // The toggle and its close button read as one, as a tab and its button do.
+            <div
+              key={tab.key}
+              className="flex shrink-0 items-center rounded-md hover:bg-muted/60 has-aria-pressed:bg-muted"
+            >
+              <ToggleGroupItem value={tab.key} title={m.terminal_split_toggle()}>
+                <TabLabel tab={tab} status={statuses[tab.key]} />
+              </ToggleGroupItem>
+              {closeButton(tab)}
+            </div>
+          ))}
+        </ToggleGroup>
+      ) : (
+        /*------ One at a Time: Tabs ------*/
+        <TabsList variant="strip" className="min-w-0 flex-1">
+          {tabs.map((tab) => (
+            // The tab and its close button read as one: the current one's fill and the hover cover both.
+            <div
+              key={tab.key}
+              className="flex shrink-0 items-center rounded-md hover:bg-muted/60 has-data-active:bg-muted"
+            >
+              <TabsTrigger
+                value={tab.key}
+                title={tab.monitor ? m.device_menu_ssh_monitor() : m.device_menu_ssh()}
+                // The tab that is already shown unfolds the dock again.
+                onClick={() => show(tab.key)}
+              >
+                <TabLabel tab={tab} status={statuses[tab.key]} />
+              </TabsTrigger>
+              {closeButton(tab)}
+            </div>
+          ))}
+        </TabsList>
+      )}
+      {canSplit && (
+        <Button
+          variant={split ? "secondary" : "ghost"}
+          size="icon-sm"
+          aria-label={m.terminal_side_by_side()}
+          aria-pressed={split}
+          onClick={() => {
+            setLayout(split ? "tabs" : "split");
+            setFolded(false);
+          }}
+        >
+          <Columns2Icon />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={folded ? m.terminal_unfold() : m.terminal_fold()}
+        aria-expanded={!folded}
+        onClick={() => setFolded(!folded)}
+      >
+        {folded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+      </Button>
+    </div>
+  );
+
+  /*------ Terminals ------*/
+  // Hidden, not removed, while folded or behind another tab: each keeps its session.
+  const panes = (
+    <div
+      ref={panesRef}
+      className={cn("relative h-terminal-dock", folded && "hidden")}
+      // The height the admin dragged it to, in place of the token's default.
+      // A phone has no handle, so it keeps the default.
+      style={height === null || isMobile ? undefined : ({ "--spacing-terminal-dock": `${height}px` } as CSSProperties)}
+    >
+      {split ? (
+        // Remade with the set of columns, so each one switched on or opened starts with an equal share. A terminal
+        // switched off has no place in it, and keeps running out of sight.
+        <ResizablePanelGroup key={visible.map((tab) => tab.key).join()} orientation="horizontal">
+          {visible.map((tab, index) => (
+            <Fragment key={tab.key}>
+              {index > 0 && <ResizableHandle withHandle />}
+              <ResizablePanel id={tab.key} defaultSize={`${100 / visible.length}`} minSize={MIN_COLUMN_PX}>
+                {pane(tab)}
+              </ResizablePanel>
+            </Fragment>
+          ))}
+        </ResizablePanelGroup>
+      ) : (
+        tabs.map((tab) => (
+          <TabsContent key={tab.key} value={tab.key} keepMounted className="absolute inset-0">
+            {pane(tab)}
+          </TabsContent>
+        ))
+      )}
+    </div>
+  );
+
   return (
     <section aria-label={m.terminal_dock_label()} className="sticky bottom-0 z-30 border-t bg-card shadow-lg">
       {!isMobile && !folded && <DockHeightHandle height={height} onHeight={setHeight} panesRef={panesRef} />}
 
-      <Tabs value={shown.key} onValueChange={(key) => show(String(key))}>
-        {/*===== Tabs =====*/}
-        <div className="flex items-center gap-1 border-b px-2 py-1">
-          <TabsList variant="strip" className="min-w-0 flex-1">
-            {tabs.map((tab) => {
-              const status = statuses[tab.key] ?? { kind: "connecting" };
-              const Icon = tab.monitor ? ScrollTextIcon : SquareTerminalIcon;
-              return (
-                // The tab and its close button read as one: the current one's fill and the hover cover both.
-                <div
-                  key={tab.key}
-                  className="flex shrink-0 items-center rounded-md hover:bg-muted/60 has-data-active:bg-muted"
-                >
-                  <TabsTrigger
-                    value={tab.key}
-                    title={tab.monitor ? m.device_menu_ssh_monitor() : m.device_menu_ssh()}
-                    // The tab that is already shown unfolds the dock again.
-                    onClick={() => show(tab.key)}
-                  >
-                    <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[status.kind])} />
-                    <Icon aria-hidden />
-                    <bdi dir="ltr" className="font-medium">
-                      {tab.deviceName}
-                    </bdi>
-                    <span className="sr-only">{STATUS_LABEL[status.kind]()}</span>
-                  </TabsTrigger>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={m.terminal_close({ name: tab.deviceName })}
-                    onClick={() => closeTerminal(tab.key)}
-                  >
-                    <XIcon />
-                  </Button>
-                </div>
-              );
-            })}
-          </TabsList>
-          {canSplit && (
-            <Button
-              variant={split ? "secondary" : "ghost"}
-              size="icon-sm"
-              aria-label={m.terminal_side_by_side()}
-              aria-pressed={split}
-              onClick={() => {
-                setLayout(split ? "tabs" : "split");
-                setFolded(false);
-              }}
-            >
-              <Columns2Icon />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={folded ? m.terminal_unfold() : m.terminal_fold()}
-            aria-expanded={!folded}
-            onClick={() => setFolded(!folded)}
-          >
-            {folded ? <ChevronUpIcon /> : <ChevronDownIcon />}
-          </Button>
+      {split ? (
+        // Columns switched on and off: no tabs here, as several show at once.
+        <div className="flex flex-col">
+          {bar}
+          {panes}
         </div>
-
-        {/*===== Terminals =====*/}
-        {/* Hidden, not removed, while folded or behind another tab: each keeps its session. */}
-        <div
-          ref={panesRef}
-          className={cn("relative h-terminal-dock", folded && "hidden")}
-          // The height the admin dragged it to, in place of the token's default.
-          // A phone has no handle, so it keeps the default.
-          style={
-            height === null || isMobile ? undefined : ({ "--spacing-terminal-dock": `${height}px` } as CSSProperties)
-          }
-        >
-          {split ? (
-            // Remade with the set of terminals, so each new one starts with an equal share.
-            <ResizablePanelGroup key={tabs.map((tab) => tab.key).join()} orientation="horizontal">
-              {tabs.map((tab, index) => (
-                <Fragment key={tab.key}>
-                  {index > 0 && <ResizableHandle withHandle />}
-                  <ResizablePanel id={tab.key} defaultSize={`${100 / tabs.length}`} minSize={MIN_COLUMN_PX}>
-                    {pane(tab)}
-                  </ResizablePanel>
-                </Fragment>
-              ))}
-            </ResizablePanelGroup>
-          ) : (
-            tabs.map((tab) => (
-              <TabsContent key={tab.key} value={tab.key} keepMounted className="absolute inset-0">
-                {pane(tab)}
-              </TabsContent>
-            ))
-          )}
-        </div>
-      </Tabs>
+      ) : (
+        <Tabs value={shown.key} onValueChange={(key) => show(String(key))}>
+          {bar}
+          {panes}
+        </Tabs>
+      )}
 
       {/*------ The Terminals Themselves ------*/}
       {tabs.map((tab) => {
@@ -217,6 +267,22 @@ export function TerminalDock() {
         );
       })}
     </section>
+  );
+}
+
+/*===== Tab Label =====*/
+/** What a tab shows, as a tab or as a toggle: its session's state, its kind, and the switch's name. */
+function TabLabel({ tab, status = { kind: "connecting" } }: { tab: TerminalTab; status: TerminalStatus | undefined }) {
+  const Icon = tab.monitor ? ScrollTextIcon : SquareTerminalIcon;
+  return (
+    <>
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[status.kind])} />
+      <Icon aria-hidden />
+      <bdi dir="ltr" className="font-medium">
+        {tab.deviceName}
+      </bdi>
+      <span className="sr-only">{STATUS_LABEL[status.kind]()}</span>
+    </>
   );
 }
 

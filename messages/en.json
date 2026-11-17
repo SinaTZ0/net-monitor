@@ -1325,6 +1325,8 @@
   "terminal_fold": "Hide the terminals",
   "terminal_unfold": "Show the terminals",
   "terminal_side_by_side": "Show the terminals side by side",
+  "terminal_split_shown": "Terminals shown side by side",
+  "terminal_split_toggle": "Show or hide beside the others",
   "terminal_resize": "Terminal height",
   "terminal_reopen": "Open again",
   "terminal_connecting": "Signing in to the switch…",
