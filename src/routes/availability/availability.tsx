@@ -6,9 +6,9 @@ import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
-import { tehranToday } from "#/lib/calendar-month";
+import { monthTitle, tehranToday } from "#/lib/calendar-month";
 import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
-import { formatDate, formatDuration, formatNumber } from "#/lib/locale";
+import { formatDuration, formatNumber } from "#/lib/locale";
 import { pageMeta } from "#/lib/seo";
 import { cn } from "#/lib/utils";
 import type { AvailabilityDevice } from "#/orpc/availability/contract";
@@ -34,10 +34,6 @@ export const Route = createFileRoute("/_site-layout/_app-layout/availability")({
   component: AvailabilityPage,
 });
 
-/** A month's name and year in the reader's calendar, from its first day. */
-const monthName = (first: string) =>
-  formatDate(new Date(`${first}T12:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
-
 /*===== Page =====*/
 function AvailabilityPage() {
   const search = Route.useSearch();
@@ -45,7 +41,7 @@ function AvailabilityPage() {
   const { data } = useSuspenseQuery(availabilityQuery({ from: month.first, to: month.next }));
   const today = tehranToday();
   const isCurrent = month.next > today;
-  const name = monthName(month.first);
+  const name = monthTitle(month.first);
   // Any time lost puts a device in the table; a device never watched this month has nothing to show there.
   const troubled = data.devices.filter((entry) => entry.downMs > 0 || entry.outages > 0);
   const clean = data.devices.filter((entry) => entry.availability !== null && !troubled.includes(entry));

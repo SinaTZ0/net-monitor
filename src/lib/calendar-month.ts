@@ -1,4 +1,5 @@
-import { APP_TIME_ZONE } from "#/lib/locale";
+import { APP_TIME_ZONE, formatDateParts, isoToDate } from "#/lib/locale";
+import { m } from "#/paraglide/messages";
 
 /*===== Calendar Months =====*/
 // Browser-safe: a month as the reader counts it, in Tehran. Persian readers count Jalali months (Aban runs from
@@ -56,4 +57,13 @@ export function calendarMonth({ day, locale }: { day: string; locale: string }):
   const previousKey = monthKey({ day: previous, locale });
   while (monthKey({ day: addDays(previous, -1), locale }) === previousKey) previous = addDays(previous, -1);
   return { first, next, previous, days };
+}
+
+/**
+ * A month's name and year in the reader's calendar, from its first day: «آبان ۱۴۰۵», "November 2026". Not `formatDate`
+ * with `{ month, year }`: its Persian pattern puts the year first («۱۴۰۵ آبان»), where people write the month first.
+ */
+export function monthTitle(first: string): string {
+  const { month, year } = formatDateParts(isoToDate(first));
+  return m.calendar_month_title({ month, year });
 }

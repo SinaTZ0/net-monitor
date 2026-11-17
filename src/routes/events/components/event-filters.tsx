@@ -10,6 +10,7 @@ import { EVENT_TYPE_LABEL } from "#/lib/device-labels";
 import { EVENT_TYPES } from "#/lib/network-constants";
 import type { EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
+import { DateField } from "#/routes/events/components/date-field";
 import type { EventsSearch } from "#/routes/events/search-params";
 
 /*===== Filters =====*/
@@ -111,21 +112,17 @@ export function EventFiltersBar({ search, devices, onChange }: Props) {
       {/*------ When ------*/}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="events-from">{m.events_filter_from()}</Label>
-        <Input
+        <DateField
           id="events-from"
-          type="date"
-          value={search.from ?? ""}
-          onChange={(event) => onChange({ from: event.target.value || undefined })}
+          end="from"
+          value={search.from}
+          other={search.to}
+          onChange={(from) => onChange({ from })}
         />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="events-to">{m.events_filter_to()}</Label>
-        <Input
-          id="events-to"
-          type="date"
-          value={search.to ?? ""}
-          onChange={(event) => onChange({ to: event.target.value || undefined })}
-        />
+        <DateField id="events-to" end="to" value={search.to} other={search.from} onChange={(to) => onChange({ to })} />
       </div>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
         <Button
