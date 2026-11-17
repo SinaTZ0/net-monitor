@@ -1,10 +1,21 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { CableIcon, CheckIcon, EyeOffIcon, HelpCircleIcon, PlusIcon, RotateCcwIcon, UnplugIcon } from "lucide-react";
+import {
+  CableIcon,
+  CheckIcon,
+  CircleCheckIcon,
+  EyeOffIcon,
+  HelpCircleIcon,
+  NetworkIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  UnplugIcon,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/primitive/empty/empty";
 import { toast } from "#/components/primitive/toast/toast";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
@@ -120,9 +131,28 @@ function TopologyPage() {
 
       {/*===== Differences =====*/}
       {data.findings.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
-          {m.topology_all_agree()}
-        </p>
+        // Before the first read there is nothing to agree or disagree: "they agree" would be a guess.
+        data.readAt ? (
+          <Empty size="inline" tone="success">
+            <EmptyHeader>
+              <EmptyMedia>
+                <CircleCheckIcon />
+              </EmptyMedia>
+              <EmptyTitle>{m.topology_all_agree()}</EmptyTitle>
+              <EmptyDescription>{m.topology_all_agree_details()}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia>
+                <NetworkIcon />
+              </EmptyMedia>
+              <EmptyTitle>{m.topology_empty_title()}</EmptyTitle>
+              <EmptyDescription>{m.topology_empty_details()}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )
       ) : (
         <ul
           className="flex flex-col gap-3"

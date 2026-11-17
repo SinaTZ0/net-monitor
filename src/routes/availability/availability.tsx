@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CircleCheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { CalendarCheckIcon, CircleCheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
+import { NoDevices } from "#/components/shared/no-devices/no-devices";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { monthTitle, tehranToday } from "#/lib/calendar-month";
@@ -46,6 +47,22 @@ function AvailabilityPage() {
   const troubled = data.devices.filter((entry) => entry.downMs > 0 || entry.outages > 0);
   const clean = data.devices.filter((entry) => entry.availability !== null && !troubled.includes(entry));
   const unwatched = data.devices.filter((entry) => entry.availability === null);
+  const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
+
+  // No devices at all: a month to page through and readouts of nothing would only say "zero" four times.
+  if (data.devices.length === 0) {
+    return (
+      <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">
+        <PageHeader kicker={m.section_monitor()} title={m.availability_title()} intro={m.availability_intro()} />
+        <NoDevices
+          icon={<CalendarCheckIcon />}
+          title={m.availability_empty_title()}
+          details={m.availability_empty_details()}
+          isAdmin={isAdmin}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">
@@ -101,91 +118,83 @@ function AvailabilityPage() {
         />
       </ReadoutStrip>
 
-      {data.devices.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
-          {m.availability_no_devices()}
-        </p>
-      ) : (
-        <>
-          {/*===== The Month =====*/}
-          <section className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-              <h2 className="text-h3">{m.availability_glance_title()}</h2>
-              <DayLegend ahead={isCurrent} />
-            </div>
-            <div className="rounded-lg bg-card p-3 shadow-sm ring-1 ring-border sm:p-4">
-              <MonthGlance days={month.days} devices={data.devices} today={today} />
-            </div>
-          </section>
+      {/*===== The Month =====*/}
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <h2 className="text-h3">{m.availability_glance_title()}</h2>
+          <DayLegend ahead={isCurrent} />
+        </div>
+        <div className="rounded-lg bg-card p-3 shadow-sm ring-1 ring-border sm:p-4">
+          <MonthGlance days={month.days} devices={data.devices} today={today} />
+        </div>
+      </section>
 
-          {/*===== Devices That Lost Time =====*/}
-          <section className="flex flex-col gap-3">
-            <h2 className="text-h3">{m.availability_troubled_title()}</h2>
-            {troubled.length === 0 ? (
-              <p className="flex items-center gap-2 rounded-lg bg-success-surface p-4 text-body-sm text-success ring-1 ring-success/30">
-                <CircleCheckIcon aria-hidden className="size-4 shrink-0" />
-                {m.availability_all_clear({ month: name })}
-              </p>
-            ) : (
-              <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
-                <table className="w-full min-w-3xl text-body-sm">
-                  <caption className="sr-only">{m.availability_caption({ month: name })}</caption>
-                  <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
-                    <tr>
-                      <th scope="col" className="px-4 py-2 text-start font-medium">
-                        {m.availability_col_device()}
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-end font-medium">
-                        {m.availability_col_availability()}
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-end font-medium">
-                        {m.availability_col_downtime()}
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-end font-medium">
-                        {m.availability_col_outages()}
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-end font-medium">
-                        {m.availability_col_longest()}
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-start font-medium">
-                        {m.availability_col_days()}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {troubled.map((entry) => (
-                      <DeviceRow key={entry.id} entry={entry} days={month.days} today={today} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+      {/*===== Devices That Lost Time =====*/}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-h3">{m.availability_troubled_title()}</h2>
+        {troubled.length === 0 ? (
+          <p className="flex items-center gap-2 rounded-lg bg-success-surface p-4 text-body-sm text-success ring-1 ring-success/30">
+            <CircleCheckIcon aria-hidden className="size-4 shrink-0" />
+            {m.availability_all_clear({ month: name })}
+          </p>
+        ) : (
+          <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
+            <table className="w-full min-w-3xl text-body-sm">
+              <caption className="sr-only">{m.availability_caption({ month: name })}</caption>
+              <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
+                <tr>
+                  <th scope="col" className="px-4 py-2 text-start font-medium">
+                    {m.availability_col_device()}
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-end font-medium">
+                    {m.availability_col_availability()}
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-end font-medium">
+                    {m.availability_col_downtime()}
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-end font-medium">
+                    {m.availability_col_outages()}
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-end font-medium">
+                    {m.availability_col_longest()}
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-start font-medium">
+                    {m.availability_col_days()}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {troubled.map((entry) => (
+                  <DeviceRow key={entry.id} entry={entry} days={month.days} today={today} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-          {/*===== The Rest =====*/}
-          {clean.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className="flex flex-wrap items-baseline gap-x-3 text-h3">
-                {m.availability_clean_title()}
-                <span className="text-body-sm font-normal text-muted-foreground">
-                  {m.availability_device_count({ count: clean.length })}
-                </span>
-              </h2>
-              <DeviceNames devices={clean} />
-            </section>
-          )}
-          {unwatched.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className="flex flex-wrap items-baseline gap-x-3 text-h3">
-                {m.availability_unwatched_title()}
-                <span className="text-body-sm font-normal text-muted-foreground">
-                  {m.availability_device_count({ count: unwatched.length })}
-                </span>
-              </h2>
-              <DeviceNames devices={unwatched} muted />
-            </section>
-          )}
-        </>
+      {/*===== The Rest =====*/}
+      {clean.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="flex flex-wrap items-baseline gap-x-3 text-h3">
+            {m.availability_clean_title()}
+            <span className="text-body-sm font-normal text-muted-foreground">
+              {m.availability_device_count({ count: clean.length })}
+            </span>
+          </h2>
+          <DeviceNames devices={clean} />
+        </section>
+      )}
+      {unwatched.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="flex flex-wrap items-baseline gap-x-3 text-h3">
+            {m.availability_unwatched_title()}
+            <span className="text-body-sm font-normal text-muted-foreground">
+              {m.availability_device_count({ count: unwatched.length })}
+            </span>
+          </h2>
+          <DeviceNames devices={unwatched} muted />
+        </section>
       )}
     </section>
   );

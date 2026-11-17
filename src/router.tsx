@@ -4,6 +4,8 @@ import { type AnyRouter, createRouter, type ParsedLocation } from "@tanstack/rea
 import type { ComponentType } from "react";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
+import { PageError } from "#/components/shared/page-error/page-error";
+import { PagePending } from "#/components/shared/page-pending/page-pending";
 import { orpc } from "#/orpc/client";
 import { deLocalizeUrl, localizeUrl } from "#/paraglide/runtime";
 
@@ -145,6 +147,10 @@ export function getRouter() {
     // The router always calls the loader on preload; Query's `staleTime` decides whether anything is fetched.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
+    // A page that breaks or is slow shows it where the page would be, inside the layout: the sidebar and top bar stay,
+    // and the rest of the app is a click away. The root keeps its own screen for a failure above the layout.
+    defaultErrorComponent: PageError,
+    defaultPendingComponent: PagePending,
     // Moving to another pathname animates the page (docs/frontend/view-transitions.md). Search and hash changes stay
     // instant. The router starts the view transition itself: its location updates go through external stores, which
     // React can't run as a Transition, so React's `<ViewTransition>` never activates on navigation.

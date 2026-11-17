@@ -9,6 +9,8 @@ import {
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
+  SearchXIcon,
+  ServerIcon,
   TriangleAlertIcon,
   WrenchIcon,
   XIcon,
@@ -20,6 +22,7 @@ import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Checkbox } from "#/components/primitive/checkbox/checkbox";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/primitive/empty/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/primitive/input-group/input-group";
 import { Label } from "#/components/primitive/label/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/primitive/select/select";
@@ -28,6 +31,7 @@ import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { DeviceMenu, useDeviceMenu } from "#/components/shared/device-menu/device-menu";
 import { DEVICE_STATE_LOOK, DeviceStateBadge } from "#/components/shared/device-state/device-state";
+import { NoDevices } from "#/components/shared/no-devices/no-devices";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
 import { useCheckAgain } from "#/hooks/use-check-again";
@@ -108,7 +112,9 @@ function DevicesPage() {
         title={m.devices_title()}
         intro={isAdmin ? m.devices_intro_admin() : m.devices_intro()}
         actions={
-          isAdmin && (
+          // On a fresh install the empty panel below carries these, as the page's one way on.
+          isAdmin &&
+          devices.length > 0 && (
             <>
               <Link
                 to="/devices/add"
@@ -129,29 +135,47 @@ function DevicesPage() {
 
       {isAdmin && <AdminNotices devices={devices} />}
 
-      <DeviceFilters
-        search={search}
-        isAdmin={isAdmin}
-        counts={{
-          shown: shown.length,
-          total: devices.length,
-          needingSetup: devices.filter(needsWork).length,
-        }}
-        onChange={setFilters}
-      />
+      {devices.length > 0 && (
+        <>
+          <DeviceFilters
+            search={search}
+            isAdmin={isAdmin}
+            counts={{
+              shown: shown.length,
+              total: devices.length,
+              needingSetup: devices.filter(needsWork).length,
+            }}
+            onChange={setFilters}
+          />
 
-      {/* Above the list, where the selecting starts; it stays in sight under the top bar as the list scrolls. */}
-      {isAdmin && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
+          {/* Above the list, where the selecting starts; it stays in sight under the top bar as the list scrolls. */}
+          {isAdmin && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
+        </>
+      )}
 
       {/*===== List =====*/}
       {devices.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
-          {isAdmin ? m.devices_none_admin() : m.devices_none()}
-        </p>
+        <NoDevices
+          icon={<ServerIcon />}
+          title={m.devices_empty_title()}
+          details={m.devices_empty_details()}
+          isAdmin={isAdmin}
+        />
       ) : shown.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
-          {m.devices_none_match()}
-        </p>
+        <Empty size="inline">
+          <EmptyHeader>
+            <EmptyMedia>
+              <SearchXIcon />
+            </EmptyMedia>
+            <EmptyTitle>{m.devices_none_match()}</EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => setFilters({ q: "", state: undefined, setup: undefined })}>
+              <XIcon data-icon="inline-start" />
+              {m.events_filter_clear()}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <DeviceTable
           devices={shown}

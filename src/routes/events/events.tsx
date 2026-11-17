@@ -1,11 +1,20 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { DownloadIcon, ScrollTextIcon } from "lucide-react";
+import { DownloadIcon, ScrollTextIcon, SearchXIcon, XIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/primitive/empty/empty";
 import { toast } from "#/components/primitive/toast/toast";
+import { NoDevices } from "#/components/shared/no-devices/no-devices";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { describeApiFailure } from "#/lib/api-error";
 import { formatNumber } from "#/lib/locale";
@@ -56,6 +65,8 @@ function EventsPage() {
   const { data: devices = [] } = useQuery(orpc.device.list.queryOptions());
   const [exporting, setExporting] = useState(false);
   const filtered = Object.entries(toFilters(search)).some(([, value]) => value !== undefined);
+  // Nothing logged at all: no filters or export to offer, only what will show here.
+  const blank = page.events.length === 0 && !filtered && !search.before;
 
   /** A filter change starts again from the newest page. */
   const setFilters = useCallback(
@@ -90,23 +101,69 @@ function EventsPage() {
         kicker={m.section_monitor()}
         title={m.events_title()}
         intro={m.events_intro()}
-        hint={m.events_hint()}
+        hint={blank ? undefined : m.events_hint()}
         actions={
-          <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
-            <DownloadIcon data-icon="inline-start" />
-            {m.events_export()}
-          </Button>
+          !blank && (
+            <Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}>
+              <DownloadIcon data-icon="inline-start" />
+              {m.events_export()}
+            </Button>
+          )
         }
       />
 
-      <EventFiltersBar search={search} devices={devices} onChange={setFilters} />
+      {!blank && <EventFiltersBar search={search} devices={devices} onChange={setFilters} />}
 
       {/*===== Log =====*/}
-      {page.events.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center text-muted-foreground">
-          <ScrollTextIcon aria-hidden className="size-8" />
-          <p>{filtered ? m.events_empty_filtered() : m.events_empty()}</p>
-        </div>
+      {blank ? (
+        devices.length === 0 ? (
+          <NoDevices
+            icon={<ScrollTextIcon />}
+            title={m.events_empty_title()}
+            details={m.events_empty_details()}
+            isAdmin={isAdmin}
+          />
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia>
+                <ScrollTextIcon />
+              </EmptyMedia>
+              <EmptyTitle>{m.events_empty_title()}</EmptyTitle>
+              <EmptyDescription>{m.events_empty_details()}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )
+      ) : page.events.length === 0 ? (
+        <Empty size="inline">
+          <EmptyHeader>
+            <EmptyMedia>
+              <SearchXIcon />
+            </EmptyMedia>
+            <EmptyTitle>{m.events_empty_filtered()}</EmptyTitle>
+          </EmptyHeader>
+          {filtered && (
+            <EmptyContent>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setFilters({
+                    type: undefined,
+                    device: undefined,
+                    user: undefined,
+                    ip: undefined,
+                    from: undefined,
+                    to: undefined,
+                    hideSystem: undefined,
+                  })
+                }
+              >
+                <XIcon data-icon="inline-start" />
+                {m.events_filter_clear()}
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
       ) : (
         <EventTable events={page.events} isAdmin={isAdmin} now={dataUpdatedAt} />
       )}

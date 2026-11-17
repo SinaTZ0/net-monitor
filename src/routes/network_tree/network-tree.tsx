@@ -1,11 +1,12 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, ListTreeIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
 import { Button } from "#/components/primitive/button/button";
+import { NoDevices } from "#/components/shared/no-devices/no-devices";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { formatDate } from "#/lib/locale";
 import { pageMeta } from "#/lib/seo";
@@ -45,6 +46,21 @@ function NetworkTreePage() {
       if (!next.delete(id)) next.add(id);
       return next;
     });
+
+  // No devices at all: no blockers to list or core to hang a tree from, only what will be drawn here.
+  if (data.nodes.length === 0) {
+    return (
+      <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">
+        <PageHeader kicker={m.section_monitor()} title={m.tree_title()} intro={m.tree_intro()} />
+        <NoDevices
+          icon={<ListTreeIcon />}
+          title={m.tree_empty_title()}
+          details={m.tree_empty_details()}
+          isAdmin={isAdmin}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-8 px-4 py-10 sm:px-6">

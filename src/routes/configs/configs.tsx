@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   CircleAlertIcon,
   CircleCheckIcon,
+  FileCodeIcon,
   FingerprintIcon,
   RefreshCwIcon,
   SaveOffIcon,
@@ -16,6 +17,7 @@ import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
+import { NoDevices } from "#/components/shared/no-devices/no-devices";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { describeApiFailure } from "#/lib/api-error";
@@ -72,21 +74,31 @@ function ConfigsPage() {
         kicker={m.section_admin()}
         title={m.configs_title()}
         intro={m.configs_intro()}
-        hint={m.configs_hint()}
+        hint={data.devices.length > 0 ? m.configs_hint() : undefined}
         actions={
-          <Button variant="outline" disabled={!data.configured || fetchAll.isPending} onClick={() => fetchAll.mutate()}>
-            {fetchAll.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-            {m.configs_fetch_all()}
-          </Button>
+          data.devices.length > 0 && (
+            <Button
+              variant="outline"
+              disabled={!data.configured || fetchAll.isPending}
+              onClick={() => fetchAll.mutate()}
+            >
+              {fetchAll.isPending ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
+              {m.configs_fetch_all()}
+            </Button>
+          )
         }
       />
 
       {!data.configured && <NotConfigured />}
 
       {data.devices.length === 0 ? (
-        <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
-          {m.configs_no_devices()}
-        </p>
+        // The page is admins' only, so the panel always offers the add flow.
+        <NoDevices
+          icon={<FileCodeIcon />}
+          title={m.configs_empty_title()}
+          details={m.configs_empty_details()}
+          isAdmin
+        />
       ) : (
         <>
           {/*===== Summary =====*/}

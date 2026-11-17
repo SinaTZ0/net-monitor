@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowLeftRightIcon,
+  Building2Icon,
   CircleCheckIcon,
   EllipsisVerticalIcon,
   PencilIcon,
@@ -16,6 +17,14 @@ import type { LucideIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/primitive/card/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/primitive/empty/empty";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -80,6 +89,7 @@ function CampusPage() {
   const { data: status } = useSuspenseQuery(collectorStatusQuery());
   const { viewer } = Route.useRouteContext();
   const admin = viewer.role === "admin";
+  const empty = campus.buildings.length === 0;
 
   /*------ Building Actions ------*/
   const [sheet, setSheet] = useState<BuildingSheetState>(null);
@@ -101,9 +111,10 @@ function CampusPage() {
       <PageHeader
         kicker={m.section_monitor()}
         title={m.campus_title()}
-        hint={m.campus_hint()}
+        hint={empty ? undefined : m.campus_hint()}
         actions={
-          admin && (
+          admin &&
+          !empty && (
             <Button variant="outline" onClick={() => setSheet({ kind: "add" })}>
               <PlusIcon data-icon="inline-start" />
               {m.building_add()}
@@ -112,19 +123,38 @@ function CampusPage() {
         }
       />
       <StaleBanner status={status} />
-      <CampusReadouts campus={campus} status={status} />
 
-      {campus.buildings.length === 0 ? (
-        <p className="text-body-lg text-muted-foreground">{admin ? m.campus_empty_admin() : m.campus_empty()}</p>
+      {empty ? (
+        // A fresh install: readouts of nothing would say "zero" four times. The first step is the only thing to show.
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia>
+              <Building2Icon />
+            </EmptyMedia>
+            <EmptyTitle>{m.campus_empty_title()}</EmptyTitle>
+            <EmptyDescription>{admin ? m.campus_empty_details_admin() : m.campus_empty_details()}</EmptyDescription>
+          </EmptyHeader>
+          {admin && (
+            <EmptyContent>
+              <Button variant="highlight" onClick={() => setSheet({ kind: "add" })}>
+                <PlusIcon data-icon="inline-start" />
+                {m.building_add()}
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {campus.buildings.map((building) => (
-            <li key={building.id} className="relative">
-              <BuildingCard building={building} />
-              {actions && <BuildingMenu building={building} actions={actions} />}
-            </li>
-          ))}
-        </ul>
+        <>
+          <CampusReadouts campus={campus} status={status} />
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {campus.buildings.map((building) => (
+              <li key={building.id} className="relative">
+                <BuildingCard building={building} />
+                {actions && <BuildingMenu building={building} actions={actions} />}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {campus.links.length > 0 && <BuildingLinks campus={campus} />}
