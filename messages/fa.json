@@ -1324,6 +1324,8 @@
   "terminal_close": "بستن ترمینال {name}",
   "terminal_fold": "پنهان کردن ترمینال‌ها",
   "terminal_unfold": "نشان دادن ترمینال‌ها",
+  "terminal_side_by_side": "نمایش ترمینال‌ها کنار هم",
+  "terminal_resize": "ارتفاع ترمینال‌ها",
   "terminal_reopen": "باز کردن دوباره",
   "terminal_connecting": "در حال ورود به سوئیچ…",
   "terminal_ended": "نشست SSH بسته شد.",

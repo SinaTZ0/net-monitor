@@ -5,6 +5,8 @@ import { composeStyles, defineStyles, joinStyles } from "../styles";
 
 const twTabsStyles = defineStyles({
   layout: "group/tabs flex gap-2 data-horizontal:flex-col",
+  // A strip of tabs sits flush on the panels below it, its bar's border between them.
+  layoutStrip: "has-data-[variant=strip]:gap-0",
 });
 
 /*===== List Styles =====*/
@@ -24,6 +26,12 @@ const twVariant = defineStyles({
   },
   line: {
     layout: "gap-1",
+    appearance: "bg-transparent",
+  },
+  // A row of many tabs in a toolbar (the terminal dock's): compact, scrolling sideways, the current one filled.
+  strip: {
+    layout: "justify-start gap-1 overflow-x-auto",
+    geometry: "rounded-none p-0 group-data-horizontal/tabs:h-auto",
     appearance: "bg-transparent",
   },
 });
@@ -49,6 +57,8 @@ const twTriggerStyles = defineStyles({
   // underline (`after:`).
   stateLine:
     "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent group-data-[variant=line]/tabs-list:data-active:text-brand-text group-data-[variant=line]/tabs-list:data-active:shadow-none group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
+  stateStrip:
+    "group-data-[variant=strip]/tabs-list:h-auto group-data-[variant=strip]/tabs-list:flex-none group-data-[variant=strip]/tabs-list:gap-2 group-data-[variant=strip]/tabs-list:px-2 group-data-[variant=strip]/tabs-list:py-1 group-data-[variant=strip]/tabs-list:text-body-sm group-data-[variant=strip]/tabs-list:data-active:bg-muted",
   stateIndicator:
     "after:absolute after:bg-primary after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-1.25 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-inset-e-1 group-data-vertical/tabs:after:w-0.5",
   icon: "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

@@ -1,4 +1,5 @@
 import { atom } from "jotai";
+import { atomWithStorage } from "jotai/utils";
 
 /*===== Open Terminals =====*/
 // The terminals open in the dock at the bottom of every page (`TerminalDock`), opened from a device's menu on the map
@@ -18,6 +19,19 @@ export const terminalTabsAtom = atom<TerminalTab[]>([]);
 export const activeTerminalAtom = atom<string | null>(null);
 /** Folded down to its tab strip, the terminals still running. */
 export const terminalDockFoldedAtom = atom(false);
+
+/*------ Saved in the Browser ------*/
+// Read when first used, not on the server: the dock only renders once a terminal is opened, in the browser.
+const SAVED = { getOnInit: true } as const;
+/** On a desktop, the terminals one at a time behind tabs, or side by side. A phone always shows them one at a time. */
+export const terminalDockLayoutAtom = atomWithStorage<"tabs" | "split">(
+  "terminal-dock-layout",
+  "tabs",
+  undefined,
+  SAVED,
+);
+/** The terminals' height in pixels, as the admin dragged it; `null` is the default (`h-terminal-dock`). */
+export const terminalDockHeightAtom = atomWithStorage<number | null>("terminal-dock-height", null, undefined, SAVED);
 
 /*===== Actions =====*/
 let nextKey = 0;

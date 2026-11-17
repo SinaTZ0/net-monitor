@@ -471,6 +471,9 @@ monitor", and a ⋮ button on each switch, on the map and the devices page).
   `terminal.open` streams the switch's output, `terminal.input` sends keys (its own rate limit), `terminal.resize` the
   size. The SSH session lives as long as the stream. "With terminal monitor" types `terminal monitor` at the first
   prompt.
+- **Dock layout**: a tab per terminal (the Tabs primitive's `strip` variant). On a desktop the terminals can also show
+  side by side in resizable columns (the Resizable primitive), and the dock's top edge drags to make it taller; both
+  are saved in the browser. A phone shows one at a time at the default height.
 - **Account (for now)**: the monitor's own (`SWITCH_SSH_USER`, privilege 15), as the user chose. So the switch logs the
   monitor's account and the syslog pipeline marks those logins and changes as the system's (never alerted). Each
   terminal is therefore recorded as a `terminal_opened` event with the admin's name and address. Later: the admin's
