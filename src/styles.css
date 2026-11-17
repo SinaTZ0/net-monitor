@@ -500,3 +500,15 @@
     animation: none !important;
   }
 }
+
+/* Arrange mode: while a device is dragged, the others slide aside to open its gap, and on the drop it glides in. Port
+   tags (stubs) aren't animated: the dragged device's would trail behind the pointer. */
+@media (prefers-reduced-motion: no-preference) {
+  .map-reflowing .react-flow__node-device:not(.dragging),
+  .map-reflowing .react-flow__node-slot,
+  .map-reflowing .react-flow__node-floor {
+    transition:
+      transform 180ms ease-out,
+      height 180ms ease-out;
+  }
+}

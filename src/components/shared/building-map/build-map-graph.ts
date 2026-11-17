@@ -71,7 +71,9 @@ export type StubNodeData = StubEndData & {
 export type FloorNode = Node<FloorNodeData, "floor">;
 export type DeviceNode = Node<DeviceNodeData, "device">;
 export type StubNode = Node<StubNodeData, "stub">;
-export type MapNode = FloorNode | DeviceNode | StubNode;
+/** Arrange mode's dashed box where a dragged device will land (`BuildingMapCanvas` adds it, not the graph). */
+export type SlotNode = Node<Record<string, never>, "slot">;
+export type MapNode = FloorNode | DeviceNode | StubNode | SlotNode;
 
 export type LinkEdgeData = {
   link: MapLink;

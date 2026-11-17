@@ -8,15 +8,16 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 
 import { buildMapGraph, deviceNodeId, deviceSize } from "#/components/shared/building-map/build-map-graph";
-import type { DeviceWidths, MapFilters, MapNode } from "#/components/shared/building-map/build-map-graph";
+import type { DeviceWidths, MapFilters, MapNode, SlotNode } from "#/components/shared/building-map/build-map-graph";
 import { DeviceNode } from "#/components/shared/building-map/device-node";
 import { FloorNode } from "#/components/shared/building-map/floor-node";
 import { DeviceFitContext, MapActionsContext } from "#/components/shared/building-map/map-actions";
 import type { MapActions } from "#/components/shared/building-map/map-actions";
+import { SlotNode as SlotNodeView } from "#/components/shared/building-map/slot-node";
 import { StubNode } from "#/components/shared/building-map/stub-node";
 import { TrafficEdge } from "#/components/shared/building-map/traffic-edge";
 import { useTheme } from "#/hooks/use-theme";
@@ -26,7 +27,10 @@ import { m } from "#/paraglide/messages";
 
 /*===== Building Map =====*/
 
-const NODE_TYPES = { floor: FloorNode, device: DeviceNode, stub: StubNode };
+const NODE_TYPES = { floor: FloorNode, device: DeviceNode, stub: StubNode, slot: SlotNodeView };
+const SLOT_NODE_ID = "drop-slot";
+/** How long the others take to slide out of the way, and the dropped device into its gap (`.map-reflowing`). */
+const REFLOW_MS = 180;
 const EDGE_TYPES = { traffic: TrafficEdge };
 const FIT_VIEW = { padding: 0.05 };
 
@@ -45,6 +49,18 @@ export type Placements = ReadonlyMap<number, Placement>;
 export const DEVICE_DRAG_TYPE = "application/x-net-monitor-device";
 
 const NO_PLACEMENTS: Placements = new Map();
+
+/**
+ * One device being dragged in arrange mode, and where it would land if dropped now. `others` are every floor device's
+ * place as drawn when the drag started, so the floors keep that order while the gap moves (see `placeMoved`); `key`
+ * names the gap, so the map is laid out again only when the pointer crosses into another one.
+ */
+type DragPreview = {
+  deviceId: number;
+  placement: Placement;
+  key: string;
+  others: ReadonlyMap<number, Placement & { height: number }>;
+};
 
 /** An area's box as arrange mode left it: moved, or made wider or narrower. */
 type AreaBox = { x: number; y: number; width: number; height: number };
@@ -134,13 +150,22 @@ export function BuildingMapCanvas({
     [getNodes],
   );
 
+  /*------ Drag Preview ------*/
+  const [preview, setPreview] = useState<DragPreview | null>(null);
+  const dragStart = useRef<DragPreview["others"] | null>(null);
+  // Turned on while the others make room, and for a moment after the drop so the device glides into its gap.
+  const [reflowing, setReflowing] = useState(false);
+  const settleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+
   /*------ Graph ------*/
   // Arranging shows everything as it is: every access point, nothing faded, and the devices and areas moved since the
-  // last save.
-  const arranged = useMemo(
-    () => (editing ? applyPlacements({ snapshot, placements, areaBoxes }) : snapshot),
-    [snapshot, placements, areaBoxes, editing],
-  );
+  // last save. While a device is dragged it is laid out where it would land, so the others open a gap for it.
+  const arranged = useMemo(() => {
+    if (!editing) return snapshot;
+    const placed = preview ? withPreview({ placements, preview }) : placements;
+    return applyPlacements({ snapshot, placements: placed, areaBoxes });
+  }, [snapshot, placements, preview, areaBoxes, editing]);
   const graph = useMemo(
     () =>
       buildMapGraph({
@@ -153,9 +178,28 @@ export function BuildingMapCanvas({
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>(graph.nodes);
 
   /*------ New Snapshots ------*/
+  // The dragged device's laid-out place is its gap: the dashed slot is drawn there, under the device the pointer holds.
+  const shownNodes = useMemo(() => {
+    const landing = preview && graph.nodes.find((node) => node.id === deviceNodeId(preview.deviceId));
+    const floor = landing && graph.nodes.find((node) => node.id === landing.parentId);
+    if (!landing || floor?.type !== "floor" || floor.data.kind !== "floor") return graph.nodes;
+    const slot: SlotNode = {
+      id: SLOT_NODE_ID,
+      type: "slot",
+      parentId: landing.parentId,
+      position: landing.position,
+      width: landing.width,
+      height: landing.height,
+      data: {},
+      draggable: false,
+      selectable: false,
+      focusable: false,
+    };
+    return [...graph.nodes, slot];
+  }, [graph, preview]);
   useEffect(() => {
-    setNodes((current) => mergeNodes({ next: graph.nodes, current }));
-  }, [graph, setNodes]);
+    setNodes((current) => mergeNodes({ next: shownNodes, current }));
+  }, [shownNodes, setNodes]);
 
   /*------ Layout Out ------*/
   useEffect(() => {
@@ -228,7 +272,77 @@ export function BuildingMapCanvas({
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     placeMoved([[id, placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size)]]);
   };
+  /*------ Dragging One Device ------*/
+  // Where every floor device is drawn as the drag starts: the order the gap moves through.
+  const onNodeDragStart = (_event: unknown, node: MapNode, dragged: MapNode[]) => {
+    if (node.type !== "device" || dragged.length !== 1) return;
+    const floorWidths = new Map(
+      getNodes()
+        .filter((entry) => entry.type === "floor" && entry.data.kind === "floor")
+        .map((entry) => [entry.id, entry.width ?? entry.measured?.width ?? 0]),
+    );
+    const others = new Map<number, Placement & { height: number }>();
+    for (const entry of getNodes()) {
+      if (entry.type !== "device" || entry.id === node.id || entry.parentId === undefined) continue;
+      const floorWidth = floorWidths.get(entry.parentId);
+      if (floorWidth === undefined) continue;
+      const width = entry.width ?? entry.measured?.width ?? 0;
+      const half = entry.position.x + width / 2 < floorWidth / 2 ? "south" : "north";
+      others.set(entry.data.device.id, {
+        areaId: areaIdOf(entry.parentId),
+        side: entry.data.device.side ?? half,
+        position: entry.position,
+        height: entry.height ?? entry.measured?.height ?? 0,
+      });
+    }
+    dragStart.current = others;
+  };
+
+  // The gap follows the pointer: on a floor it opens before the first device (as drawn at the start) whose middle is
+  // below the dragged one's middle; anywhere else the device simply leaves its column.
+  const onNodeDrag = (_event: unknown, node: MapNode) => {
+    const others = dragStart.current;
+    const internal = getInternalNode(node.id);
+    if (!others || node.type !== "device" || !internal) return;
+    const size = { width: node.width ?? node.measured?.width ?? 0, height: node.height ?? node.measured?.height ?? 0 };
+    const target = placementAt(internal.internals.positionAbsolute, size);
+    const onFloor = getNodes().some(
+      (entry) => entry.type === "floor" && entry.data.kind === "floor" && entry.data.areaId === target.areaId,
+    );
+    let placement = target;
+    let key = `${target.areaId}|free`;
+    if (onFloor && target.position) {
+      const middle = target.position.y + size.height / 2;
+      const column = [...others.values()]
+        .filter((other) => other.areaId === target.areaId && other.side === target.side)
+        .map((other) => other.position!.y)
+        .toSorted((a, b) => a - b);
+      const before = [...others.values()].filter(
+        (other) =>
+          other.areaId === target.areaId && other.side === target.side && other.position!.y + other.height / 2 < middle,
+      ).length;
+      key = `${target.areaId}|${target.side}|${before}`;
+      // Half a unit after the device above the gap (or before the first): the column sorts by height.
+      const y = before === 0 ? (column[0] ?? 0) - 0.5 : column[before - 1] + 0.5;
+      placement = { ...target, position: { x: target.position.x, y } };
+    }
+    if (preview?.key === key && preview.deviceId === node.data.device.id) return;
+    window.clearTimeout(settleTimer.current);
+    setReflowing(true);
+    setPreview({ deviceId: node.data.device.id, placement, key, others });
+  };
+
   const onNodeDragStop = (_event: unknown, _node: MapNode, dragged: MapNode[]) => {
+    const active = preview;
+    dragStart.current = null;
+    setPreview(null);
+    settleTimer.current = window.setTimeout(() => setReflowing(false), REFLOW_MS);
+    // Dropped over a gap: it takes the gap's place exactly, so the order is the one the admin saw.
+    const slot = active && getNodes().find((node) => node.id === SLOT_NODE_ID);
+    if (active && slot) {
+      placeMoved([[active.deviceId, { ...active.placement, position: rounded(slot.position) }]]);
+      return;
+    }
     const moved: [number, Placement][] = [];
     for (const node of dragged) {
       const size = {
@@ -262,11 +376,14 @@ export function BuildingMapCanvas({
       <DeviceFitContext value={fitDevice}>
         <div dir="ltr" className="size-full">
           <ReactFlow
+            className={reflowing ? "map-reflowing" : undefined}
             nodes={nodes}
             edges={graph.edges}
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
             onNodesChange={onNodesChange}
+            onNodeDragStart={editing ? onNodeDragStart : undefined}
+            onNodeDrag={editing ? onNodeDrag : undefined}
             onNodeDragStop={editing ? onNodeDragStop : undefined}
             onDragOver={onDragOver}
             onDrop={onDrop}
@@ -325,6 +442,13 @@ const rounded = <T extends Record<string, number>>(values: T): T =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Math.round(value)])) as T;
 const areaIdOf = (nodeId: string) => Number(nodeId.slice("area-".length));
 
+/** The placements with a drag in them: the floors as drawn when it started, and the dragged device in its gap. */
+function withPreview({ placements, preview }: { placements: Placements; preview: DragPreview }): Placements {
+  const placed = new Map(placements);
+  for (const [id, { areaId, side, position }] of preview.others) placed.set(id, { areaId, side, position });
+  return placed.set(preview.deviceId, preview.placement);
+}
+
 /** The snapshot with arrange mode's placements and moved areas in it: what the canvas draws until they are saved. */
 function applyPlacements({
   snapshot,
@@ -349,15 +473,22 @@ function applyPlacements({
 /**
  * The new nodes, keeping what React Flow measured on the old ones (so nothing flickers while it measures again) and
  * which are selected. Positions and sizes are the graph's: what arrange mode moved is in it already (`applyPlacements`).
- * A node being dragged keeps where the pointer has it, so a refetch mid-drag doesn't pull it back.
+ * A node being dragged stays under the pointer, on the floor it started on, even when the graph lays it out in its gap
+ * on another floor or that floor moves: React Flow keeps dragging it relative to that floor.
  */
 function mergeNodes({ next, current }: { next: MapNode[]; current: MapNode[] }): MapNode[] {
   const byId = new Map(current.map((node) => [node.id, node]));
+  const nextById = new Map(next.map((node) => [node.id, node]));
   return next.map((node) => {
     const old = byId.get(node.id);
     if (!old) return node;
-    const kept = old.dragging && old.parentId === node.parentId ? { position: old.position, dragging: true } : {};
-    return { ...node, measured: old.measured, selected: old.selected, ...kept } as MapNode;
+    const kept = { measured: old.measured, selected: old.selected };
+    if (!old.dragging) return { ...node, ...kept } as MapNode;
+    const from = old.parentId === undefined ? undefined : byId.get(old.parentId)?.position;
+    const to = old.parentId === undefined ? undefined : nextById.get(old.parentId)?.position;
+    const absolute = from ? { x: old.position.x + from.x, y: old.position.y + from.y } : old.position;
+    const position = to ? { x: absolute.x - to.x, y: absolute.y - to.y } : absolute;
+    return { ...node, ...kept, parentId: old.parentId, position, dragging: true } as MapNode;
   });
 }
 
