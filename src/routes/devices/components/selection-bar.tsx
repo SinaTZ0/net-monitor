@@ -39,7 +39,7 @@ export function SelectionBar({
   const [removing, setRemoving] = useState(false);
 
   return (
-    <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-lg bg-card p-3 shadow-lg ring-1 ring-border">
+    <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-lg bg-card p-3 shadow-lg ring-1 ring-border">
       <p aria-live="polite" className="me-2 text-body-sm font-medium text-foreground tabular-nums">
         {m.devices_selected({ count: devices.length })}
       </p>

@@ -140,6 +140,9 @@ function DevicesPage() {
         onChange={setFilters}
       />
 
+      {/* Above the list, where the selecting starts; it stays in sight under the top bar as the list scrolls. */}
+      {isAdmin && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
+
       {/*===== List =====*/}
       {devices.length === 0 ? (
         <p className="rounded-lg border border-dashed bg-grid p-6 text-body text-muted-foreground">
@@ -156,8 +159,6 @@ function DevicesPage() {
           onEdit={setEditingId}
         />
       )}
-
-      {isAdmin && chosen.length > 0 && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
 
       {isAdmin && <DeviceEditSheet deviceId={editingId} onClose={() => setEditingId(undefined)} />}
     </section>
@@ -202,10 +203,36 @@ function AdminNotices({ devices }: { devices: DeviceRow[] }) {
   );
 }
 
-/** The selection bar, told whether the setup can run (the monitor's address is set). */
+/**
+ * The selection bar, told whether the setup can run (the monitor's address is set). It slides open with the first
+ * device selected and shut with the last, so the list below moves rather than jumps; while it shuts it still shows
+ * the devices it last had.
+ */
 function AdminSelectionBar({ devices, onClear }: { devices: DeviceRow[]; onClear: () => void }) {
   const { data: settings } = useSuspenseQuery(settingsQuery());
-  return <SelectionBar devices={devices} setupOn={Boolean(settings.monitor)} onClear={onClear} />;
+  const open = devices.length > 0;
+  const [held, setHeld] = useState(devices);
+  // Kept in step while open (a new array each render, so compared by what it holds), left as it was once shut.
+  if (open && (held.length !== devices.length || held.some((device, index) => device !== devices[index]))) {
+    setHeld(devices);
+  }
+
+  return (
+    // Sticky under the top bar as the list scrolls. The gap below the bar is inside the sliding row, and the negative
+    // margin takes back the page's own gap, so the shut bar leaves no space. The spacer lets clicks through to the list.
+    <div
+      data-open={open || undefined}
+      inert={!open}
+      className="pointer-events-none sticky top-topbar z-10 -mb-6 grid-reveal"
+    >
+      {/* Room at the sides and top for the bar's ring and shadow, which the hiding would otherwise cut off. */}
+      <div className="-mx-2 -mt-1 min-h-0 overflow-hidden px-2 pt-1">
+        <div className="pb-6">
+          <SelectionBar devices={open ? devices : held} setupOn={Boolean(settings.monitor)} onClear={onClear} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /*===== Filters =====*/

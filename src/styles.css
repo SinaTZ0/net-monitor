@@ -179,6 +179,20 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr);
 }
 
+/* A panel that slides open and shut: its row grows from nothing to the panel's own height, so what is below moves down
+   with it rather than jumping. The panel inside needs `min-h-0 overflow-hidden`; `data-open` opens it. */
+@utility grid-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 140ms cubic-bezier(0.2, 0, 0, 1);
+  &[data-open] {
+    grid-template-rows: 1fr;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 /*===== Light Theme =====*/
 
 /* The instrument panel by day: cool paper-grey ground, white panels, recessed wells for inputs and trays, and the same
