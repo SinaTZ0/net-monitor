@@ -2,6 +2,7 @@ import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
   BellIcon,
   CalendarCheckIcon,
+  EthernetPortIcon,
   FileCodeIcon,
   ListTreeIcon,
   MapIcon,
@@ -39,6 +40,7 @@ type NavItem = {
     | "/network-tree"
     | "/events"
     | "/availability"
+    | "/tools/jack-finder"
     | "/configs"
     | "/settings/topology"
     | "/settings/notifications";
@@ -55,6 +57,9 @@ const MONITOR_ITEMS: NavItem[] = [
   { label: m.nav_availability, to: "/availability", icon: CalendarCheckIcon },
 ];
 
+// Small single-purpose pages for the team's everyday chores (PLAN.md 3.12); every user may use them.
+const TOOL_ITEMS: NavItem[] = [{ label: m.nav_jack_finder, to: "/tools/jack-finder", icon: EthernetPortIcon }];
+
 const ADMIN_ITEMS: NavItem[] = [
   { label: m.nav_configs, to: "/configs", icon: FileCodeIcon },
   { label: m.nav_topology, to: "/settings/topology", icon: NetworkIcon },
@@ -65,7 +70,7 @@ const ADMIN_ITEMS: NavItem[] = [
 
 /**
  * The app's navigation on the reading-start edge (right in Persian): the brand and its collapse toggle on top, then the
- * monitor pages and, for admins, the admin pages. Collapses to its icons on wide screens and is a sheet on phones, opened
+ * monitor pages, the tools and, for admins, the admin pages. Collapses to its icons on wide screens and is a sheet on phones, opened
  * from the top bar's toggle.
  */
 export function SiteSidebar({ viewer }: { viewer: Viewer }) {
@@ -92,6 +97,7 @@ export function SiteSidebar({ viewer }: { viewer: Viewer }) {
         {/*===== Sections =====*/}
         <SidebarContent>
           <NavGroup label={m.section_monitor()} items={MONITOR_ITEMS} />
+          <NavGroup label={m.section_tools()} items={TOOL_ITEMS} />
           {viewer.role === "admin" && <NavGroup label={m.section_admin()} items={ADMIN_ITEMS} />}
         </SidebarContent>
       </nav>

@@ -546,7 +546,12 @@
   "map_device_activity": "Last hour: {logins} logins, {failed} failed logins, {changes} changes",
   "device_events_all": "All of this device's events",
   "device_events_times": [
-    { "declarations": ["input count", "local countText = count: number"], "match": { "": "{countText} times" } }
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} times"
+      }
+    }
   ],
   "device_events_span": "{from} to {to}",
   "nav_configs": "Configs",
@@ -1534,5 +1539,80 @@
   "terminal_user_limit": "You have too many terminals open. Close one first.",
   "terminal_device_limit": "Two terminals are already open on this switch. Its other lines are kept for the monitor.",
   "terminal_host_key_changed": "The switch offered a different SSH host key from the one on record. Check it on its config page before signing in.",
-  "terminal_sign_in_failed": "Couldn't sign in to the switch: {reason}"
+  "terminal_sign_in_failed": "Couldn't sign in to the switch: {reason}",
+  "section_tools": "Tools",
+  "nav_jack_finder": "Jack finder",
+  "jack_title": "Jack finder",
+  "jack_description": "Which switch port a wall jack is patched to.",
+  "jack_intro": "Plug a laptop into the wall jack and out again a few times: the switch port that goes down and up with it is found.",
+  "jack_hint": "Pick the building and floor and tap Start; there is no need to sign in to any switch.",
+  "jack_building": "Building",
+  "jack_floor": "Floor",
+  "jack_whole_building": "Whole building",
+  "jack_no_switches": "No switches",
+  "jack_start": "Start",
+  "jack_scope": "{place} · {building}",
+  "jack_stop": "Stop",
+  "jack_next": "Next jack",
+  "jack_listening_title": "Listening…",
+  "jack_listening_details": "Unplug the laptop's cable from the jack and plug it back in, a few times over.",
+  "jack_guess": "Best guess so far",
+  "jack_found": "Found",
+  "jack_keep_going": "Unplug and plug a few more times to be sure.",
+  "jack_now_up": "Connected",
+  "jack_now_down": "Disconnected",
+  "jack_ended_title": "This hunt has ended",
+  "jack_ended_details": "It started over two hours ago. Tap Next jack to start again.",
+  "jack_problems_title": "Some port changes may not reach the monitor",
+  "jack_problem_no_logging": "doesn't send its logs to the monitor",
+  "jack_problem_not_set_up": "isn't fully set up yet",
+  "jack_problem_down": "is down or not answering",
+  "jack_problem_silent_ports": "these ports don't log link changes: {ports}",
+  "jack_others_title": "Other ports that changed",
+  "jack_feed_title": "Latest changes",
+  "jack_feed_empty": "No changes yet.",
+  "jack_last_log": "Last log: {time}",
+  "jack_never_logged": "No logs received yet",
+  "jack_empty_title": "No switches in buildings yet",
+  "jack_empty_details": "Once the switches are placed in buildings and floors, you can find each wall jack's port here.",
+  "jack_switch_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Switches: {countText}"
+      }
+    }
+  ],
+  "jack_watching": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Watching {countText} switches"
+      }
+    }
+  ],
+  "jack_changes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Changes: {countText}"
+      }
+    }
+  ],
+  "jack_switches_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Switches watched ({countText})"
+      }
+    }
+  ],
+  "jack_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ]
 }

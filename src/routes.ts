@@ -43,6 +43,7 @@ export const routes = rootRoute("__root.tsx", [
       route("/events", "events/events.tsx"),
       route("/availability", "availability/availability.tsx"),
       route("/network-tree", "network_tree/network-tree.tsx"),
+      route("/tools/jack-finder", "tools_jack_finder/tools-jack-finder.tsx"),
       layout("admin_layout/admin-layout.tsx", [
         route("/devices/add", "devices_add/devices-add.tsx"),
         route("/configs", "configs/configs.tsx"),

@@ -546,7 +546,12 @@
   "map_device_activity": "در ساعت گذشته: {logins} ورود، {failed} ورود ناموفق، {changes} تغییر",
   "device_events_all": "همهٔ رویدادهای این دستگاه",
   "device_events_times": [
-    { "declarations": ["input count", "local countText = count: number"], "match": { "": "{countText} بار" } }
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار"
+      }
+    }
   ],
   "device_events_span": "{from} تا {to}",
   "nav_configs": "پیکربندی‌ها",
@@ -1534,5 +1539,80 @@
   "terminal_user_limit": "ترمینال‌های باز شما بیش از اندازه است. اول یکی را ببندید.",
   "terminal_device_limit": "روی این سوئیچ از قبل دو ترمینال باز است. بقیه‌ی خط‌هایش برای پایش نگه داشته می‌شود.",
   "terminal_host_key_changed": "سوئیچ کلید SSH دیگری جز کلید ثبت‌شده نشان داد. پیش از ورود، آن را در صفحه‌ی پیکربندی‌اش بررسی کنید.",
-  "terminal_sign_in_failed": "ورود به سوئیچ ممکن نشد: {reason}"
+  "terminal_sign_in_failed": "ورود به سوئیچ ممکن نشد: {reason}",
+  "section_tools": "ابزارها",
+  "nav_jack_finder": "یافتن پورت پریز",
+  "jack_title": "یافتن پورت پریز",
+  "jack_description": "کدام پورت کدام سوئیچ به یک پریز شبکه وصل است.",
+  "jack_intro": "یک لپ‌تاپ را چند بار به پریز شبکه وصل کنید و جدا کنید؛ پورتی از سوئیچ که همراه آن قطع و وصل شود پیدا می‌شود.",
+  "jack_hint": "ساختمان و طبقه را انتخاب کنید و «شروع» را بزنید؛ لازم نیست به سوئیچی وصل شوید.",
+  "jack_building": "ساختمان",
+  "jack_floor": "طبقه",
+  "jack_whole_building": "کل ساختمان",
+  "jack_no_switches": "بدون سوئیچ",
+  "jack_start": "شروع",
+  "jack_scope": "{place} · {building}",
+  "jack_stop": "پایان",
+  "jack_next": "پریز بعدی",
+  "jack_listening_title": "در حال شنیدن…",
+  "jack_listening_details": "کابل لپ‌تاپ را از پریز جدا کنید و دوباره وصل کنید، و این کار را چند بار تکرار کنید.",
+  "jack_guess": "حدس تا اینجا",
+  "jack_found": "پیدا شد",
+  "jack_keep_going": "چند بار دیگر قطع و وصل کنید تا مطمئن شویم.",
+  "jack_now_up": "وصل",
+  "jack_now_down": "قطع",
+  "jack_ended_title": "این جست‌وجو تمام شده است",
+  "jack_ended_details": "بیش از دو ساعت از شروع آن گذشته است. «پریز بعدی» را بزنید تا از نو شروع شود.",
+  "jack_problems_title": "ممکن است تغییر بعضی پورت‌ها به سامانه نرسد",
+  "jack_problem_no_logging": "لاگ‌هایش را به سامانه نمی‌فرستد",
+  "jack_problem_not_set_up": "راه‌اندازی‌اش تمام نشده است",
+  "jack_problem_down": "خاموش است یا پاسخ نمی‌دهد",
+  "jack_problem_silent_ports": "این پورت‌ها تغییرشان را لاگ نمی‌کنند: {ports}",
+  "jack_others_title": "پورت‌های دیگری که تغییر کردند",
+  "jack_feed_title": "آخرین تغییرها",
+  "jack_feed_empty": "هنوز تغییری نرسیده است.",
+  "jack_last_log": "آخرین لاگ: {time}",
+  "jack_never_logged": "هنوز لاگی نرسیده",
+  "jack_empty_title": "هنوز سوئیچی در ساختمان‌ها نیست",
+  "jack_empty_details": "وقتی سوئیچ‌ها در ساختمان و طبقه‌ها چیده شوند، اینجا می‌توانید پورت هر پریز را پیدا کنید.",
+  "jack_switch_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ"
+      }
+    }
+  ],
+  "jack_watching": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ زیر نظر"
+      }
+    }
+  ],
+  "jack_changes": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بار تغییر"
+      }
+    }
+  ],
+  "jack_switches_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "سوئیچ‌های زیر نظر ({countText})"
+      }
+    }
+  ],
+  "jack_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ]
 }

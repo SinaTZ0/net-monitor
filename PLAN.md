@@ -482,6 +482,52 @@ monitor", and a ⋮ button on each switch, on the map and the devices page).
   them too). The pinned host key is checked as the archive checks it. Sessions are in the app process's memory: an app
   restart ends them.
 
+### 3.12 Tools
+
+Planned 2026-11-17 (the user's request: "a section of tiny handy tools"). Small single-purpose pages for the network
+team's day-to-day chores, grouped under **Tools** («ابزارها») in the sidebar, one flat slice each
+(`/tools/<tool>` → `tools_<tool>/`). Every signed-in user may use them (they only read), and they are built for a
+phone first: they are used standing in a corridor, cable in one hand.
+
+**1. Jack finder (`/tools/jack-finder`) — building now.** Which switch port is this wall jack patched to? The team's
+manual way: SSH to every switch of the floor, `terminal monitor` on each, plug a laptop into the jack a few times and
+watch for the `%LINK-3-UPDOWN` lines. The monitor already receives those lines from every switch over syslog
+(3.2: `port_up` / `port_down` events, with the receive time), so the tool needs no SSH at all:
+
+- **Pick** a building and a floor (or the whole building: a jack can be patched to a closet on another floor), then
+  **Start**. The start moment (server time) goes in the URL (`?building=&floor=&since=`), so a locked screen or a
+  reload keeps the hunt. A hunt older than 2 hours has ended.
+- **Watch**: `jack.watch` returns the port events of the chosen switches since the start, polled every 2 s while the
+  page is open. Uplinks and links on the map (`data.linkId`) and `administratively down` lines are left out.
+- **Rank**: per port, the number of state changes. Other people's PCs switching on or off change a port once; the
+  person hunting unplugs and plugs several times. The top port is **found** when it changed at least 3 times and at
+  least 2 more than the next one (both numbers in the code, easy to tune). The page shows the winner large, with the
+  port's description and VLAN where known, the other candidates under it, and the last lines as a feed.
+- **Trust check**: per switch in the scope, whether its logs can reach the monitor: the `logging` section missing from
+  its setup, the switch down, or ports that don't log link changes (`no logging event link-status` in the archived
+  running-config). Such a switch is named on the page, so a silent result isn't read as "no port".
+- **Phone**: one column, 40px+ targets, the screen kept awake while hunting (Screen Wake Lock), a vibration when a
+  port is found (Android; iOS has no vibration for web pages), and the result readable at arm's length.
+- **Next**: "Name this jack" (`Room 312 · B`) saved per switch port, building a map of wall jacks that other tools
+  (find a host) answer with; optionally written to the port's `description` (running-config only, never `write memory`).
+
+**2. Hub finder.** Access ports with more than one MAC address: an unmanaged switch or hub under a desk. Reads
+`show mac address-table dynamic` over SSH with the monitor's account (SNMPv3 would need a `vlan-<id>` context per VLAN
+on every switch). Leaves out uplinks, trunks and CDP-neighbour ports, and labels the usual false alarms (an IP phone with
+a PC behind it, 2 MACs, one in the voice VLAN; a PC with VMs; an AP CDP doesn't see). MACs age out after 5 minutes, so a
+light snapshot every 15–30 min (port → MAC count, last seen) catches a hub that is only busy in the afternoon.
+
+**3. Find a host.** A MAC (or an IP, once the core's ARP table is read) → the switch and access port it is on, from
+the same MAC-table reads.
+
+**4. IP conflicts.** Needs the core's ARP table (`ipNetToMediaTable` over SNMP, or `show ip arp`), so read access to the
+core stack first (9). An IP whose MAC flip-flops (A → B → A in a short window) is a duplicate; joined with the MAC
+tables, the alert says where both machines are. Duplicates of a switch's own address come for free: IOS logs
+`%IP-4-DUPADDR … sourced by <mac>`, one more syslog rule.
+
+**5. Small ones from data already collected**: MAC flap / loop alerts (`%SW_MATM-4-MACFLAP_NOTIF` in syslog); ports
+unused for 30+ days (status history); error ports (CRC errors, half duplex, from the SNMP counters).
+
 ---
 
 ## 4. Switch-side configuration
@@ -974,6 +1020,6 @@ Following the template's rule (small, consequential tests):
 
 ## 10. Later (not v1)
 
-CPU/memory/temperature, PoE budget, MAC/ARP tables ("where is this host plugged in"), NetFlow/sFlow top talkers,
+CPU/memory/temperature, PoE budget, NetFlow/sFlow top talkers (MAC/ARP tables moved to the Tools, 3.12),
 config compliance checks (e.g. "every switch has `service password-encryption`"), pushing other config from the UI (the setup page's template is in, 3.10),
 multi-site support.

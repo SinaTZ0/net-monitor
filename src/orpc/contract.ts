@@ -4,6 +4,7 @@ import { collectorContract } from "#/orpc/collector/contract";
 import { configContract } from "#/orpc/config/contract";
 import { deviceContract } from "#/orpc/device/contract";
 import { eventContract } from "#/orpc/event/contract";
+import { jackContract } from "#/orpc/jack/contract";
 import { mapContract } from "#/orpc/map/contract";
 import { notificationContract } from "#/orpc/notification/contract";
 import { sessionContract } from "#/orpc/session/contract";
@@ -24,6 +25,7 @@ export const contract = {
   setup: setupContract,
   device: deviceContract,
   event: eventContract,
+  jack: jackContract,
   map: mapContract,
   notification: notificationContract,
   session: sessionContract,

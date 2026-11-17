@@ -77,6 +77,22 @@ export const Sizes: Story = {
   ),
 };
 
+// `tile` is a choice in a grid of choices, a label over a detail line; `aria-pressed` lights the chosen one.
+export const Tiles: Story = {
+  render: (args) => (
+    <div className="grid max-w-md grid-cols-2 gap-2">
+      <Button {...args} variant="outline" size="tile" aria-pressed>
+        <span>طبقهٔ سوم</span>
+        <span className="text-caption text-muted-foreground">۴ سوئیچ</span>
+      </Button>
+      <Button {...args} variant="outline" size="tile" aria-pressed={false}>
+        <span>طبقهٔ چهارم</span>
+        <span className="text-caption text-muted-foreground">۳ سوئیچ</span>
+      </Button>
+    </div>
+  ),
+};
+
 // `lg` is for hero and call-to-action bands, and the full-width submit of a form.
 export const PrimaryAction: Story = {
   render: (args) => (

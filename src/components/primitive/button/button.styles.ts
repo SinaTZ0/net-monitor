@@ -100,6 +100,13 @@ const twSize = defineStyles({
     geometry: "h-12 px-6",
     geometryIcon: "has-data-[icon=inline-end]:pe-5 has-data-[icon=inline-start]:ps-5",
   },
+  // A choice tile: a label over a short detail line, start-aligned and wrapping, at least 64px tall for a thumb. Used
+  // as a toggle (`aria-pressed`) in a grid of choices, such as the jack finder's floors.
+  tile: {
+    layout: "flex-col items-start justify-center gap-0.5",
+    geometry: "h-auto min-h-16 px-4 py-3",
+    typography: "text-start whitespace-normal",
+  },
   "icon-xs": {
     geometry: "size-8 rounded-sm",
     geometryGroup: "in-data-[slot=button-group]:rounded-md",
