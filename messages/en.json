@@ -549,6 +549,90 @@
   "device_not_ready_back": "Back",
   "device_add_failed": "The device wasn't added. Try again.",
   "device_form_loading": "Loading the choices…",
+  "device_form_name_hint_switch": "The switch's hostname, like s_111_2960g. Leave it empty and Add reads it from the switch.",
+  "device_range_open": "Add a range",
+  "device_range_title": "Add switches from an address range",
+  "device_range_description": "The monitor tries its own SSH account on every address in the range. Each switch it can sign in to is added, named by its own hostname, and monitored at once. Addresses where SSH doesn't work are skipped, and nothing is stored for them.",
+  "device_range_from": "First address",
+  "device_range_to": "Last address",
+  "device_range_to_hint": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} addresses, like 192.168.0.1 to 192.168.0.254."
+      }
+    }
+  ],
+  "device_range_place_hint": "Every switch found goes to this building, floor and upstream device; you can move each one on the map later.",
+  "device_range_submit": "Find and add",
+  "device_range_stop": "Stop",
+  "device_range_close": "Close",
+  "device_range_again": "Another range",
+  "device_range_progress": [
+    {
+      "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
+      "match": {
+        "": "{doneText} of {totalText} addresses checked"
+      }
+    }
+  ],
+  "device_range_stopped": "Stopped. Addresses already being added were finished.",
+  "device_range_added": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} added"
+      }
+    }
+  ],
+  "device_range_exists": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} already in the list"
+      }
+    }
+  ],
+  "device_range_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} answered SSH but didn't sign in"
+      }
+    }
+  ],
+  "device_range_silent": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} without SSH"
+      }
+    }
+  ],
+  "device_range_badge_added": "Added",
+  "device_range_badge_missing": "Added, settings missing",
+  "device_range_badge_exists": "Already in the list",
+  "device_range_badge_failed": "Not added",
+  "device_range_none": "No address in the range answered SSH.",
+  "device_range_toast": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} switches were added."
+      }
+    }
+  ],
+  "device_range_error_order": "The last address comes before the first.",
+  "device_range_error_too_many": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "A range holds at most {maxText} addresses."
+      }
+    }
+  ],
+  "device_range_error_off": "The monitor's account (SWITCH_SSH_USER and SWITCH_SSH_PASSWORD) isn't in the server's settings, so it can't sign in to any switch.",
+  "device_range_failed_all": "The range couldn't be checked. Try again.",
   "map_devices_title": "Devices",
   "map_devices_add": "Add device",
   "map_devices_search": "Search names or addresses",

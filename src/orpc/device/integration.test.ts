@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client.server";
 import type { Database } from "#/db/client.server";
 import { area, building, device } from "#/db/schema";
-import { createDevice } from "#/orpc/device/service";
+import { addDeviceRange, createDevice } from "#/orpc/device/service";
 
 /*===== Adding a Device =====*/
 // Runs against the real database (`DATABASE_URL`, after `pnpm db:migrate`), inside a transaction that is rolled back.
@@ -102,6 +102,51 @@ describe("createDevice", () => {
       expect(result.kind).toBe("invalid");
       if (result.kind !== "invalid") return;
       expect(Object.keys(result.fields).toSorted()).toEqual(["areaId", "mgmtIp"]);
+    });
+  });
+});
+
+describe("addDeviceRange", () => {
+  it("adds only the switches the monitor signs in to, named by their own hostname", async () => {
+    await inRollback(async (tx) => {
+      const buildingId = await newBuilding(tx);
+      await tx.insert(device).values({ name: "test-old", kind: "switch", mgmtIp: "192.0.2.33", buildingId });
+      const addresses = ["192.0.2.30", "192.0.2.31", "192.0.2.32", "192.0.2.33"];
+
+      const results = [];
+      for await (const result of addDeviceRange({
+        db: tx,
+        input: { from: "192.0.2.30", to: "192.0.2.33", buildingId, areaId: null, parentDeviceId: null },
+        addresses,
+        account: { username: "monitor", password: "secret" },
+        identify: async ({ address }) => {
+          if (address === "192.0.2.30") return { kind: "silent" };
+          if (address === "192.0.2.31") return { kind: "failed", reason: "the switch refused the user or password" };
+          return {
+            kind: "found",
+            facts: { hostname: "s_932", model: "WS-C2960G-24TC-L", osVersion: null, serial: null },
+          };
+        },
+        activate: async () => ({ kind: "ready", missing: [] }),
+      })) {
+        results.push(result);
+      }
+
+      const byAddress = Object.fromEntries(results.map((result) => [result.address, result.outcome]));
+      expect(byAddress).toEqual({
+        "192.0.2.30": "silent",
+        "192.0.2.31": "failed",
+        "192.0.2.32": "added",
+        "192.0.2.33": "exists",
+      });
+      const rows = await tx
+        .select({ name: device.name, mgmtIp: device.mgmtIp, model: device.model })
+        .from(device)
+        .where(inArray(device.mgmtIp, addresses));
+      expect(rows.toSorted((a, b) => a.mgmtIp.localeCompare(b.mgmtIp))).toEqual([
+        { name: "s_932", mgmtIp: "192.0.2.32", model: "WS-C2960G-24TC-L" },
+        { name: "test-old", mgmtIp: "192.0.2.33", model: null },
+      ]);
     });
   });
 });

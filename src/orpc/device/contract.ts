@@ -1,4 +1,4 @@
-import { oc } from "@orpc/contract";
+import { asyncIteratorObject, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { DEVICE_KINDS, DEVICE_SIDES, DEVICE_STATES, EVENT_TYPES } from "#/lib/network-constants";
@@ -82,6 +82,7 @@ export type DeviceDetail = z.infer<typeof deviceDetailSchema>;
 // meaning (an address, a free-text name) and the service checks the building, floor and parent exist and fit.
 
 const deviceCreateInputSchema = z.strictObject({
+  /** Empty for a switch or core added with `activate`: it takes the hostname its own `show version` gives. */
   name: z.string().max(200),
   mgmtIp: z.string().max(100),
   kind: z.enum(DEVICE_KINDS),
@@ -103,8 +104,11 @@ const deviceCreateInputSchema = z.strictObject({
 export type DeviceCreateInput = z.infer<typeof deviceCreateInputSchema>;
 
 const deviceCreateOutputSchema = z.discriminatedUnion("kind", [
-  /** `missing`: the template's sections the switch lacks, which the setup page lists (empty when complete). */
-  z.object({ kind: z.literal("added"), id: z.int(), missing: z.array(z.enum(SETUP_SECTIONS)) }),
+  /**
+   * `name`: as stored, the switch's hostname when none was given. `missing`: the template's sections the switch lacks,
+   * which the setup page lists (empty when complete).
+   */
+  z.object({ kind: z.literal("added"), id: z.int(), name: z.string(), missing: z.array(z.enum(SETUP_SECTIONS)) }),
   z.object({ kind: z.literal("waiting"), id: z.int() }),
   /**
    * Nothing was stored: the monitor couldn't sign in to the switch. `off` when its account isn't set, else `reason`
@@ -114,6 +118,48 @@ const deviceCreateOutputSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type DeviceCreateOutput = z.infer<typeof deviceCreateOutputSchema>;
+
+/*===== Adding a Range =====*/
+// An admin gives a range of addresses (at most a /24) and where the switches in it are; every address the monitor's
+// own SSH sign-in works on is added as a monitored switch named by its own hostname. An address where nothing answers,
+// or the sign-in fails, stores nothing (PLAN.md 3.10).
+
+const deviceAddRangeInputSchema = z.strictObject({
+  from: z.string().max(100),
+  to: z.string().max(100),
+  buildingId: z.int().positive(),
+  areaId: z.int().positive().nullable(),
+  parentDeviceId: z.int().positive().nullable(),
+});
+
+export type DeviceAddRangeInput = z.infer<typeof deviceAddRangeInputSchema>;
+
+export const RANGE_OUTCOMES = [
+  /** Stored and monitored. */
+  "added",
+  /** A device already has the address; left as it is. */
+  "exists",
+  /** Nothing answered SSH. */
+  "silent",
+  /** Something answered, but the monitor couldn't sign in, read it or add it: `reason` says why. */
+  "failed",
+] as const;
+export type RangeOutcome = (typeof RANGE_OUTCOMES)[number];
+
+/** One address's outcome, sent as soon as it is known: addresses finish out of order. */
+const rangeAddressSchema = z.object({
+  address: z.string(),
+  outcome: z.enum(RANGE_OUTCOMES),
+  /** The device's name: the switch's hostname when added, the stored name when it exists. */
+  name: z.string().nullable(),
+  deviceId: z.int().nullable(),
+  /** `added`: the template's sections the switch lacks, as on the setup page. */
+  missing: z.array(z.enum(SETUP_SECTIONS)),
+  /** `failed`: English from the SSH side (never a password), or a field rule's message. */
+  reason: z.string(),
+});
+
+export type RangeAddress = z.infer<typeof rangeAddressSchema>;
 
 /** What the form offers: each building with its floors, and the devices that can be a parent. */
 const deviceFormOptionsSchema = z.object({
@@ -131,6 +177,11 @@ const notFoundErrors = {
 };
 
 const adminErrors = { ...commonErrors, ...authErrors, ...roleErrors };
+
+const rangeErrors = {
+  /** The monitor's own SSH account (`SWITCH_SSH_USER`, `SWITCH_SSH_PASSWORD`) isn't set: nothing can be checked. */
+  NOT_CONFIGURED: { message: "The monitor's SSH account isn't set.", data: errorDataSchema },
+};
 
 /*===== Procedures =====*/
 export const deviceDetailContract = oc
@@ -155,9 +206,19 @@ export const deviceCreateContract = oc
   .input(deviceCreateInputSchema)
   .output(deviceCreateOutputSchema);
 
+/**
+ * Streams each address's outcome as it is known; closing the stream stops the scan after the addresses in flight.
+ * `INVALID_INPUT` (before any address) carries the field messages: the range, the building, floor or parent.
+ */
+export const deviceAddRangeContract = oc
+  .errors({ ...adminErrors, ...rangeErrors })
+  .input(deviceAddRangeInputSchema)
+  .output(asyncIteratorObject(rangeAddressSchema));
+
 export const deviceContract = {
   detail: deviceDetailContract,
   list: deviceListContract,
   formOptions: deviceFormOptionsContract,
   create: deviceCreateContract,
+  addRange: deviceAddRangeContract,
 };

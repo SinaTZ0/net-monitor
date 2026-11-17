@@ -40,8 +40,8 @@ import { m } from "#/paraglide/messages";
 //
 // A switch or core is added one of two ways (PLAN.md 3.10): "Add" monitors it now, once the monitor's own SSH sign-in
 // works (which also reads its model); "Add without activating" leaves it waiting for the setup page. When the sign-in
-// fails nothing is stored, and a dialog offers to add it waiting instead. Access points and the rest are only pinged,
-// so they have the one button and the model field.
+// fails nothing is stored, and a dialog offers to add it waiting instead. Left without a name, "Add" names the switch
+// by its own hostname. Access points and the rest are only pinged, so they have the one button and the model field.
 
 /** What the form opens with; the rest starts empty, as a switch. */
 export type DeviceFormInitial = Partial<DeviceFormValues>;
@@ -152,7 +152,7 @@ function DeviceForm({
           ),
         );
         toast.add({
-          title: m.device_added({ name: input.name.trim() }),
+          title: m.device_added({ name: result.kind === "added" ? result.name : input.name.trim() }),
           description: addedNote({ result, setup: kindNeedsSetup(input.kind) }),
           type: result.kind === "added" && result.missing.length > 0 ? "warning" : "success",
         });
@@ -275,7 +275,8 @@ function DeviceForm({
         {field({
           name: "name",
           label: m.device_form_name(),
-          hint: m.device_form_name_hint(),
+          // A switch's own hostname fills an empty name when the monitor signs in.
+          hint: setup ? m.device_form_name_hint_switch() : m.device_form_name_hint(),
           control: (
             <Input
               id={fieldId("name")}

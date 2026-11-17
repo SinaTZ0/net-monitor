@@ -23,7 +23,7 @@ import {
 } from "#/sim/config.server";
 import { SimConfigSession, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
 import { reachableDevices } from "#/sim/network";
-import { SIM_ADMIN, SIM_SSH_BASE_PORT } from "#/sim/ssh-target";
+import { SIM_ADMIN, SIM_SSH_BASE_PORT, SIM_UNLISTED, simAddressTarget, simUnlisted } from "#/sim/ssh-target";
 import { readSimOutages, readSimState } from "#/sim/state.server";
 import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslog.server";
 
@@ -40,6 +40,9 @@ import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslo
 // `<name>.startup.cfg`, plus `show version`, `show ip access-lists`, `show snmp user` and `write memory`. A `shell`
 // also takes `configure terminal` and the lines of `SimConfigSession` (`src/sim/ios-config.ts`); leaving it sends the
 // commands and `CONFIG_I` as syslog, as the archive's `log config` would.
+//
+// The switches no device row lists yet (`SIM_UNLISTED`) answer on their own ports, always on, for a range of
+// addresses to find; once added they are served as devices too.
 //
 // Every switch shares one host key, except one `pnpm sim ssh rekey` gave a key of its own (as a replaced switch would
 // have): the archive then refuses it until an admin trusts the new key.
@@ -83,6 +86,8 @@ async function hostKey(name: string): Promise<string> {
 
 /** Whether the switch answers now: neither it nor a device between it and the core is off. */
 async function isOn({ id, devices }: { id: number; devices: { id: number; name: string; parentId: number | null }[] }) {
+  // An unlisted switch (a negative id) is in no tree to be cut off from.
+  if (id < 0) return true;
   const [state, outages] = await Promise.all([readSimState(), readSimOutages()]);
   const now = Date.now();
   const off = new Set([
@@ -117,12 +122,13 @@ export async function startSimulatedSsh({
     const extras = await readSimExtras(entry.name);
     if (extras.accounts[username] !== undefined) return extras.accounts[username] === password;
     if (username !== credentials.username || password !== credentials.password) return false;
+    if (simUnlisted(entry.address)?.monitorAccount) return true;
     // A device still waiting for setup doesn't have the archive's account yet.
     const [row] = await db.select({ pending: device.pending }).from(device).where(eq(device.id, entry.id));
     return row !== undefined && !row.pending;
   };
 
-  const serve = async (entry: SimDevice) => {
+  const serve = async ({ entry, port }: { entry: SimDevice; port: number }) => {
     const key = await hostKey(entry.name);
     const ref = { name: entry.name, address: entry.address };
     const server = new ssh2.Server({ hostKeys: [key], algorithms: IOS_ALGORITHMS }, (client, info) => {
@@ -170,7 +176,7 @@ export async function startSimulatedSsh({
       });
     });
     server.on("error", (error: Error) => log.warn({ err: error, device: entry.name }, "simulated SSH server failed"));
-    server.listen(SIM_SSH_BASE_PORT + entry.id, "127.0.0.1");
+    server.listen(port, "127.0.0.1");
     servers.set(entry.id, server);
   };
 
@@ -185,9 +191,16 @@ export async function startSimulatedSsh({
         model: device.model,
       })
       .from(device);
-    for (const entry of devices) if (!servers.has(entry.id)) await serve(entry);
+    for (const entry of devices) {
+      if (!servers.has(entry.id)) await serve({ entry, port: SIM_SSH_BASE_PORT + entry.id });
+    }
   };
   await refresh();
+  // Served from the start and kept: the address answers the same before and after it is added.
+  for (const [index, { name, address, model }] of SIM_UNLISTED.entries()) {
+    const target = simAddressTarget(address)!;
+    await serve({ entry: { id: -(index + 1), name, address, parentId: null, model }, port: target.port });
+  }
   const timer = setInterval(() => {
     refresh().catch((error: unknown) => log.warn({ err: error }, "simulated SSH refresh failed"));
   }, REFRESH_MS);

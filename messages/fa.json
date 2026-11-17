@@ -549,6 +549,90 @@
   "device_not_ready_back": "بازگشت",
   "device_add_failed": "دستگاه اضافه نشد. دوباره تلاش کنید.",
   "device_form_loading": "در حال بارگذاری گزینه‌ها…",
+  "device_form_name_hint_switch": "نام میزبان سوئیچ، مثل s_111_2960g. اگر خالی بماند، «افزودن» آن را از خود سوئیچ می‌خواند.",
+  "device_range_open": "افزودن از بازهٔ آدرس",
+  "device_range_title": "افزودن سوئیچ‌ها از یک بازهٔ آدرس",
+  "device_range_description": "پایش با حساب SSH خودش روی تک‌تک آدرس‌های بازه امتحان می‌کند. هر سوئیچی که بتواند واردش شود، با نام میزبان خودش اضافه می‌شود و پایش آن همان لحظه شروع می‌شود. آدرس‌هایی که SSH در آن‌ها کار نمی‌کند کنار گذاشته می‌شوند و چیزی از آن‌ها ذخیره نمی‌شود.",
+  "device_range_from": "آدرس اول",
+  "device_range_to": "آدرس آخر",
+  "device_range_to_hint": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} آدرس، مثلاً 192.168.0.1 تا 192.168.0.254."
+      }
+    }
+  ],
+  "device_range_place_hint": "همهٔ سوئیچ‌های پیداشده در این ساختمان و طبقه و زیر این دستگاه بالادستی قرار می‌گیرند؛ بعداً می‌توانید هرکدام را روی نقشه جابه‌جا کنید.",
+  "device_range_submit": "جست‌وجو و افزودن",
+  "device_range_stop": "توقف",
+  "device_range_close": "بستن",
+  "device_range_again": "بازهٔ دیگر",
+  "device_range_progress": [
+    {
+      "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
+      "match": {
+        "": "{doneText} از {totalText} آدرس بررسی شد"
+      }
+    }
+  ],
+  "device_range_stopped": "متوقف شد. آدرس‌هایی که در حال افزودن بودند تمام شدند.",
+  "device_range_added": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} اضافه شد"
+      }
+    }
+  ],
+  "device_range_exists": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} از قبل در فهرست"
+      }
+    }
+  ],
+  "device_range_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} به SSH پاسخ داد ولی ورود نشد"
+      }
+    }
+  ],
+  "device_range_silent": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بدون SSH"
+      }
+    }
+  ],
+  "device_range_badge_added": "اضافه شد",
+  "device_range_badge_missing": "اضافه شد، تنظیمات ناقص",
+  "device_range_badge_exists": "از قبل در فهرست",
+  "device_range_badge_failed": "اضافه نشد",
+  "device_range_none": "هیچ آدرسی در این بازه به SSH پاسخ نداد.",
+  "device_range_toast": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ اضافه شد."
+      }
+    }
+  ],
+  "device_range_error_order": "آدرس آخر پیش از آدرس اول است.",
+  "device_range_error_too_many": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "هر بازه حداکثر {maxText} آدرس دارد."
+      }
+    }
+  ],
+  "device_range_error_off": "حساب پایش (SWITCH_SSH_USER و SWITCH_SSH_PASSWORD) در تنظیمات سرور نیست، پس پایش نمی‌تواند وارد هیچ سوئیچی شود.",
+  "device_range_failed_all": "بازه بررسی نشد. دوباره تلاش کنید.",
   "map_devices_title": "دستگاه‌ها",
   "map_devices_add": "افزودن دستگاه",
   "map_devices_search": "جستجوی نام یا آدرس",

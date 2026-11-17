@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "#/db/client.server";
@@ -186,6 +186,16 @@ export async function deviceExists({ db, deviceId }: { db: Database; deviceId: n
 export async function findDeviceByIp({ db, mgmtIp }: { db: Database; mgmtIp: string }) {
   const [row] = await db.select({ id: device.id, name: device.name }).from(device).where(eq(device.mgmtIp, mgmtIp));
   return row ?? null;
+}
+
+/** The devices that have one of `addresses`, by address. */
+export async function findDevicesByIps({ db, addresses }: { db: Database; addresses: string[] }) {
+  if (addresses.length === 0) return new Map<string, { id: number; name: string }>();
+  const rows = await db
+    .select({ id: device.id, name: device.name, mgmtIp: device.mgmtIp })
+    .from(device)
+    .where(inArray(device.mgmtIp, addresses));
+  return new Map(rows.map(({ mgmtIp, ...row }) => [mgmtIp, row]));
 }
 
 export async function insertDevice({ db, values }: { db: Database; values: typeof device.$inferInsert }) {

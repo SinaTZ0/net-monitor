@@ -2,19 +2,27 @@ import type { Database } from "#/db/client.server";
 import { issuesToErrorData } from "#/lib/schema-issues";
 import { DEVICE_KINDS, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceKind, DeviceSide, DeviceState, EventType } from "#/lib/network-constants";
+import { createLogger } from "#/lib/logger.server";
+import { archiveAccount } from "#/orpc/config/service";
+import type { SshCredentials } from "#/orpc/config/ssh.server";
+import { addressesBetween } from "#/orpc/device/address-range";
 import type {
+  DeviceAddRangeInput,
   DeviceCreateInput,
   DeviceCreateOutput,
   DeviceDetail,
   DeviceFormOptions,
   DevicePort,
+  RangeAddress,
 } from "#/orpc/device/contract";
+import { identifySwitch } from "#/orpc/device/discover.server";
 import {
   areaInBuilding,
   buildingExists,
   deleteDevice,
   deviceExists,
   findDeviceByIp,
+  findDevicesByIps,
   findDeviceLinks,
   findDeviceNames,
   findDeviceSummary,
@@ -23,9 +31,11 @@ import {
   findRecentEvents,
   insertDevice,
 } from "#/orpc/device/repository";
-import { deviceFieldsSchema } from "#/orpc/device/validation";
+import { addressRangeSchema, deviceFieldsSchema } from "#/orpc/device/validation";
 import { activateWithMonitorAccount } from "#/orpc/setup/service";
 import { m } from "#/paraglide/messages";
+
+const log = createLogger("device");
 
 /*===== Device Detail =====*/
 const RECENT_EVENTS = 20;
@@ -127,6 +137,26 @@ const isUniqueViolation = (error: unknown) =>
     ? (error.cause as { code?: string } | undefined)?.code === "23505"
     : (error as { code?: string } | null)?.code === "23505";
 
+/** Field messages for a building, floor or parent that doesn't exist or doesn't fit; empty when they all do. */
+async function checkPlace({
+  db,
+  place,
+}: {
+  db: Database;
+  place: { buildingId: number; areaId: number | null; parentDeviceId: number | null };
+}): Promise<Record<string, string>> {
+  const [building, area, parent] = await Promise.all([
+    buildingExists({ db, buildingId: place.buildingId }),
+    place.areaId === null ? true : areaInBuilding({ db, areaId: place.areaId, buildingId: place.buildingId }),
+    place.parentDeviceId === null ? true : deviceExists({ db, deviceId: place.parentDeviceId }),
+  ]);
+  const fields: Record<string, string> = {};
+  if (!building) fields.buildingId = m.device_error_building();
+  else if (!area) fields.areaId = m.device_error_area();
+  if (!parent) fields.parentDeviceId = m.device_error_parent();
+  return fields;
+}
+
 /**
  * Stores a device an admin typed in (`source` `manual`). Without a floor it waits in the map's devices panel.
  *
@@ -136,8 +166,11 @@ const isUniqueViolation = (error: unknown) =>
  *   and it's activated. When the sign-in fails it is deleted again, nothing having watched it, and `not-ready` says why.
  *   The sign-in needs the row first: a simulated switch's SSH server is found by the device's ID.
  * - A switch or core added without `activate` waits for the setup page, unwatched.
+ * - A switch or core added with `activate` and no name is named by its own hostname: the monitor reads its
+ *   `show version` at the address first, and nothing is stored when that fails (`not-ready`).
  *
  * @param activate Replaces the monitor's sign-in and activation (tests).
+ * @param identify Replaces the first look at the address, for a switch without a name (tests).
  * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, a
  * building, floor or parent that doesn't exist or doesn't fit.
  */
@@ -145,31 +178,39 @@ export async function createDevice({
   db,
   input,
   activate = activateWithMonitorAccount,
+  identify = identifySwitch,
 }: {
   db: Database;
   input: DeviceCreateInput;
   activate?: typeof activateWithMonitorAccount;
+  identify?: typeof identifySwitch;
 }): Promise<CreateDeviceResult> {
+  const setup = kindNeedsSetup(input.kind);
   const parsed = deviceFieldsSchema.safeParse(input);
   if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
-  const { name, mgmtIp, model } = parsed.data;
+  const { mgmtIp } = parsed.data;
+  let { name, model } = parsed.data;
+  const named = name !== "";
 
   /*------ References ------*/
-  const [building, area, parent, taken] = await Promise.all([
-    buildingExists({ db, buildingId: input.buildingId }),
-    input.areaId === null ? true : areaInBuilding({ db, areaId: input.areaId, buildingId: input.buildingId }),
-    input.parentDeviceId === null ? true : deviceExists({ db, deviceId: input.parentDeviceId }),
-    findDeviceByIp({ db, mgmtIp }),
-  ]);
-  const fields: Record<string, string> = {};
-  if (!building) fields.buildingId = m.device_error_building();
-  else if (!area) fields.areaId = m.device_error_area();
-  if (!parent) fields.parentDeviceId = m.device_error_parent();
+  const [fields, taken] = await Promise.all([checkPlace({ db, place: input }), findDeviceByIp({ db, mgmtIp })]);
+  if (!named && !(setup && input.activate)) fields.name = m.device_error_name_required();
   if (taken) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
+  /*------ Its Own Name ------*/
+  if (!named) {
+    const account = archiveAccount();
+    if (!account) return { kind: "not-ready", cause: "off", reason: "" };
+    const found = await identify({ address: mgmtIp, account });
+    if (found.kind === "silent")
+      return { kind: "not-ready", cause: "failed", reason: "nothing answered SSH (port 22)" };
+    if (found.kind === "failed") return { kind: "not-ready", cause: "failed", reason: found.reason };
+    name = found.facts.hostname;
+    model ??= found.facts.model;
+  }
+
   /*------ Row ------*/
-  const setup = kindNeedsSetup(input.kind);
   let id: number;
   try {
     const row = await insertDevice({
@@ -195,13 +236,169 @@ export async function createDevice({
     if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
     throw error;
   }
-  if (!setup) return { kind: "added", id, missing: [] };
+  if (!setup) return { kind: "added", id, name, missing: [] };
   if (!input.activate) return { kind: "waiting", id };
 
   /*------ The Monitor's Sign-In ------*/
   const checked = await activate({ db, deviceId: id });
-  if (checked.kind === "ready") return { kind: "added", id, missing: checked.missing };
+  if (checked.kind === "ready") return { kind: "added", id, name, missing: checked.missing };
   await deleteDevice({ db, deviceId: id });
   if (checked.kind === "failed") return { kind: "not-ready", cause: "failed", reason: checked.reason };
   return { kind: "not-ready", cause: "off", reason: "" };
+}
+
+/*===== Adding a Range =====*/
+/** Addresses checked at once: most of a range is silent, and each silent one waits out the probe. */
+const RANGE_PROBES = 32;
+/** Switches signed in to and added at once: each holds SSH sessions and a few database connections. */
+const RANGE_SIGN_INS = 4;
+
+type RangeCheck =
+  | { kind: "invalid"; fields: Record<string, string> }
+  | { kind: "off" }
+  | { kind: "ready"; addresses: string[]; account: SshCredentials };
+
+/** Checks a range before any address is tried: the addresses, the place the switches go, the monitor's account. */
+export async function checkDeviceRange({
+  db,
+  input,
+}: {
+  db: Database;
+  input: DeviceAddRangeInput;
+}): Promise<RangeCheck> {
+  const parsed = addressRangeSchema.safeParse(input);
+  const fields = parsed.success ? {} : issuesToErrorData(parsed.error.issues).fields;
+  Object.assign(fields, await checkPlace({ db, place: input }));
+  if (!parsed.success || Object.keys(fields).length > 0) return { kind: "invalid", fields };
+  const account = archiveAccount();
+  if (!account) return { kind: "off" };
+  return { kind: "ready", addresses: addressesBetween(parsed.data), account };
+}
+
+/** A gate that lets `size` callers through at once. */
+function limiter(size: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (active >= size) await new Promise<void>((resolve) => queue.push(resolve));
+    active += 1;
+    try {
+      return await work();
+    } finally {
+      active -= 1;
+      queue.shift()?.();
+    }
+  };
+}
+
+/**
+ * Runs `work` on every item, `size` at a time, and yields each result as soon as it is ready. Stopping early starts no
+ * more; the ones in flight finish on their own (`work` must not reject).
+ */
+async function* settleEach<T, R>({
+  items,
+  size,
+  work,
+}: {
+  items: T[];
+  size: number;
+  work: (item: T) => Promise<R>;
+}): AsyncGenerator<R> {
+  const running = new Map<number, Promise<{ key: number; value: R }>>();
+  let next = 0;
+  const start = () => {
+    const key = next++;
+    running.set(
+      key,
+      work(items[key]!).then((value) => ({ key, value })),
+    );
+  };
+  while (next < items.length && running.size < size) start();
+  while (running.size > 0) {
+    const { key, value } = await Promise.race(running.values());
+    running.delete(key);
+    if (next < items.length) start();
+    yield value;
+  }
+}
+
+const outcome = (address: string, rest: Partial<RangeAddress> & Pick<RangeAddress, "outcome">): RangeAddress => ({
+  address,
+  name: null,
+  deviceId: null,
+  missing: [],
+  reason: "",
+  ...rest,
+});
+
+/**
+ * Adds every switch in a checked range (`checkDeviceRange`) the monitor's own account signs in to, as `createDevice`
+ * adds one: named by its hostname, monitored, its config backed up. Addresses a device already has are left alone;
+ * where nothing answers, or the sign-in fails, nothing is stored.
+ *
+ * @param identify Replaces the first look at each address (tests).
+ * @param activate Replaces the monitor's sign-in and activation (tests).
+ */
+export async function* addDeviceRange({
+  db,
+  input,
+  addresses,
+  account,
+  identify = identifySwitch,
+  activate = activateWithMonitorAccount,
+}: {
+  db: Database;
+  input: DeviceAddRangeInput;
+  addresses: string[];
+  account: SshCredentials;
+  identify?: typeof identifySwitch;
+  activate?: typeof activateWithMonitorAccount;
+}): AsyncGenerator<RangeAddress> {
+  const known = await findDevicesByIps({ db, addresses });
+  const signIn = limiter(RANGE_SIGN_INS);
+
+  const one = async (address: string): Promise<RangeAddress> => {
+    const existing = known.get(address);
+    if (existing) return outcome(address, { outcome: "exists", name: existing.name, deviceId: existing.id });
+    try {
+      // The probe waits out silence on its own; the sign-in and the add wait their turn.
+      const found = await identify({ address, account });
+      if (found.kind === "silent") return outcome(address, { outcome: "silent" });
+      if (found.kind === "failed") return outcome(address, { outcome: "failed", reason: found.reason });
+      const name = found.facts.hostname;
+      const created = await signIn(() =>
+        createDevice({
+          db,
+          input: {
+            name,
+            mgmtIp: address,
+            kind: "switch",
+            buildingId: input.buildingId,
+            areaId: input.areaId,
+            parentDeviceId: input.parentDeviceId,
+            model: found.facts.model ?? "",
+            activate: true,
+          },
+          activate,
+        }),
+      );
+      switch (created.kind) {
+        case "added":
+          return outcome(address, { outcome: "added", name, deviceId: created.id, missing: created.missing });
+        case "not-ready":
+          return outcome(address, { outcome: "failed", name, reason: created.reason });
+        case "invalid":
+          // Another request took the address meanwhile, or the hostname breaks a name rule.
+          return outcome(address, { outcome: "failed", name, reason: Object.values(created.fields).join(" ") });
+        case "waiting":
+          throw new Error("a switch added with activate came back waiting");
+      }
+    } catch (error) {
+      // One address going wrong mustn't end the others, which may still be adding.
+      log.error({ err: error, address }, "adding an address of a range failed");
+      return outcome(address, { outcome: "failed", reason: "an unexpected error (see the server log)" });
+    }
+  };
+
+  yield* settleEach({ items: addresses, size: RANGE_PROBES, work: one });
 }

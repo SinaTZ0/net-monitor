@@ -367,7 +367,18 @@ one template.
   activating**. If it works, the device is monitored, and the template's sections it still lacks (planned as below, the
   clock left out, the account counted as there) are kept in `device.setup_missing`: the page lists it under
   "Monitored, but not fully set up" with Check again and Set up, and SNMP is polled only when neither `snmp` nor
-  `access` is missing. **Add without activating** leaves it waiting.
+  `access` is missing. **Add without activating** leaves it waiting. A switch's name may be left empty for **Add**: the
+  monitor first reads `show version` at the address with its own account and names the device by the switch's hostname
+  (nothing is stored when that fails); Add without activating still needs a name.
+- **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
+  SSH doesn't work): "Add a range" on `/settings/setup` takes a first and last address (at most 256), a building, and
+  optionally a floor and upstream device for all of them. `device.addRange` streams each address's outcome: an address
+  a device already has is left alone; a TCP probe of port 22 (2 s, 32 at once) skips the silent ones; the monitor's own
+  account reads `show version` for the hostname and model; then each is added as **Add** adds one (4 at once). Where
+  nothing answers, the sign-in fails, or the output isn't IOS, nothing is stored: there is no waiting state for a range.
+  Stop or closing the sheet ends the stream and starts no more addresses. On the simulated network, `SIM_UNLISTED`
+  (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at 192.168.0.97–99 (the last refuses the
+  monitor's account).
 - **Waiting devices** (`pending`) aren't pinged, polled, fetched, counted on the campus view, shown on `/tv` or
   `/availability`; the map draws them dashed with an hourglass. A waiting switch that has the monitor's account already
   is activated from its row's menu, which runs the same sign-in as Add.

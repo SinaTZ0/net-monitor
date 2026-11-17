@@ -1,6 +1,14 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { EllipsisVerticalIcon, PlayIcon, PlusIcon, RefreshCwIcon, TriangleAlertIcon, WrenchIcon } from "lucide-react";
+import {
+  EllipsisVerticalIcon,
+  ListPlusIcon,
+  PlayIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  TriangleAlertIcon,
+  WrenchIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
@@ -26,11 +34,13 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { IncompleteDevice, WaitingDevice } from "#/orpc/setup/contract";
 import { m } from "#/paraglide/messages";
+import { AddRangeSheet } from "#/routes/settings_setup/components/add-range-sheet";
 
 /*===== Route =====*/
 // Device setup (PLAN.md 3.10), titled "Add device": the devices added but not set up for the monitor yet, each set up
 // on its own page or, when it already has the monitor's account, activated once the monitor signs in with it. Below
-// them, the monitored switches the monitor's own sign-in found lacking parts of the template.
+// them, the monitored switches the monitor's own sign-in found lacking parts of the template. A range of addresses adds
+// every switch in it the monitor's own account signs in to.
 
 const waitingQuery = () => orpc.setup.devices.queryOptions();
 
@@ -44,6 +54,7 @@ export const Route = createFileRoute("/_site-layout/_app-layout/_admin-layout/se
 function SetupPage() {
   const { data } = useSuspenseQuery(waitingQuery());
   const [adding, setAdding] = useState(false);
+  const [addingRange, setAddingRange] = useState(false);
 
   return (
     <section className="mx-auto flex max-w-site flex-col gap-6 px-4 py-10 sm:px-6">
@@ -52,10 +63,16 @@ function SetupPage() {
         title={m.setup_title()}
         intro={m.setup_intro()}
         actions={
-          <Button variant="highlight" onClick={() => setAdding(true)}>
-            <PlusIcon data-icon="inline-start" />
-            {m.map_devices_add()}
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setAddingRange(true)}>
+              <ListPlusIcon data-icon="inline-start" />
+              {m.device_range_open()}
+            </Button>
+            <Button variant="highlight" onClick={() => setAdding(true)}>
+              <PlusIcon data-icon="inline-start" />
+              {m.map_devices_add()}
+            </Button>
+          </>
         }
       />
 
@@ -108,6 +125,7 @@ function SetupPage() {
       )}
 
       <AddDeviceSheet open={adding} onOpenChange={setAdding} />
+      <AddRangeSheet open={addingRange} onOpenChange={setAddingRange} />
     </section>
   );
 }

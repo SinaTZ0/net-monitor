@@ -10,6 +10,7 @@ import {
   configTrustHostKeyProcedure,
 } from "#/orpc/config/procedure";
 import {
+  deviceAddRangeProcedure,
   deviceCreateProcedure,
   deviceDetailProcedure,
   deviceFormOptionsProcedure,
@@ -75,6 +76,7 @@ export const router = implementer.router({
     list: deviceListProcedure,
     formOptions: deviceFormOptionsProcedure,
     create: deviceCreateProcedure,
+    addRange: deviceAddRangeProcedure,
   },
   event: {
     list: eventListProcedure,

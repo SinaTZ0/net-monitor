@@ -1,7 +1,15 @@
-import { createDevice, listDevices, readDeviceDetail, readDeviceFormOptions } from "#/orpc/device/service";
+import {
+  addDeviceRange,
+  checkDeviceRange,
+  createDevice,
+  listDevices,
+  readDeviceDetail,
+  readDeviceFormOptions,
+} from "#/orpc/device/service";
 import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware, requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
 import { provideDbMiddleware } from "#/orpc/middleware/db/db.middleware";
+import { m } from "#/paraglide/messages";
 
 /*===== Detail =====*/
 export const deviceDetailProcedure = base.device.detail
@@ -33,4 +41,17 @@ export const deviceCreateProcedure = base.device.create
     const result = await createDevice({ db: context.db, input });
     if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
     return result;
+  });
+
+// Checked before the first address, so a mistake comes back as field errors and nothing is tried.
+export const deviceAddRangeProcedure = base.device.addRange
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async function* ({ context, input, errors }) {
+    const checked = await checkDeviceRange({ db: context.db, input });
+    if (checked.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: checked.fields } });
+    if (checked.kind === "off") {
+      throw errors.NOT_CONFIGURED({ data: { errors: [m.device_range_error_off()], fields: {} } });
+    }
+    yield* addDeviceRange({ db: context.db, input, addresses: checked.addresses, account: checked.account });
   });
