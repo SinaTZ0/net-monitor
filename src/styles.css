@@ -98,7 +98,8 @@
   --font-heading: var(--font-sans);
   --font-sans: "Vazirmatn Variable", "Segoe UI", Tahoma, system-ui, sans-serif;
   /* Addresses, port names and config text. Persian digits have no monospace face, so they fall back to Vazirmatn. */
-  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Vazirmatn Variable", monospace;
+  --font-mono:
+    ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", "Vazirmatn Variable", monospace;
 
   /*------ shadcn semantic colors ------*/
   --color-background: var(--background);

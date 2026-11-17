@@ -159,7 +159,8 @@ export function MapTopBar(): ReactNode {
       {/*===== Tools =====*/}
       {/* As the bar narrows (`@container/tools` in `SiteHeader`), labels give way to icons, kept for screen readers,
           then the last check's time goes. */}
-      <div className="ms-auto flex shrink-0 items-center gap-2">
+      {/* Below `lg` the tools wrap onto rows, and these follow the view switch rather than take a row of their own. */}
+      <div className="ms-auto flex shrink-0 items-center gap-2 max-lg:ms-0">
         {search.view === "map" && <MapHint text={editing ? m.map_edit_hint() : m.map_hint()} />}
         {editing ? (
           <>

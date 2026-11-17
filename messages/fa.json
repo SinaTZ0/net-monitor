@@ -279,6 +279,59 @@
   "device_port_chart": "نمودار ترافیک {port}",
   "port_status_up": "فعال",
   "port_status_down": "قطع",
+  "device_panel_label": "پنل جلوی سوئیچ",
+  "device_panel_port": "{port}: {status}",
+  "device_panel_unit": [
+    {
+      "declarations": ["input unit", "local unitText = unit: number"],
+      "match": {
+        "": "عضو {unitText} پشته"
+      }
+    }
+  ],
+  "device_panel_virtual": "رابط‌های مجازی",
+  "device_panel_hint": "روی یک پورت بزنید تا نمودار ترافیکش را ببینید.",
+  "device_port_details_title": "جزئیات پورت‌ها",
+  "device_panel_up": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} فعال"
+      }
+    }
+  ],
+  "device_panel_down": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} قطع"
+      }
+    }
+  ],
+  "device_panel_linked": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} به دستگاه دیگر"
+      }
+    }
+  ],
+  "device_panel_errors": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} با خطا"
+      }
+    }
+  ],
+  "device_panel_errors_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} خطا در ۲۴ ساعت"
+      }
+    }
+  ],
   "event_type_login_success": "ورود",
   "event_type_login_failed": "ورود ناموفق",
   "event_type_logout": "خروج",
@@ -377,6 +430,16 @@
   "events_col_type": "رویداد",
   "events_col_actor": "چه کسی",
   "events_col_details": "جزئیات",
+  "events_day_today": "امروز",
+  "events_day_yesterday": "دیروز",
+  "events_day_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} رویداد"
+      }
+    }
+  ],
   "events_col_commands": "فرمان‌ها",
   "events_unknown_sender": "فرستندهٔ ناشناس {ip}",
   "events_system": "خود سامانه",

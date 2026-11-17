@@ -23,6 +23,7 @@ import { orNotFound } from "#/lib/not-found";
 import { pageMeta } from "#/lib/seo";
 import type { DeviceDetail } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
+import { PortPanel } from "#/routes/devices_deviceId/components/port-panel";
 import { PortsTable } from "#/routes/devices_deviceId/components/ports-table";
 import { SetupStatus } from "#/routes/devices_deviceId/components/setup-status";
 import { deviceDetailQuery, portSeriesQuery, setupSettingsQuery } from "#/routes/devices_deviceId/queries";
@@ -107,6 +108,8 @@ function DevicePage() {
     enabled: portId !== null,
     placeholderData: keepPreviousData,
   });
+  const selectPort = (id: number) =>
+    navigate({ search: (prev) => ({ ...prev, port: id }), replace: true, resetScroll: false });
 
   return (
     <div className="mx-auto flex max-w-site flex-col gap-8 px-4 py-8 sm:px-6">
@@ -215,6 +218,19 @@ function DevicePage() {
         />
       </ReadoutStrip>
 
+      {/*===== Ports =====*/}
+      {/* The front panel picks the port the chart below shows. */}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-h3">{m.device_ports_title()}</h2>
+        {detail.ports.length === 0 ? (
+          <p className="text-body-sm text-muted-foreground">
+            {device.snmpEnabled ? m.device_ports_waiting() : m.device_ports_no_snmp()}
+          </p>
+        ) : (
+          <PortPanel ports={detail.ports} model={device.model} selectedId={portId} onSelect={selectPort} />
+        )}
+      </section>
+
       {/*===== Traffic =====*/}
       {detail.ports.length > 0 && (
         <section className="flex flex-col gap-3">
@@ -265,23 +281,13 @@ function DevicePage() {
         </section>
       )}
 
-      {/*===== Ports =====*/}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-h3">{m.device_ports_title()}</h2>
-        {detail.ports.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">
-            {device.snmpEnabled ? m.device_ports_waiting() : m.device_ports_no_snmp()}
-          </p>
-        ) : (
-          <PortsTable
-            ports={detail.ports}
-            selectedId={portId}
-            onSelect={(id) =>
-              navigate({ search: (prev) => ({ ...prev, port: id }), replace: true, resetScroll: false })
-            }
-          />
-        )}
-      </section>
+      {/*===== Port Details =====*/}
+      {detail.ports.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-h3">{m.device_port_details_title()}</h2>
+          <PortsTable ports={detail.ports} selectedId={portId} onSelect={selectPort} />
+        </section>
+      )}
 
       {/*===== Events =====*/}
       <section className="flex flex-col gap-3">

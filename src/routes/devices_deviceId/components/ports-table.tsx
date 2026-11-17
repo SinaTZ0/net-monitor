@@ -9,17 +9,21 @@ import { m } from "#/paraglide/messages";
 // Every port of the device (PLAN.md 3.7): status, speed, traffic now, errors over the last day, and what is at the
 // other end. A port's name charts it above.
 
+/** A port's state in words: up, down (down or below a down layer), or what the switch reports otherwise. */
+export function portStatusLabel(status: string | null): string {
+  if (status === "up") return m.port_status_up();
+  if (status === "down" || status === "lowerLayerDown") return m.port_status_down();
+  return status ?? "—";
+}
+
 function PortStatus({ status }: { status: string | null }) {
-  const up = status === "up";
-  const label = up
-    ? m.port_status_up()
-    : status === "down" || status === "lowerLayerDown"
-      ? m.port_status_down()
-      : (status ?? "—");
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={`size-2 rounded-full ${up ? "bg-success" : "bg-muted-foreground/40"}`} />
-      {label}
+      <span
+        aria-hidden
+        className={`size-2 rounded-full ${status === "up" ? "bg-success" : "bg-muted-foreground/40"}`}
+      />
+      {portStatusLabel(status)}
     </span>
   );
 }

@@ -51,7 +51,8 @@ function EventsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
-  const { data: page } = useSuspenseQuery(listQuery(search));
+  // When the page was read is its "today": the server and the browser agree on it.
+  const { data: page, dataUpdatedAt } = useSuspenseQuery(listQuery(search));
   const { data: devices = [] } = useQuery(orpc.device.list.queryOptions());
   const [exporting, setExporting] = useState(false);
   const filtered = Object.entries(toFilters(search)).some(([, value]) => value !== undefined);
@@ -107,7 +108,7 @@ function EventsPage() {
           <p>{filtered ? m.events_empty_filtered() : m.events_empty()}</p>
         </div>
       ) : (
-        <EventTable events={page.events} isAdmin={isAdmin} />
+        <EventTable events={page.events} isAdmin={isAdmin} now={dataUpdatedAt} />
       )}
 
       {/*------ Pages ------*/}

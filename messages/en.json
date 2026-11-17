@@ -279,6 +279,59 @@
   "device_port_chart": "Chart the traffic on {port}",
   "port_status_up": "Up",
   "port_status_down": "Down",
+  "device_panel_label": "The switch's front panel",
+  "device_panel_port": "{port}: {status}",
+  "device_panel_unit": [
+    {
+      "declarations": ["input unit", "local unitText = unit: number"],
+      "match": {
+        "": "Stack member {unitText}"
+      }
+    }
+  ],
+  "device_panel_virtual": "Virtual interfaces",
+  "device_panel_hint": "Pick a port to chart its traffic.",
+  "device_port_details_title": "Port details",
+  "device_panel_up": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} up"
+      }
+    }
+  ],
+  "device_panel_down": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} down"
+      }
+    }
+  ],
+  "device_panel_linked": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} to another device"
+      }
+    }
+  ],
+  "device_panel_errors": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} with errors"
+      }
+    }
+  ],
+  "device_panel_errors_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} errors in 24 hours"
+      }
+    }
+  ],
   "event_type_login_success": "Login",
   "event_type_login_failed": "Failed login",
   "event_type_logout": "Logout",
@@ -377,6 +430,16 @@
   "events_col_type": "Event",
   "events_col_actor": "Who",
   "events_col_details": "Details",
+  "events_day_today": "Today",
+  "events_day_yesterday": "Yesterday",
+  "events_day_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} events"
+      }
+    }
+  ],
   "events_col_commands": "Commands",
   "events_unknown_sender": "unknown sender {ip}",
   "events_system": "the monitor",
