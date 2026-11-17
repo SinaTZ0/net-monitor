@@ -1,6 +1,8 @@
 import { formatDate, formatNumber } from "#/lib/locale";
-import type { EventType } from "#/lib/network-constants";
+import { DEVICE_KINDS } from "#/lib/network-constants";
+import type { DeviceKind, EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
+import type { Locale } from "#/paraglide/runtime";
 
 /*===== Event Text =====*/
 // Browser-safe: an event's details in the reader's language, for the audit log, the device page and the CSV export.
@@ -26,6 +28,42 @@ export function eventActor(event: DescribableEvent): string | null {
 export function eventCommands(event: DescribableEvent): string[] {
   if (event.type !== "config_changed" || !Array.isArray(event.data.commands)) return [];
   return event.data.commands.filter((command): command is string => typeof command === "string");
+}
+
+/*------ Device Edits ------*/
+const EDIT_FIELD_LABEL: Record<string, (inputs: Record<string, never>, options: { locale?: Locale }) => string> = {
+  kind: m.device_edit_kind,
+  mgmtIp: m.device_field_address,
+  parentDeviceId: m.device_field_parent,
+  name: m.device_edit_name,
+  model: m.device_field_model,
+};
+
+const KIND_LABEL: Record<DeviceKind, (inputs: Record<string, never>, options: { locale?: Locale }) => string> = {
+  switch: m.device_kind_switch,
+  ap: m.device_kind_ap,
+  core: m.device_kind_core,
+  other: m.device_kind_other,
+};
+
+/**
+ * A `device_edited` event's changes (`device.update`), one per field: `Type: Switch → Core`. Shared with the channels'
+ * messages, which pass their own locale.
+ */
+export function deviceEditChanges(data: Record<string, unknown>, locale?: Locale): string[] {
+  const o = locale ? { locale } : {};
+  if (!Array.isArray(data.changes)) return [];
+  return data.changes.flatMap((change: unknown) => {
+    if (typeof change !== "object" || change === null) return [];
+    const { field, from, to } = change as Record<string, unknown>;
+    const label = typeof field === "string" ? EDIT_FIELD_LABEL[field] : undefined;
+    if (!label) return [];
+    const value = (raw: unknown) => {
+      if (typeof raw !== "string" || raw === "") return m.device_edit_value_none({}, o);
+      return field === "kind" && DEVICE_KINDS.includes(raw as DeviceKind) ? KIND_LABEL[raw as DeviceKind]({}, o) : raw;
+    };
+    return [m.event_detail_edit_change({ field: label({}, o), from: value(from), to: value(to) }, o)];
+  });
 }
 
 /** The details that matter for the event's type, on one line; empty when there are none. */
@@ -79,6 +117,8 @@ export function eventDetails(event: DescribableEvent): string {
         changes: formatNumber(asNumber(data.changes)),
         outages: formatNumber(asNumber(data.outages)),
       });
+    case "device_edited":
+      return deviceEditChanges(data).join(" · ");
     default:
       return "";
   }

@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "#/components/primitive/sheet/sheet";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
@@ -37,10 +39,13 @@ export function DeviceSheet({
   snapshot,
   deviceId,
   onClose,
+  onEdit,
 }: {
   snapshot: MapSnapshot;
   deviceId: number | undefined;
   onClose: () => void;
+  /** Opens the edit sheet for the device; absent for a viewer. */
+  onEdit?: (deviceId: number) => void;
 }) {
   const devices = new Map(snapshot.devices.map((device) => [device.id, device]));
   const device = deviceId === undefined ? undefined : devices.get(deviceId);
@@ -48,7 +53,7 @@ export function DeviceSheet({
   return (
     <Sheet open={device !== undefined} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="end" className="w-full overflow-y-auto sm:max-w-md">
-        {device && <DeviceDetails snapshot={snapshot} device={device} devices={devices} />}
+        {device && <DeviceDetails snapshot={snapshot} device={device} devices={devices} onEdit={onEdit} />}
       </SheetContent>
     </Sheet>
   );
@@ -58,10 +63,12 @@ function DeviceDetails({
   snapshot,
   device,
   devices,
+  onEdit,
 }: {
   snapshot: MapSnapshot;
   device: MapDevice;
   devices: Map<number, MapDevice>;
+  onEdit?: (deviceId: number) => void;
 }) {
   const area = snapshot.areas.find((entry) => entry.id === device.areaId);
   const building = snapshot.buildings.find((entry) => entry.id === device.buildingId);
@@ -92,15 +99,23 @@ function DeviceDetails({
         <SheetDescription>{DEVICE_KIND_LABEL[device.kind]()}</SheetDescription>
       </SheetHeader>
 
-      {device.kind !== "ap" && (
-        <div className="px-6">
-          <Link
-            to="/devices/$deviceId"
-            params={{ deviceId: String(device.id) }}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            {m.device_open_page()}
-          </Link>
+      {(device.kind !== "ap" || onEdit) && (
+        <div className="flex flex-wrap gap-2 px-6">
+          {device.kind !== "ap" && (
+            <Link
+              to="/devices/$deviceId"
+              params={{ deviceId: String(device.id) }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {m.device_open_page()}
+            </Link>
+          )}
+          {onEdit && (
+            <Button variant="outline" size="sm" onClick={() => onEdit(device.id)}>
+              <PencilIcon data-icon="inline-start" />
+              {m.device_edit_open()}
+            </Button>
+          )}
         </div>
       )}
 

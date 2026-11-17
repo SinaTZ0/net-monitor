@@ -1,3 +1,4 @@
+import { deviceEditChanges } from "#/lib/event-text";
 import { APP_TIME_ZONE } from "#/lib/locale";
 import type { EventType } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
@@ -143,6 +144,9 @@ export function renderEvent({
     }
     case "daily_report":
       lines.push(...renderReport({ data, locale, number }));
+      break;
+    case "device_edited":
+      lines.push(m.notify_device_edited({ device }, o), actor, ...deviceEditChanges(data, locale));
       break;
   }
 

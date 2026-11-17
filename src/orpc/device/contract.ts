@@ -206,6 +206,64 @@ const deviceFormOptionsSchema = z.object({
 
 export type DeviceFormOptions = z.infer<typeof deviceFormOptionsSchema>;
 
+/*===== Editing a Device =====*/
+// An admin corrects what a device is, its address and its upstream device (PLAN.md 3.7). Its building and floor are
+// not edited here: the floor changes by dragging on the map, the building in the map's Arrange panel. A switch or core
+// keeps the name and model its own `show version` gave.
+
+/** A device that can be the upstream one, and whether choosing it would put the edited device below itself. */
+const upstreamChoiceSchema = z.object({
+  deviceId: z.int(),
+  name: z.string(),
+  kind: z.enum(DEVICE_KINDS),
+  /** The edited device's port toward it, as CDP names it; null when only the other side reported the pair. */
+  localPort: z.string().nullable(),
+  /** Its port toward the edited device. */
+  remotePort: z.string().nullable(),
+  /** It is the edited device's downstream (or the device itself): choosing it would make a loop. */
+  below: z.boolean(),
+});
+
+export type UpstreamChoice = z.infer<typeof upstreamChoiceSchema>;
+
+const deviceEditOptionsSchema = z.object({
+  device: z.object({
+    id: z.int(),
+    name: z.string(),
+    kind: z.enum(DEVICE_KINDS),
+    mgmtIp: z.string(),
+    model: z.string().nullable(),
+    parentDeviceId: z.int().nullable(),
+    buildingName: z.string(),
+    areaName: z.string().nullable(),
+  }),
+  /** The monitored devices CDP shows next to it (seen in the last hours), by name. */
+  neighbours: z.array(upstreamChoiceSchema),
+  /** What CDP shows next to it that the monitor doesn't know: a hostname and ports, never choosable. */
+  strangers: z.array(z.object({ name: z.string(), localPort: z.string(), remotePort: z.string().nullable() })),
+  /** Every other device that can be upstream (not an access point), without CDP's ports, by name. */
+  others: z.array(upstreamChoiceSchema),
+});
+
+export type DeviceEditOptions = z.infer<typeof deviceEditOptionsSchema>;
+
+const deviceUpdateInputSchema = z.strictObject({
+  deviceId: z.int().positive(),
+  kind: z.enum(DEVICE_KINDS),
+  mgmtIp: z.string().max(100),
+  parentDeviceId: z.int().positive().nullable(),
+  /** Kept as stored for a switch or core: its own hostname. */
+  name: z.string().max(200),
+  /** Kept as stored for a switch or core: its own `show version`. Empty for unknown. */
+  model: z.string().max(200),
+});
+
+export type DeviceUpdateInput = z.infer<typeof deviceUpdateInputSchema>;
+
+/** The fields a `device_edited` event records, each with its value before and after (a parent by name). */
+export const DEVICE_EDIT_FIELDS = ["kind", "mgmtIp", "parentDeviceId", "name", "model"] as const;
+export type DeviceEditField = (typeof DEVICE_EDIT_FIELDS)[number];
+
 /*===== Errors =====*/
 const notFoundErrors = {
   NOT_FOUND: { message: "Device not found.", data: errorDataSchema },
@@ -272,6 +330,22 @@ export const deviceMoveContract = oc
   .input(deviceMoveInputSchema)
   .output(z.object({ moved: z.int() }));
 
+/** What the edit sheet offers for the device: its fields now, and the devices that can be its upstream one. */
+export const deviceEditOptionsContract = oc
+  .errors({ ...adminErrors, ...notFoundErrors })
+  .input(z.strictObject({ deviceId: z.int().positive() }))
+  .output(deviceEditOptionsSchema);
+
+/**
+ * Changes what a device is, its address and its upstream device, and records the change as a `device_edited` event.
+ * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a name an access point needs, an
+ * upstream device that doesn't exist, is an access point, or is below this one. `changed` is empty when nothing was.
+ */
+export const deviceUpdateContract = oc
+  .errors({ ...adminErrors, ...notFoundErrors })
+  .input(deviceUpdateInputSchema)
+  .output(z.object({ changed: z.array(z.enum(DEVICE_EDIT_FIELDS)) }));
+
 export const deviceContract = {
   detail: deviceDetailContract,
   all: deviceAllContract,
@@ -281,4 +355,6 @@ export const deviceContract = {
   addRange: deviceAddRangeContract,
   remove: deviceRemoveContract,
   move: deviceMoveContract,
+  editOptions: deviceEditOptionsContract,
+  update: deviceUpdateContract,
 };

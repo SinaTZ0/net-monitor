@@ -56,6 +56,8 @@ export const DEFAULT_RULES: Record<EventType, { enabled: boolean; throttleSecond
   syslog_gap: { enabled: false, throttleSeconds: 3600 },
   collector_stale: { enabled: true, throttleSeconds: 0 },
   daily_report: { enabled: true, throttleSeconds: 0 },
+  // An admin's own change in the app, kept in the log; a channel can turn it on.
+  device_edited: { enabled: false, throttleSeconds: 0 },
 };
 
 /**

@@ -13,9 +13,12 @@ import type {
   DeviceCreateInput,
   DeviceCreateOutput,
   DeviceDetail,
+  DeviceEditField,
+  DeviceEditOptions,
   DeviceFormOptions,
   DeviceMoveInput,
   DevicePort,
+  DeviceUpdateInput,
   RangeAddress,
 } from "#/orpc/device/contract";
 import { identifySwitch } from "#/orpc/device/discover.server";
@@ -32,13 +35,19 @@ import {
   findDeviceNames,
   findDeviceRows,
   findDeviceSummary,
+  findEditableDevice,
   findFormOptions,
   findPorts,
   findRecentEvents,
+  findUpstreamDevices,
   insertDevice,
+  updateDeviceFields,
   updatePlacement,
 } from "#/orpc/device/repository";
+import { devicesBelow, upstreamChoices } from "#/orpc/device/upstream";
 import { addressRangeSchema, deviceFieldsSchema } from "#/orpc/device/validation";
+import { recordEvents } from "#/orpc/event/record.server";
+import { findCurrentNeighbors } from "#/orpc/topology/repository";
 import { isSetupSection } from "#/orpc/setup/plan";
 import { activateWithMonitorAccount } from "#/orpc/setup/service";
 import { m } from "#/paraglide/messages";
@@ -412,4 +421,106 @@ export async function moveDevices({
   const moved = await updatePlacement({ db, ...input, deviceIds });
   log.info({ deviceIds, buildingId: input.buildingId, areaId: input.areaId, moved }, "devices moved");
   return { kind: "moved", moved };
+}
+
+/*===== Editing a Device =====*/
+/** The edit sheet: the device's fields now, and its upstream choices, CDP's neighbours first. */
+export async function readDeviceEditOptions({
+  db,
+  deviceId,
+}: {
+  db: Database;
+  deviceId: number;
+}): Promise<{ kind: "success"; options: DeviceEditOptions } | { kind: "not-found" }> {
+  const [row, devices, neighbors] = await Promise.all([
+    findEditableDevice({ db, deviceId }),
+    findUpstreamDevices({ db }),
+    findCurrentNeighbors({ db, now: new Date() }),
+  ]);
+  if (!row) return { kind: "not-found" };
+  const choices = upstreamChoices({
+    deviceId,
+    devices: devices.map((entry) => ({ ...entry, kind: knownKind(entry.kind) })),
+    neighbors,
+  });
+  return { kind: "success", options: { device: { ...row, kind: knownKind(row.kind) }, ...choices } };
+}
+
+/** One field of a `device_edited` event: the values before and after, an upstream device by its name. */
+type DeviceEditChange = { field: DeviceEditField; from: string | null; to: string | null };
+
+type UpdateDeviceResult =
+  | { kind: "updated"; changed: DeviceEditField[] }
+  | { kind: "not-found" }
+  | { kind: "invalid"; fields: Record<string, string> };
+
+/**
+ * Saves the edit sheet (`device.update`) and records what changed as one `device_edited` event, each field with its
+ * value before and after. A switch or core keeps its stored name and model: they are its own (`show version`). The
+ * monitoring flags stay as they are, so a switch marked a core by mistake keeps being polled when marked back.
+ *
+ * @param actor Who saved it, for the event: the account's name.
+ * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, an
+ * access point without a name, an upstream device that doesn't exist, is an access point, or is below this device.
+ */
+export async function updateDevice({
+  db,
+  input,
+  actor,
+}: {
+  db: Database;
+  input: DeviceUpdateInput;
+  actor: string;
+}): Promise<UpdateDeviceResult> {
+  const current = await findEditableDevice({ db, deviceId: input.deviceId });
+  if (!current) return { kind: "not-found" };
+  const ownName = kindNeedsSetup(input.kind);
+  const parsed = deviceFieldsSchema.safeParse(
+    ownName ? { ...input, name: current.name, model: current.model ?? "" } : input,
+  );
+  if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
+  const { name, mgmtIp, model } = parsed.data;
+
+  /*------ References ------*/
+  const fields: Record<string, string> = {};
+  if (name === "") fields.name = m.device_error_name_required();
+  const [taken, devices] = await Promise.all([findDeviceByIp({ db, mgmtIp }), findUpstreamDevices({ db })]);
+  if (taken && taken.id !== input.deviceId) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
+  const parent = input.parentDeviceId === null ? null : devices.find((entry) => entry.id === input.parentDeviceId);
+  if (input.parentDeviceId !== null) {
+    const below = devicesBelow({
+      deviceId: input.deviceId,
+      parents: new Map(devices.map((entry) => [entry.id, entry.parentDeviceId])),
+    });
+    if (!parent || parent.kind === "ap") fields.parentDeviceId = m.device_error_parent();
+    else if (below.has(parent.id)) fields.parentDeviceId = m.device_error_parent_loop();
+  }
+  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
+
+  /*------ What Changed ------*/
+  const nameOf = (id: number | null) => (id === null ? null : (devices.find((entry) => entry.id === id)?.name ?? null));
+  const next = { kind: input.kind, mgmtIp, parentDeviceId: input.parentDeviceId, name, model };
+  const changes = (Object.keys(next) as DeviceEditField[]).flatMap((field): DeviceEditChange[] => {
+    if ((current[field] ?? null) === (next[field] ?? null)) return [];
+    return field === "parentDeviceId"
+      ? [{ field, from: nameOf(current.parentDeviceId), to: nameOf(next.parentDeviceId) }]
+      : [{ field, from: current[field] ?? null, to: next[field] ?? null }];
+  });
+  if (changes.length === 0) return { kind: "updated", changed: [] };
+
+  /*------ Save ------*/
+  try {
+    await db.transaction(async (tx) => {
+      await updateDeviceFields({ db: tx, deviceId: input.deviceId, values: next });
+      await recordEvents({
+        db: tx,
+        events: [{ type: "device_edited", deviceId: input.deviceId, actorUser: actor, data: { changes } }],
+      });
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
+    throw error;
+  }
+  log.info({ deviceId: input.deviceId, changed: changes.map((change) => change.field) }, "device edited");
+  return { kind: "updated", changed: changes.map((change) => change.field) };
 }

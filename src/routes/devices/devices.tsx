@@ -3,6 +3,7 @@ import { Link, createFileRoute, stripSearchParams } from "@tanstack/react-router
 import {
   CircleCheckIcon,
   ListPlusIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -24,6 +25,7 @@ import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
 import { DEVICE_KIND_ICON } from "#/components/shared/building-map/device-node";
 import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
+import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { DEVICE_STATE_LOOK, DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
@@ -86,6 +88,7 @@ function DevicesPage() {
   const { data: devices } = useSuspenseQuery(devicesQuery());
   const [adding, setAdding] = useState(false);
   const [addingRange, setAddingRange] = useState(false);
+  const [editingId, setEditingId] = useState<number>();
   // The selection is the page's own: it isn't worth a link. Only the devices shown are acted on, so a filter that hides
   // some leaves them out without forgetting them.
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
@@ -142,7 +145,11 @@ function DevicesPage() {
           {m.devices_none_match()}
         </p>
       ) : (
-        <DeviceTable devices={shown} selection={isAdmin ? { selected, onChange: setSelected } : null} />
+        <DeviceTable
+          devices={shown}
+          selection={isAdmin ? { selected, onChange: setSelected } : null}
+          onEdit={setEditingId}
+        />
       )}
 
       {isAdmin && chosen.length > 0 && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
@@ -151,6 +158,7 @@ function DevicesPage() {
         <>
           <AddDeviceSheet open={adding} onOpenChange={setAdding} />
           <AddRangeSheet open={addingRange} onOpenChange={setAddingRange} />
+          <DeviceEditSheet deviceId={editingId} onClose={() => setEditingId(undefined)} />
         </>
       )}
     </section>
@@ -277,8 +285,16 @@ function DeviceFilters({
 /*===== Table =====*/
 type Selection = { selected: ReadonlySet<number>; onChange: (selected: ReadonlySet<number>) => void };
 
-/** Admins get a box on each row and one for every row shown; the setup column is theirs too. */
-function DeviceTable({ devices, selection }: { devices: DeviceRow[]; selection: Selection | null }) {
+/** Admins get a box on each row and one for every row shown; the setup and edit columns are theirs too. */
+function DeviceTable({
+  devices,
+  selection,
+  onEdit,
+}: {
+  devices: DeviceRow[];
+  selection: Selection | null;
+  onEdit: (deviceId: number) => void;
+}) {
   const isAdmin = selection !== null;
   const headers = [
     m.devices_col_device(),
@@ -305,11 +321,16 @@ function DeviceTable({ devices, selection }: { devices: DeviceRow[]; selection: 
                 {header}
               </th>
             ))}
+            {isAdmin && (
+              <th scope="col" className="w-0 px-4 py-2">
+                <span className="sr-only">{m.devices_col_actions()}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {devices.map((device) => (
-            <DeviceTableRow key={device.id} device={device} selection={selection} />
+            <DeviceTableRow key={device.id} device={device} selection={selection} onEdit={onEdit} />
           ))}
         </tbody>
       </table>
@@ -339,7 +360,15 @@ function SelectAll({ devices, selection }: { devices: DeviceRow[]; selection: Se
   );
 }
 
-function DeviceTableRow({ device, selection }: { device: DeviceRow; selection: Selection | null }) {
+function DeviceTableRow({
+  device,
+  selection,
+  onEdit,
+}: {
+  device: DeviceRow;
+  selection: Selection | null;
+  onEdit: (deviceId: number) => void;
+}) {
   const Icon = DEVICE_KIND_ICON[device.kind];
   const isSelected = selection?.selected.has(device.id) ?? false;
 
@@ -405,6 +434,21 @@ function DeviceTableRow({ device, selection }: { device: DeviceRow; selection: S
       {selection && (
         <td className="px-4 py-2.5">
           <SetupCell device={device} />
+        </td>
+      )}
+
+      {/*------ Edit ------*/}
+      {selection && (
+        <td className="px-2 py-1.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.device_edit_title({ name: device.name })}
+            title={m.device_edit_open()}
+            onClick={() => onEdit(device.id)}
+          >
+            <PencilIcon />
+          </Button>
         </td>
       )}
     </tr>

@@ -35,6 +35,7 @@ export const EVENT_TYPE_LABEL: Record<EventType, () => string> = {
   syslog_gap: m.event_type_syslog_gap,
   collector_stale: m.event_type_collector_stale,
   daily_report: m.event_type_daily_report,
+  device_edited: m.event_type_device_edited,
 };
 
 /** The parts of the monitor's switch template (PLAN.md 4.1): the setup plan's sections, and what a switch lacks. */

@@ -6,8 +6,10 @@ import {
   listDevices,
   moveDevices,
   readDeviceDetail,
+  readDeviceEditOptions,
   readDeviceFormOptions,
   removeDevices,
+  updateDevice,
 } from "#/orpc/device/service";
 import { base } from "#/orpc/implementer.server";
 import { requireRoleMiddleware, requireUserMiddleware } from "#/orpc/middleware/auth/auth.middleware";
@@ -81,4 +83,29 @@ export const deviceMoveProcedure = base.device.move
     const result = await moveDevices({ db: context.db, input });
     if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
     return { moved: result.moved };
+  });
+
+/*===== Editing a Device =====*/
+// Admins only: what a device is and its upstream device decide everyone's map and alerts.
+export const deviceEditOptionsProcedure = base.device.editOptions
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await readDeviceEditOptions({ db: context.db, deviceId: input.deviceId });
+    if (result.kind === "not-found") throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    return result.options;
+  });
+
+export const deviceUpdateProcedure = base.device.update
+  .use(requireRoleMiddleware("admin"))
+  .use(provideDbMiddleware)
+  .handler(async ({ context, input, errors }) => {
+    const result = await updateDevice({
+      db: context.db,
+      input,
+      actor: context.user.name || context.user.email,
+    });
+    if (result.kind === "not-found") throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    if (result.kind === "invalid") throw errors.INVALID_INPUT({ data: { errors: [], fields: result.fields } });
+    return { changed: result.changed };
   });

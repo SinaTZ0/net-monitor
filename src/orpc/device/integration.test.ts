@@ -3,8 +3,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "#/db/client.server";
 import type { Database } from "#/db/client.server";
-import { area, building, device } from "#/db/schema";
-import { addDeviceRange, createDevice, moveDevices } from "#/orpc/device/service";
+import { area, building, device, event } from "#/db/schema";
+import { addDeviceRange, createDevice, moveDevices, updateDevice } from "#/orpc/device/service";
 
 /*===== Adding a Device =====*/
 // Runs against the real database (`DATABASE_URL`, after `pnpm db:migrate`), inside a transaction that is rolled back.
@@ -194,6 +194,52 @@ describe("moveDevices", () => {
         { id: top, areaId: null, parent: null, x: 10, side: "south" },
         { id: middle, areaId: floor.id, parent: top, x: null, side: null },
         { id: bottom, areaId: floor.id, parent: middle, x: null, side: null },
+      ]);
+    });
+  });
+});
+
+/*===== Editing =====*/
+describe("updateDevice", () => {
+  it("marks a switch a core and records the change, and refuses an upstream device below it", async () => {
+    await inRollback(async (tx) => {
+      const buildingId = await newBuilding(tx);
+      const [core] = await tx
+        .insert(device)
+        .values({ name: "core_9", kind: "switch", mgmtIp: "192.0.2.50", buildingId, model: "WS-C4500X-32" })
+        .returning({ id: device.id });
+      const [access] = await tx
+        .insert(device)
+        .values({ name: "s_951", kind: "switch", mgmtIp: "192.0.2.51", buildingId, parentDeviceId: core.id })
+        .returning({ id: device.id });
+      const edit = { deviceId: core.id, mgmtIp: "192.0.2.50", parentDeviceId: null, name: "", model: "" };
+
+      // The switch below it can't be its upstream device.
+      const loop = await updateDevice({
+        db: tx,
+        input: { ...edit, kind: "core", parentDeviceId: access.id },
+        actor: "admin",
+      });
+      expect(loop).toEqual({ kind: "invalid", fields: { parentDeviceId: expect.any(String) } });
+
+      // A core keeps the name and model its own `show version` gave, whatever the form sends.
+      const saved = await updateDevice({ db: tx, input: { ...edit, kind: "core" }, actor: "admin" });
+      expect(saved).toEqual({ kind: "updated", changed: ["kind"] });
+      const [row] = await tx
+        .select({ kind: device.kind, name: device.name, model: device.model })
+        .from(device)
+        .where(eq(device.id, core.id));
+      expect(row).toEqual({ kind: "core", name: "core_9", model: "WS-C4500X-32" });
+      const events = await tx
+        .select({ type: event.type, actorUser: event.actorUser, data: event.data })
+        .from(event)
+        .where(eq(event.deviceId, core.id));
+      expect(events).toEqual([
+        {
+          type: "device_edited",
+          actorUser: "admin",
+          data: { changes: [{ field: "kind", from: "switch", to: "core" }] },
+        },
       ]);
     });
   });

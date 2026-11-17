@@ -53,6 +53,7 @@ export type LinkSide = (typeof LINK_SIDES)[number];
  * What an event records (PLAN.md 3.8). `logout` is kept for switches that log it, though IOS 15.0(2)SE2 doesn't for
  * SSH sessions (PLAN.md 3.2). `config_unsaved` and `ssh_host_key_changed` come from the config archive's fetches. `daily_report` is the morning summary (`report.daily`), recorded as an event so it goes
  * out through the same rules and retries as the rest, and its absence shows the monitor itself is down.
+ * `device_edited`: an admin changed a device's kind, address or upstream device in the app (`device.update`).
  */
 export const EVENT_TYPES = [
   "login_success",
@@ -71,6 +72,7 @@ export const EVENT_TYPES = [
   "syslog_gap",
   "collector_stale",
   "daily_report",
+  "device_edited",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

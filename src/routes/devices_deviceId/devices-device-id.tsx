@@ -1,10 +1,13 @@
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, stripSearchParams } from "@tanstack/react-router";
-import { ArrowRightIcon, FileClockIcon } from "lucide-react";
+import { ArrowRightIcon, FileClockIcon, PencilIcon } from "lucide-react";
+import { useState } from "react";
 
+import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
+import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
 import { PageHeader } from "#/components/shared/page-header/page-header";
@@ -80,6 +83,7 @@ function DevicePage() {
   const { data: status } = useSuspenseQuery(collectorStatusQuery());
   const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { device } = detail;
+  const [editing, setEditing] = useState(false);
   const place = [device.buildingName, device.areaName, device.side && DEVICE_SIDE_LABEL[device.side]()]
     .filter(Boolean)
     .join(" · ");
@@ -112,14 +116,20 @@ function DevicePage() {
           actions={
             // The archive holds the switch's passwords: only admins open it. A link styled as a button.
             isAdmin && (
-              <Link
-                to="/configs/$deviceId"
-                params={{ deviceId: String(device.id) }}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <FileClockIcon data-icon="inline-start" />
-                {m.device_config_history()}
-              </Link>
+              <>
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  <PencilIcon data-icon="inline-start" />
+                  {m.device_edit_open()}
+                </Button>
+                <Link
+                  to="/configs/$deviceId"
+                  params={{ deviceId: String(device.id) }}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <FileClockIcon data-icon="inline-start" />
+                  {m.device_config_history()}
+                </Link>
+              </>
             )
           }
         >
@@ -277,6 +287,8 @@ function DevicePage() {
           </ol>
         )}
       </section>
+
+      {isAdmin && <DeviceEditSheet deviceId={editing ? device.id : undefined} onClose={() => setEditing(false)} />}
     </div>
   );
 }

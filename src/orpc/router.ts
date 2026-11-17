@@ -23,10 +23,12 @@ import {
   deviceAllProcedure,
   deviceCreateProcedure,
   deviceDetailProcedure,
+  deviceEditOptionsProcedure,
   deviceFormOptionsProcedure,
   deviceListProcedure,
   deviceMoveProcedure,
   deviceRemoveProcedure,
+  deviceUpdateProcedure,
 } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
@@ -103,6 +105,8 @@ export const router = implementer.router({
     addRange: deviceAddRangeProcedure,
     remove: deviceRemoveProcedure,
     move: deviceMoveProcedure,
+    editOptions: deviceEditOptionsProcedure,
+    update: deviceUpdateProcedure,
   },
   event: {
     list: eventListProcedure,

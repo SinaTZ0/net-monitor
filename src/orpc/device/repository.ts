@@ -277,3 +277,49 @@ export async function updatePlacement({
     .returning({ id: device.id });
   return rows.length;
 }
+
+/*===== Editing a Device =====*/
+/** The fields the edit sheet changes, and where the device is, which it only shows. */
+export async function findEditableDevice({ db, deviceId }: { db: Database; deviceId: number }) {
+  const [row] = await db
+    .select({
+      id: device.id,
+      name: device.name,
+      kind: device.kind,
+      mgmtIp: device.mgmtIp,
+      model: device.model,
+      parentDeviceId: device.parentDeviceId,
+      buildingName: building.name,
+      areaName: area.name,
+    })
+    .from(device)
+    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(area, eq(area.id, device.areaId))
+    .where(eq(device.id, deviceId));
+  return row ?? null;
+}
+
+/** Every device with what the upstream choices need: its name and address to match CDP by, and its parent. */
+export function findUpstreamDevices({ db }: { db: Database }) {
+  return db
+    .select({
+      id: device.id,
+      name: device.name,
+      kind: device.kind,
+      mgmtIp: device.mgmtIp,
+      parentDeviceId: device.parentDeviceId,
+    })
+    .from(device);
+}
+
+export async function updateDeviceFields({
+  db,
+  deviceId,
+  values,
+}: {
+  db: Database;
+  deviceId: number;
+  values: Pick<typeof device.$inferInsert, "kind" | "mgmtIp" | "parentDeviceId" | "name" | "model">;
+}): Promise<void> {
+  await db.update(device).set(values).where(eq(device.id, deviceId));
+}

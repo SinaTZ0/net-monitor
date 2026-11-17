@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "#/components/primitive/button/button";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { BuildingMapCanvas } from "#/components/shared/building-map/building-map";
+import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
 import { AddDeviceSheet } from "#/components/shared/device-form/device-form";
 import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page";
 import { collectorStatusQuery, mapSnapshotQuery } from "#/lib/live-queries";
@@ -101,6 +102,8 @@ function BuildingMapPage() {
   const placements = useAtomValue(mapPlacementsAtom);
   const placeDevice = useSetAtom(placeDeviceAtom);
   const [adding, setAdding] = useState(false);
+  // The device sheet steps aside while its edit sheet is open, and comes back when that closes.
+  const [editingDeviceId, setEditingDeviceId] = useState<number>();
   const [floorSheet, setFloorSheet] = useAtom(mapFloorSheetAtom);
   const editArea = useCallback((areaId: number) => setFloorSheet({ kind: "edit", areaId }), [setFloorSheet]);
   const { viewer } = Route.useRouteContext();
@@ -192,9 +195,11 @@ function BuildingMapPage() {
 
       <DeviceSheet
         snapshot={snapshot}
-        deviceId={editing ? undefined : search.device}
+        deviceId={editing || editingDeviceId !== undefined ? undefined : search.device}
         onClose={() => navigate({ search: (prev) => ({ ...prev, device: undefined }) })}
+        onEdit={viewer.role === "admin" ? setEditingDeviceId : undefined}
       />
+      <DeviceEditSheet deviceId={editingDeviceId} onClose={() => setEditingDeviceId(undefined)} />
       <LinkSheet
         snapshot={snapshot}
         linkId={editing ? undefined : search.link}
