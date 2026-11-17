@@ -1,5 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 
+import { DEVICE_SIDES } from "#/lib/network-constants";
 import type { AreaKind, DeviceSide, DeviceState } from "#/lib/network-constants";
 import { utilisation, utilisationLevel } from "#/lib/traffic";
 import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contract";
@@ -22,10 +23,19 @@ export const STUB_SIZE = { width: 104, height: 26 };
 const WIDE_STUB_WIDTH = 200;
 const FLOOR_WIDTH = 820;
 const FLOOR_MIN_HEIGHT = 200;
+/** Where an outside area places a device that has no position yet. */
 const COLUMN_X: Record<DeviceSide, number> = { south: 29, north: 509 };
-/** Room above the first switch for the floor's label. */
+/** A floor's columns: the south one from its left edge, the north one from its middle (the diagram's, at 820 wide). */
+const SOUTH_X = 29;
+const NORTH_X_FROM_MIDDLE = 99;
+/** Room above the first switch for the floor's label, and below the last one. */
 const FLOOR_TOP = 50;
+const FLOOR_BOTTOM = 40;
 const ROW = 135;
+/** Between two devices stacked in a floor's column. */
+const STACK_GAP = ROW - SWITCH_SIZE.height;
+/** Between two APs beside the same switch. */
+const AP_SPACING = 12;
 /** Between an AP and its switch: room for the core port tags that sit on the same side (`STUB_GAP` + a tag). */
 const AP_GAP = 46 + 104 + 40;
 const STUB_GAP = 46;
@@ -176,77 +186,247 @@ type Layout = {
 };
 
 /**
- * Places what has no saved position. Within an area: switches go below the column's saved ones (the shorter column
- * when the device has no side), ordered by distance from the core; an AP goes beside its switch, on the outer side,
- * when they share the area. Areas without a box are stacked below the saved ones, highest floor first.
+ * Lays out the building: a floor's devices are stacked in its columns (`stackFloor`), an outside area keeps the saved
+ * positions and places only what has none (`placeFree`), and areas without a box go below the saved ones, highest floor
+ * first. Then the areas are settled so none overlaps the one above it (`settleBoxes`).
  */
-function layOut({ areas, devices, widths }: { areas: MapArea[]; devices: MapDevice[]; widths: DeviceWidths }): Layout {
+function layOut({
+  areas,
+  devices,
+  widths,
+  linkCounts,
+}: {
+  areas: MapArea[];
+  devices: MapDevice[];
+  widths: DeviceWidths;
+  linkCounts: ReadonlyMap<number, number>;
+}): Layout {
   const positions = new Map<number, Point>();
   const depth = depths(devices);
   const byId = new Map(devices.map((device) => [device.id, device]));
   for (const device of devices) if (device.position) positions.set(device.id, device.position);
 
   /*------ Within Each Area ------*/
-  const heights = new Map<number, number>();
+  const sizes = new Map<number, { width: number; height: number }>();
   for (const area of areas) {
     const members = devices.filter((device) => device.areaId === area.id);
-    const columnBottom: Record<DeviceSide, number> = { south: FLOOR_TOP, north: FLOOR_TOP };
-    for (const device of members) {
-      const position = positions.get(device.id);
-      if (!position || device.kind === "ap") continue;
-      const column = position.x + SWITCH_SIZE.width / 2 < FLOOR_WIDTH / 2 ? "south" : "north";
-      columnBottom[column] = Math.max(columnBottom[column], position.y + ROW);
-    }
-
-    const unplaced = members
-      .filter((device) => !positions.has(device.id))
-      .toSorted((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.name.localeCompare(b.name));
-    const isBesideParent = (device: MapDevice) =>
-      device.kind === "ap" && device.parentDeviceId !== null && byId.get(device.parentDeviceId)?.areaId === area.id;
-
-    for (const device of unplaced.filter((entry) => !isBesideParent(entry))) {
-      const column = device.side ?? (columnBottom.south <= columnBottom.north ? "south" : "north");
-      positions.set(device.id, { x: COLUMN_X[column], y: columnBottom[column] });
-      columnBottom[column] += ROW;
-    }
-
-    const apsBeside = new Map<number, number>();
-    let bottom = Math.max(columnBottom.south, columnBottom.north) - ROW + SWITCH_SIZE.height;
-    for (const device of unplaced.filter(isBesideParent)) {
-      const parent = byId.get(device.parentDeviceId!)!;
-      const parentPosition = positions.get(parent.id);
-      if (!parentPosition) continue;
-      const index = apsBeside.get(parent.id) ?? 0;
-      apsBeside.set(parent.id, index + 1);
-      const outerLeft = parentPosition.x + SWITCH_SIZE.width / 2 < FLOOR_WIDTH / 2;
-      const y = parentPosition.y + (SWITCH_SIZE.height - AP_SIZE.height) / 2 + index * (AP_SIZE.height + 12);
-      // On the left it grows leftwards, so a long name keeps its distance from the switch.
-      const x = outerLeft
-        ? parentPosition.x - AP_GAP - deviceSize(device, widths).width
-        : parentPosition.x + deviceSize(parent, widths).width + AP_GAP;
-      positions.set(device.id, { x, y });
-      bottom = Math.max(bottom, y + AP_SIZE.height);
-    }
-    heights.set(area.id, Math.max(FLOOR_MIN_HEIGHT, bottom + 40));
+    // An AP drawn beside its switch, when they share the area, takes no place of its own.
+    const parentOf = (device: MapDevice) =>
+      device.kind === "ap" && device.parentDeviceId !== null && byId.get(device.parentDeviceId)?.areaId === area.id
+        ? byId.get(device.parentDeviceId)
+        : undefined;
+    const context = { members, positions, widths, depth, parentOf };
+    sizes.set(
+      area.id,
+      area.kind === "floor"
+        ? stackFloor({ ...context, width: area.box?.width ?? FLOOR_WIDTH, linkCounts })
+        : placeFree(context),
+    );
   }
 
   /*------ Area Boxes ------*/
-  const boxes = new Map<number, Box>();
-  for (const area of areas) if (area.box) boxes.set(area.id, area.box);
-  const saved = [...boxes.values()];
-  const left = saved.length > 0 ? Math.min(...saved.map((box) => box.x)) : 0;
-  let top = saved.length > 0 ? Math.max(...saved.map((box) => box.y + box.height)) : 0;
+  const saved = new Map<number, Box>();
+  for (const area of areas) if (area.box) saved.set(area.id, area.box);
+  const savedList = [...saved.values()];
+  const left = savedList.length > 0 ? Math.min(...savedList.map((box) => box.x)) : 0;
+  let top = savedList.length > 0 ? Math.max(...savedList.map((box) => box.y + box.height)) : 0;
   // Floors from the top down, then the outside areas.
   const unboxed = areas
     .filter((area) => !area.box)
     .toSorted((a, b) => Number(a.kind === "outside") - Number(b.kind === "outside") || b.sort - a.sort);
   for (const area of unboxed) {
-    const height = heights.get(area.id) ?? FLOOR_MIN_HEIGHT;
-    boxes.set(area.id, { x: left, y: top, width: FLOOR_WIDTH, height });
+    const { width, height } = sizes.get(area.id)!;
+    saved.set(area.id, { x: left, y: top, width, height });
     top += height;
   }
+  // A floor is as wide as its columns need and as tall as they are; an outside area keeps the size it was given.
+  const sized = new Map<number, Box>();
+  for (const area of areas) {
+    const box = saved.get(area.id)!;
+    sized.set(area.id, area.kind === "floor" ? { ...box, ...sizes.get(area.id)! } : box);
+  }
 
-  return { boxes, positions };
+  return { boxes: settleBoxes({ areas, saved, sized }), positions };
+}
+
+/**
+ * Stacks a floor's devices in its two columns, south on the left and north on the right, from the top down and never
+ * on top of each other, so a switch dropped anywhere on a floor snaps into place. A device's column is its `side`, else
+ * the half its saved position is in; its place in the column is the order of the saved heights (`y`), so dragging a
+ * switch above another one puts it before it. Devices with no position yet go at the bottom, nearest the core first,
+ * and without a side into the shorter column. An AP sharing the floor with its switch sits beside it, on the outer side.
+ *
+ * Writes the positions and returns the floor's size: wide enough for its widest device, as tall as its longer column.
+ */
+function stackFloor({
+  members,
+  positions,
+  widths,
+  depth,
+  parentOf,
+  width: savedWidth,
+  linkCounts,
+}: AreaContext & { width: number; linkCounts: ReadonlyMap<number, number> }): { width: number; height: number } {
+  const stacked = members.filter((device) => !parentOf(device));
+  const besideCount = new Map<number, number>();
+  for (const device of members) {
+    const parent = parentOf(device);
+    if (parent) besideCount.set(parent.id, (besideCount.get(parent.id) ?? 0) + 1);
+  }
+  const widest = Math.max(0, ...stacked.map((device) => deviceSize(device, widths).width));
+  const width = Math.max(savedWidth, 2 * (SOUTH_X + NORTH_X_FROM_MIDDLE + widest));
+  const columnX: Record<DeviceSide, number> = { south: SOUTH_X, north: width / 2 + NORTH_X_FROM_MIDDLE };
+
+  /** The room a device takes in its column: its box (taller with many ports), or the APs beside it. */
+  const slotHeight = (device: MapDevice) => {
+    const box = Math.max(deviceSize(device, widths).height, ((linkCounts.get(device.id) ?? 0) + 1) * PORT_SPACING);
+    const aps = (besideCount.get(device.id) ?? 0) * (AP_SIZE.height + AP_SPACING);
+    return Math.max(box, aps);
+  };
+
+  /*------ Columns ------*/
+  const columns: Record<DeviceSide, MapDevice[]> = { south: [], north: [] };
+  const columnHeight = (side: DeviceSide) =>
+    columns[side].reduce((sum, device) => sum + slotHeight(device) + STACK_GAP, 0);
+  const savedPositions = stacked
+    .filter((device) => positions.has(device.id))
+    .toSorted((a, b) => positions.get(a.id)!.y - positions.get(b.id)!.y || a.name.localeCompare(b.name));
+  for (const device of savedPositions) {
+    const position = positions.get(device.id)!;
+    const half = position.x + deviceSize(device, widths).width / 2 < savedWidth / 2 ? "south" : "north";
+    columns[device.side ?? half].push(device);
+  }
+  const newcomers = stacked
+    .filter((device) => !positions.has(device.id))
+    .toSorted((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.name.localeCompare(b.name));
+  for (const device of newcomers) {
+    columns[device.side ?? (columnHeight("south") <= columnHeight("north") ? "south" : "north")].push(device);
+  }
+
+  /*------ Stacking ------*/
+  let bottom = 0;
+  for (const side of DEVICE_SIDES) {
+    let y = FLOOR_TOP;
+    for (const device of columns[side]) {
+      positions.set(device.id, { x: columnX[side], y });
+      bottom = Math.max(bottom, y + slotHeight(device));
+      y += slotHeight(device) + STACK_GAP;
+    }
+  }
+
+  /*------ APs Beside Their Switch ------*/
+  bottom = Math.max(bottom, placeBeside({ members, positions, widths, parentOf, floorWidth: width }));
+  return { width, height: Math.max(FLOOR_MIN_HEIGHT, bottom + FLOOR_BOTTOM) };
+}
+
+/**
+ * An outside area: devices stay where they were saved. What has no position goes below the column's saved ones (the
+ * shorter column when it has no side), nearest the core first; an AP beside its switch. Returns the size the area would
+ * need, used when it has no box yet.
+ */
+function placeFree({ members, positions, widths, depth, parentOf }: AreaContext): { width: number; height: number } {
+  const columnBottom: Record<DeviceSide, number> = { south: FLOOR_TOP, north: FLOOR_TOP };
+  for (const device of members) {
+    const position = positions.get(device.id);
+    if (!position || device.kind === "ap") continue;
+    const column = position.x + SWITCH_SIZE.width / 2 < FLOOR_WIDTH / 2 ? "south" : "north";
+    columnBottom[column] = Math.max(columnBottom[column], position.y + ROW);
+  }
+
+  const unplaced = members
+    .filter((device) => !positions.has(device.id))
+    .toSorted((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.name.localeCompare(b.name));
+  for (const device of unplaced.filter((entry) => !parentOf(entry))) {
+    const column = device.side ?? (columnBottom.south <= columnBottom.north ? "south" : "north");
+    positions.set(device.id, { x: COLUMN_X[column], y: columnBottom[column] });
+    columnBottom[column] += ROW;
+  }
+
+  const bottom = Math.max(
+    Math.max(columnBottom.south, columnBottom.north) - ROW + SWITCH_SIZE.height,
+    placeBeside({
+      members: unplaced,
+      positions,
+      widths,
+      parentOf,
+      floorWidth: FLOOR_WIDTH,
+    }),
+  );
+  return { width: FLOOR_WIDTH, height: Math.max(FLOOR_MIN_HEIGHT, bottom + FLOOR_BOTTOM) };
+}
+
+type AreaContext = {
+  members: MapDevice[];
+  positions: Map<number, Point>;
+  widths: DeviceWidths;
+  depth: ReadonlyMap<number, number>;
+  /** The switch an AP is drawn beside: its parent, when they share the area. */
+  parentOf: (device: MapDevice) => MapDevice | undefined;
+};
+
+/**
+ * Puts each AP of `members` that has a parent in the area beside it, on the floor's outer side, one under another.
+ * Returns the bottom of the lowest one (0 when there are none).
+ */
+function placeBeside({
+  members,
+  positions,
+  widths,
+  parentOf,
+  floorWidth,
+}: Pick<AreaContext, "members" | "positions" | "widths" | "parentOf"> & { floorWidth: number }): number {
+  const besideParent = new Map<number, number>();
+  let bottom = 0;
+  for (const device of members) {
+    const parent = parentOf(device);
+    const parentPosition = parent && positions.get(parent.id);
+    if (!parent || !parentPosition) continue;
+    const index = besideParent.get(parent.id) ?? 0;
+    besideParent.set(parent.id, index + 1);
+    const outerLeft = parentPosition.x + SWITCH_SIZE.width / 2 < floorWidth / 2;
+    const y = parentPosition.y + (SWITCH_SIZE.height - AP_SIZE.height) / 2 + index * (AP_SIZE.height + AP_SPACING);
+    // On the left it grows leftwards, so a long name keeps its distance from the switch.
+    const x = outerLeft
+      ? parentPosition.x - AP_GAP - deviceSize(device, widths).width
+      : parentPosition.x + deviceSize(parent, widths).width + AP_GAP;
+    positions.set(device.id, { x, y });
+    bottom = Math.max(bottom, y + AP_SIZE.height);
+  }
+  return bottom;
+}
+
+/**
+ * Stacks the floors like the building: a floor sits right on the floor above it (the nearest one higher up that shares
+ * some of its width), so a floor grows and shrinks with its devices and the ones below follow, and dropping a floor
+ * over two others puts it between them (by their middles, like a sorted list). A floor with none above stays where it
+ * was saved. An outside area only moves down when something above it would cover it.
+ */
+function settleBoxes({
+  areas,
+  saved,
+  sized,
+}: {
+  areas: MapArea[];
+  saved: ReadonlyMap<number, Box>;
+  sized: ReadonlyMap<number, Box>;
+}): Map<number, Box> {
+  const kinds = new Map(areas.map((area) => [area.id, area.kind]));
+  const middle = (id: number) => saved.get(id)!.y + saved.get(id)!.height / 2;
+  const order = [...saved.keys()].toSorted((a, b) => middle(a) - middle(b) || saved.get(a)!.x - saved.get(b)!.x);
+  const settled = new Map<number, Box>();
+  for (const id of order) {
+    const box = sized.get(id)!;
+    const isFloor = kinds.get(id) === "floor";
+    const above = [...settled]
+      .filter(
+        ([other, { x, width }]) =>
+          (!isFloor || kinds.get(other) === "floor") && x < box.x + box.width && x + width > box.x,
+      )
+      .at(-1)?.[1];
+    const y = !above ? box.y : isFloor ? above.y + above.height : Math.max(box.y, above.y + above.height);
+    settled.set(id, { ...box, y });
+  }
+  return settled;
 }
 
 /*===== Graph =====*/
@@ -275,7 +455,12 @@ export function buildMapGraph({
   const hidden = (device: MapDevice) => !filters.aps && device.kind === "ap";
   const drawn = own.filter((device) => isPlaced(device) && !isStubCore(device) && !hidden(device));
   const drawnIds = new Set(drawn.map((device) => device.id));
-  const { boxes, positions } = layOut({ areas, devices: drawn, widths });
+  const linkCounts = new Map<number, number>();
+  for (const link of snapshot.links) {
+    for (const id of [link.aDeviceId, link.bDeviceId])
+      if (id !== null) linkCounts.set(id, (linkCounts.get(id) ?? 0) + 1);
+  }
+  const { boxes, positions } = layOut({ areas, devices: drawn, widths, linkCounts });
 
   const absolute = (device: MapDevice): Point => {
     const position = positions.get(device.id)!;

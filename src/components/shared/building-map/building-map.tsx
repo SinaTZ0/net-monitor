@@ -46,7 +46,12 @@ export const DEVICE_DRAG_TYPE = "application/x-net-monitor-device";
 
 const NO_PLACEMENTS: Placements = new Map();
 
-export type BuildingMapProps = MapActions & {
+/** An area's box as arrange mode left it: moved, or made wider or narrower. */
+type AreaBox = { x: number; y: number; width: number; height: number };
+
+const NO_AREA_BOXES: ReadonlyMap<number, AreaBox> = new Map();
+
+export type BuildingMapProps = Omit<MapActions, "onResizeArea"> & {
   snapshot: MapSnapshot;
   filters: MapFilters;
   /** In edit mode, called with the whole layout after every move or resize. */
@@ -63,8 +68,9 @@ export type BuildingMapProps = MapActions & {
  * One building's React Flow canvas (PLAN.md 3.7). Browser only: render it inside `ClientOnly`, since React Flow
  * measures its nodes in the DOM. The canvas is left to right in every language, like the diagram it follows.
  *
- * New snapshots (every refetch) update the nodes' states in place. Outside edit mode they also move nodes to the saved
- * positions; in edit mode the positions being arranged are kept until the admin saves or cancels.
+ * The graph decides where everything is drawn, in edit mode too: a dropped device snaps into its floor's column, and a
+ * floor that grows pushes the ones below it down. So arrange mode keeps what the admin did (`placements` for devices,
+ * the moved and resized areas here) and lays the map out again from it, until they save or cancel.
  */
 export function BuildingMap(props: BuildingMapProps) {
   return (
@@ -103,11 +109,37 @@ export function BuildingMapCanvas({
     [],
   );
 
+  /*------ Moved Areas ------*/
+  // Each round of arranging starts from the saved boxes: a cancelled round's moves are forgotten.
+  const [areaBoxes, setAreaBoxes] = useState(NO_AREA_BOXES);
+  const [areaBoxesEditing, setAreaBoxesEditing] = useState(editing);
+  if (areaBoxesEditing !== editing) {
+    setAreaBoxesEditing(editing);
+    setAreaBoxes(NO_AREA_BOXES);
+  }
+  // Every area is kept where it is drawn, not only the moved one: the floors are ordered by where they are, and saved
+  // boxes from before the floors fitted their devices would sort them differently from what the admin sees.
+  const moveArea = useCallback(
+    (areaId: number, box: AreaBox) => {
+      const boxes = new Map<number, AreaBox>();
+      for (const node of getNodes()) {
+        if (node.type !== "floor") continue;
+        const width = node.width ?? node.measured?.width ?? 0;
+        const height = node.height ?? node.measured?.height ?? 0;
+        boxes.set(node.data.areaId, { ...node.position, width, height });
+      }
+      boxes.set(areaId, box);
+      setAreaBoxes(new Map([...boxes].map(([id, { x, y, width, height }]) => [id, rounded({ x, y, width, height })])));
+    },
+    [getNodes],
+  );
+
   /*------ Graph ------*/
-  // Arranging shows everything as it is: every access point, nothing faded, and the devices placed since the last save.
+  // Arranging shows everything as it is: every access point, nothing faded, and the devices and areas moved since the
+  // last save.
   const arranged = useMemo(
-    () => (editing && placements.size > 0 ? applyPlacements({ snapshot, placements }) : snapshot),
-    [snapshot, placements, editing],
+    () => (editing ? applyPlacements({ snapshot, placements, areaBoxes }) : snapshot),
+    [snapshot, placements, areaBoxes, editing],
   );
   const graph = useMemo(
     () =>
@@ -122,8 +154,8 @@ export function BuildingMapCanvas({
 
   /*------ New Snapshots ------*/
   useEffect(() => {
-    setNodes((current) => mergeNodes({ next: graph.nodes, current, keepPositions: editing }));
-  }, [graph, editing, setNodes]);
+    setNodes((current) => mergeNodes({ next: graph.nodes, current }));
+  }, [graph, setNodes]);
 
   /*------ Layout Out ------*/
   useEffect(() => {
@@ -155,6 +187,32 @@ export function BuildingMapCanvas({
     [getNodes],
   );
 
+  /**
+   * Places the moved devices. On a floor, where a device is drawn in its column is its place in line, so the other
+   * devices on the floors they land on are placed where they are drawn now: a saved position from before the floors
+   * stacked (or none) would otherwise sort them differently from what the admin sees and dropped between.
+   */
+  const placeMoved = (moved: [number, Placement][]) => {
+    if (!onPlace) return;
+    const movedIds = new Set(moved.map(([id]) => id));
+    const floors = new Map(
+      getNodes()
+        .filter((node) => node.type === "floor" && node.data.kind === "floor")
+        .map((node) => [node.id, node.width ?? node.measured?.width ?? 0]),
+    );
+    const landedOn = new Set(moved.map(([, placement]) => placement.areaId));
+    for (const node of getNodes()) {
+      if (node.type !== "device" || movedIds.has(node.data.device.id) || node.parentId === undefined) continue;
+      const floorWidth = floors.get(node.parentId);
+      const areaId = areaIdOf(node.parentId);
+      if (floorWidth === undefined || !landedOn.has(areaId)) continue;
+      const width = node.width ?? node.measured?.width ?? 0;
+      const half = node.position.x + width / 2 < floorWidth / 2 ? "south" : "north";
+      onPlace(node.data.device.id, { areaId, side: node.data.device.side ?? half, position: rounded(node.position) });
+    }
+    for (const [id, placement] of moved) onPlace(id, placement);
+  };
+
   const onDragOver = (event: DragEvent) => {
     if (!editing || !event.dataTransfer.types.includes(DEVICE_DRAG_TYPE)) return;
     event.preventDefault();
@@ -168,20 +226,21 @@ export function BuildingMapCanvas({
     // The box lands centred under the pointer.
     const size = deviceSize(device, widths);
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    onPlace(id, placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size));
+    placeMoved([[id, placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size)]]);
   };
   const onNodeDragStop = (_event: unknown, _node: MapNode, dragged: MapNode[]) => {
-    if (!onPlace) return;
+    const moved: [number, Placement][] = [];
     for (const node of dragged) {
-      if (node.type !== "device") continue;
-      const internal = getInternalNode(node.id);
-      if (!internal) continue;
       const size = {
         width: node.width ?? node.measured?.width ?? 0,
         height: node.height ?? node.measured?.height ?? 0,
       };
-      onPlace(node.data.device.id, placementAt(internal.internals.positionAbsolute, size));
+      if (node.type === "floor") moveArea(node.data.areaId, { ...node.position, ...size });
+      if (node.type !== "device") continue;
+      const internal = getInternalNode(node.id);
+      if (internal) moved.push([node.data.device.id, placementAt(internal.internals.positionAbsolute, size)]);
     }
+    if (moved.length > 0) placeMoved(moved);
   };
 
   /*------ Wall Screen ------*/
@@ -194,8 +253,8 @@ export function BuildingMapCanvas({
   }, [kiosk, fitView]);
 
   const actions = useMemo(
-    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea }),
-    [editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea],
+    () => ({ editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, onResizeArea: moveArea }),
+    [editing, onOpenDevice, onOpenBuilding, onOpenLink, onEditArea, moveArea],
   );
 
   return (
@@ -261,13 +320,25 @@ export function useShowDevice(): (deviceId: number) => void {
 }
 
 /*===== Helpers =====*/
-const rounded = ({ x, y }: { x: number; y: number }) => ({ x: Math.round(x), y: Math.round(y) });
+/** The same numbers, rounded: canvas units are saved whole. */
+const rounded = <T extends Record<string, number>>(values: T): T =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Math.round(value)])) as T;
 const areaIdOf = (nodeId: string) => Number(nodeId.slice("area-".length));
 
-/** The snapshot with arrange mode's placements in it: what the canvas draws until they are saved. */
-function applyPlacements({ snapshot, placements }: { snapshot: MapSnapshot; placements: Placements }): MapSnapshot {
+/** The snapshot with arrange mode's placements and moved areas in it: what the canvas draws until they are saved. */
+function applyPlacements({
+  snapshot,
+  placements,
+  areaBoxes,
+}: {
+  snapshot: MapSnapshot;
+  placements: Placements;
+  areaBoxes: ReadonlyMap<number, AreaBox>;
+}): MapSnapshot {
+  if (placements.size === 0 && areaBoxes.size === 0) return snapshot;
   return {
     ...snapshot,
+    areas: snapshot.areas.map((area) => ({ ...area, box: areaBoxes.get(area.id) ?? area.box })),
     devices: snapshot.devices.map((device) => {
       const placement = placements.get(device.id);
       return placement ? { ...device, ...placement } : device;
@@ -277,27 +348,15 @@ function applyPlacements({ snapshot, placements }: { snapshot: MapSnapshot; plac
 
 /**
  * The new nodes, keeping what React Flow measured on the old ones (so nothing flickers while it measures again) and
- * which are selected, and in edit mode where the floors and devices were dragged to. A device that moved to another
- * floor takes its new position: the old one was relative to the old floor. Stubs always follow the new graph: they hang
- * off their device, so they move with it anyway.
+ * which are selected. Positions and sizes are the graph's: what arrange mode moved is in it already (`applyPlacements`).
+ * A node being dragged keeps where the pointer has it, so a refetch mid-drag doesn't pull it back.
  */
-function mergeNodes({
-  next,
-  current,
-  keepPositions,
-}: {
-  next: MapNode[];
-  current: MapNode[];
-  keepPositions: boolean;
-}): MapNode[] {
+function mergeNodes({ next, current }: { next: MapNode[]; current: MapNode[] }): MapNode[] {
   const byId = new Map(current.map((node) => [node.id, node]));
   return next.map((node) => {
     const old = byId.get(node.id);
     if (!old) return node;
-    const kept =
-      keepPositions && node.type !== "stub" && old.parentId === node.parentId
-        ? { position: old.position, width: old.width, height: old.height }
-        : {};
+    const kept = old.dragging && old.parentId === node.parentId ? { position: old.position, dragging: true } : {};
     return { ...node, measured: old.measured, selected: old.selected, ...kept } as MapNode;
   });
 }
