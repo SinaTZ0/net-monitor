@@ -458,6 +458,27 @@ one template.
 <name>` gave it to. Not tested on a real switch yet: the first run is on s_111 from the data-center
   server.
 
+### 3.11 Terminal on a switch
+
+Built 2026-11-17 (the user's request: a right-click menu on a switch with "Open SSH" and "Open SSH with terminal
+monitor", and a ⋮ button on each switch, on the map and the devices page).
+
+- **Menu** (`src/components/shared/device-menu/`): admins only, on switches and cores. A right-click on the switch's
+  box or row opens it at the pointer, the ⋮ button below itself. A right-click while it is open, or with Shift, gives the
+  browser's own menu.
+- **Terminal**: in the browser (xterm.js), in a dock at the bottom of every page that keeps its terminals while the
+  admin moves between pages (`src/routes/site_layout/components/terminal-dock.tsx`). The server signs in and relays:
+  `terminal.open` streams the switch's output, `terminal.input` sends keys (its own rate limit), `terminal.resize` the
+  size. The SSH session lives as long as the stream. "With terminal monitor" types `terminal monitor` at the first
+  prompt.
+- **Account (for now)**: the monitor's own (`SWITCH_SSH_USER`, privilege 15), as the user chose. So the switch logs the
+  monitor's account and the syslog pipeline marks those logins and changes as the system's (never alerted). Each
+  terminal is therefore recorded as a `terminal_opened` event with the admin's name and address. Later: the admin's
+  own switch account, typed into the terminal.
+- **Limits**: 4 terminals per admin, 2 per switch (the 2960s have 5 vty lines, and the archive and setup sign in on
+  them too). The pinned host key is checked as the archive checks it. Sessions are in the app process's memory: an app
+  restart ends them.
+
 ---
 
 ## 4. Switch-side configuration

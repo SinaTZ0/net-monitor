@@ -22,3 +22,9 @@ export const base = implementer
   .use(traceProcedureMiddleware)
   .use(handleErrorsMiddleware)
   .use(rateLimitMiddleware(API_RATE_LIMIT));
+
+/*===== Unlimited Base =====*/
+// `base` without the general limit, for the one procedure called far more often than a page's: a terminal's keys
+// (`terminal.input`), a call per burst of typing. It must `.use()` a policy of its own first; the RPC handler counts it
+// under its own name too (`#/orpc/handler.server`).
+export const keystrokeBase = implementer.use(traceProcedureMiddleware).use(handleErrorsMiddleware);

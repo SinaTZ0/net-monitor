@@ -21,6 +21,9 @@ export type DeviceKind = (typeof DEVICE_KINDS)[number];
  */
 export const kindNeedsSetup = (kind: DeviceKind) => kind === "switch" || kind === "core";
 
+/** The Cisco switches (switches and cores): the ones an admin can open a terminal on (`terminal.open`). */
+export const kindHasTerminal = (kind: string) => kind === "switch" || kind === "core";
+
 /**
  * Where the add flow stopped for a switch (`device.setup_stage`): `kind` waits for an admin to confirm what it is,
  * `setup` for the monitor's lines, `check` for its first ping and SNMP answers.
@@ -86,6 +89,8 @@ export type LinkSide = (typeof LINK_SIDES)[number];
  * SSH sessions (PLAN.md 3.2). `config_unsaved` and `ssh_host_key_changed` come from the config archive's fetches. `daily_report` is the morning summary (`report.daily`), recorded as an event so it goes
  * out through the same rules and retries as the rest, and its absence shows the monitor itself is down.
  * `device_edited`: an admin changed a device's kind, address or upstream device in the app (`device.update`).
+ * `terminal_opened`: an admin opened a terminal on a switch in the app (`terminal.open`). It signs in with the monitor's
+ * own account, whose logins and changes are the system's and never alert, so this is the record of who it was.
  */
 export const EVENT_TYPES = [
   "login_success",
@@ -105,6 +110,7 @@ export const EVENT_TYPES = [
   "collector_stale",
   "daily_report",
   "device_edited",
+  "terminal_opened",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

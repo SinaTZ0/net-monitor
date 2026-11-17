@@ -75,6 +75,8 @@
   /* The building map fills the window below the top bar; its canvas takes what the tools leave, never under 24rem */
   --spacing-map-page: calc(100svh - var(--spacing-topbar));
   --spacing-map-canvas-min: 24rem;
+  /* The terminal dock at the bottom of the page (`TerminalDock`): room for about 20 lines, never half the window */
+  --spacing-terminal-dock: min(26rem, 45svh);
 }
 
 /* Under 600px the three largest styles drop one step. Overriding the variables here, instead of pairing breakpoint

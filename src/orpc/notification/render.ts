@@ -148,6 +148,9 @@ export function renderEvent({
     case "device_edited":
       lines.push(m.notify_device_edited({ device }, o), actor, ...deviceEditChanges(data, locale));
       break;
+    case "terminal_opened":
+      lines.push(m.notify_terminal_opened({ device }, o), actor);
+      break;
   }
 
   /*------ Footer ------*/

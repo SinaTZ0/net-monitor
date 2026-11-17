@@ -58,6 +58,8 @@ export const DEFAULT_RULES: Record<EventType, { enabled: boolean; throttleSecond
   daily_report: { enabled: true, throttleSeconds: 0 },
   // An admin's own change in the app, kept in the log; a channel can turn it on.
   device_edited: { enabled: false, throttleSeconds: 0 },
+  // An admin's terminal on a switch, kept in the log; a channel can turn it on.
+  terminal_opened: { enabled: false, throttleSeconds: 0 },
 };
 
 /**

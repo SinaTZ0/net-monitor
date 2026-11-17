@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DeviceEditSheet } from "#/components/shared/device-edit-sheet/device-edit-sheet";
+import { DeviceMenu, useDeviceMenu } from "#/components/shared/device-menu/device-menu";
 import { DEVICE_STATE_LOOK, DeviceStateBadge } from "#/components/shared/device-state/device-state";
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
@@ -34,7 +35,7 @@ import { useSearchText } from "#/hooks/use-search-text";
 import { DEVICE_KIND_LABEL, SETUP_SECTION_LABEL } from "#/lib/device-labels";
 import { formatDate, formatList, formatNumber } from "#/lib/locale";
 import { cn } from "#/lib/utils";
-import { DEVICE_STATES, kindNeedsSetup } from "#/lib/network-constants";
+import { DEVICE_STATES, kindHasTerminal, kindNeedsSetup } from "#/lib/network-constants";
 import type { DeviceState, SetupStage } from "#/lib/network-constants";
 import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
@@ -408,9 +409,15 @@ function DeviceTableRow({
   onEdit: (deviceId: number) => void;
 }) {
   const isSelected = selection?.selected.has(device.id) ?? false;
+  // Admins' switches have the device menu: its ⋮ button beside Edit, and a right-click anywhere on the row.
+  const menu = useDeviceMenu();
+  const hasMenu = selection !== null && kindHasTerminal(device.kind);
 
   return (
-    <tr className={cn("border-t align-top", isSelected && "bg-muted/50")}>
+    <tr
+      className={cn("border-t align-top", isSelected && "bg-muted/50")}
+      onContextMenu={hasMenu ? menu.onContextMenu : undefined}
+    >
       {/*------ Selection ------*/}
       {selection && (
         <td className="py-2.5 ps-4">
@@ -474,18 +481,21 @@ function DeviceTableRow({
         </td>
       )}
 
-      {/*------ Edit ------*/}
+      {/*------ Edit and Menu ------*/}
       {selection && (
         <td className="px-2 py-1.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={m.device_edit_title({ name: device.name })}
-            title={m.device_edit_open()}
-            onClick={() => onEdit(device.id)}
-          >
-            <PencilIcon />
-          </Button>
+          <div className="flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.device_edit_title({ name: device.name })}
+              title={m.device_edit_open()}
+              onClick={() => onEdit(device.id)}
+            >
+              <PencilIcon />
+            </Button>
+            {hasMenu && <DeviceMenu device={device} state={menu} />}
+          </div>
         </td>
       )}
     </tr>

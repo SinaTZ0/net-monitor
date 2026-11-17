@@ -8,6 +8,7 @@ import { SiteSidebar } from "#/components/shared/site-sidebar/site-sidebar";
 import { setReportedUser } from "#/lib/error-reporting.browser";
 import { readSidebarOpen } from "#/lib/sidebar-state";
 import { orpc } from "#/orpc/client";
+import { TerminalDock } from "#/routes/site_layout/components/terminal-dock";
 import { m } from "#/paraglide/messages";
 
 /*===== Route =====*/
@@ -60,6 +61,8 @@ function SiteLayout() {
         <main id="main" className="flex-1">
           <Outlet />
         </main>
+        {/* Terminals opened from a device's menu (admins only), kept open from page to page. */}
+        {viewer?.role === "admin" && <TerminalDock />}
       </SidebarInset>
     </SidebarProvider>
   );

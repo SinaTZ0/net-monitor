@@ -281,6 +281,8 @@ async function execCommand({
     return crlf("Building configuration...\n[OK]\n");
   }
   if (/^terminal (length|width) \d+$/.test(command)) return "";
+  // Sends the switch's log messages to this session on IOS; the simulation's go to syslog only.
+  if (command === "terminal monitor" || command === "terminal no monitor") return "";
   return INVALID;
 }
 
@@ -380,7 +382,21 @@ function runShell({
   };
 
   stream.on("data", (chunk: Buffer) => {
-    for (const char of chunk.toString("utf8")) {
+    // A person's terminal (`terminal.open`) sends arrow keys and the like as escape sequences: not part of a command.
+    // eslint-disable-next-line no-control-regex
+    for (const char of chunk.toString("utf8").replaceAll(/\x1b(?:\[[\d;]*[A-Za-z~]|O[A-Za-z])/g, "")) {
+      if (char === "\x7f" || char === "\b") {
+        if (pending === "") continue;
+        pending = pending.slice(0, -1);
+        stream.write("\b \b");
+        continue;
+      }
+      if (char === "\x03") {
+        // Ctrl+C drops the line typed so far.
+        pending = "";
+        void prompt().then((text) => stream.write(`\r\n${text}`));
+        continue;
+      }
       if (char === "\r" || char === "\n") {
         if (char === "\n" && pending === "" && !confirming) continue;
         const line = pending;

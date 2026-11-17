@@ -272,6 +272,46 @@ export async function openShell({
   return { run, prompt: () => lastPrompt, close };
 }
 
+/*===== Terminal =====*/
+// A person's terminal in the browser (`terminal.open`): a pty sized like the page's terminal, typed into as is.
+
+/** An open terminal on a switch: its pty channel, and the connection to end with it. */
+export type SwitchTerminal = { channel: ClientChannel; end: () => void };
+
+/**
+ * Signs in and opens a shell with a pty of the given size, for a person to type into. Unlike `openShell`, nothing is
+ * waited for or typed: the caller relays the bytes both ways.
+ *
+ * @throws {HostKeyMismatchError} When the switch offers another key than `hostKey`.
+ * @throws {ConfigFetchError} When the switch can't be reached, refuses the login, or refuses a shell.
+ */
+export async function openTerminal({
+  target,
+  credentials,
+  hostKey,
+  cols,
+  rows,
+}: {
+  target: SshTarget;
+  credentials: SshCredentials;
+  hostKey: string | null;
+  cols: number;
+  rows: number;
+}): Promise<SwitchTerminal> {
+  const { client } = await connect({ target, credentials, hostKey });
+  try {
+    const channel = await new Promise<ClientChannel>((resolve, reject) =>
+      client.shell({ term: "xterm", cols, rows }, (error, opened) =>
+        error ? reject(new ConfigFetchError(`the switch refused a shell: ${error.message}`)) : resolve(opened),
+      ),
+    );
+    return { channel, end: () => client.end() };
+  } catch (error) {
+    client.end();
+    throw error;
+  }
+}
+
 export type SwitchConfig = {
   running: string;
   /** Null when the account may not read it (below level 15) or the read failed: whether it's saved is then unknown. */

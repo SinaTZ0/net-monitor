@@ -8,8 +8,10 @@ import { useFitDevice, useMapActions } from "#/components/shared/building-map/ma
 import { PortHandle } from "#/components/shared/building-map/port-handle";
 import { UplinkCaps } from "#/components/shared/building-map/uplink-cap";
 import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
+import { DeviceMenu, useDeviceMenu } from "#/components/shared/device-menu/device-menu";
 import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { formatNumber } from "#/lib/locale";
+import { kindHasTerminal } from "#/lib/network-constants";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
@@ -61,7 +63,8 @@ function activityText(activity: DeviceNodeType["data"]["device"]["activity"]): s
 }
 
 export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeType>) {
-  const { editing, onOpenDevice, onDrawLink } = useMapActions();
+  const { editing, onOpenDevice, onDrawLink, deviceMenu } = useMapActions();
+  const menu = useDeviceMenu();
   const { device, ports, uplinks, dimmed } = data;
 
   /*------ Handles ------*/
@@ -112,6 +115,7 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
   }, [device.id, device.name, device.mgmtIp, width, fitDevice]);
 
   const isAp = device.kind === "ap";
+  const hasMenu = deviceMenu === true && kindHasTerminal(device.kind);
 
   const body = (
     <>
@@ -142,24 +146,42 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
     selected && "ring-2 ring-ring ring-offset-2 ring-offset-background",
   );
 
+  const label = [
+    m.map_device_label({
+      name: device.name,
+      state: DEVICE_STATE_LOOK[device.state].label(),
+    }),
+    activityText(device.activity),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
       {/* In edit mode the box is what you drag, so it opens nothing. */}
       {editing ? (
         <div className={cn(classes, "cursor-grab")}>{body}</div>
+      ) : hasMenu ? (
+        // Two buttons side by side in the box, since a button can't hold another: the device's, and its menu's.
+        <div className={cn(classes, "pe-1 hover:shadow-md")} onContextMenu={menu.onContextMenu}>
+          <button
+            type="button"
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-sm outline-none",
+              "focus-visible:outline-2 focus-visible:outline-ring",
+            )}
+            aria-label={label}
+            onClick={() => onOpenDevice(device.id)}
+          >
+            {body}
+          </button>
+          <DeviceMenu device={device} state={menu} triggerClassName="-ms-1.5 shrink-0" />
+        </div>
       ) : (
         <button
           type="button"
           className={cn(classes, "outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring")}
-          aria-label={[
-            m.map_device_label({
-              name: device.name,
-              state: DEVICE_STATE_LOOK[device.state].label(),
-            }),
-            activityText(device.activity),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          aria-label={label}
           onClick={() => onOpenDevice(device.id)}
         >
           {body}

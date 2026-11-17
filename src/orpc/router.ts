@@ -52,6 +52,7 @@ import {
 } from "#/orpc/notification/procedure";
 import { viewerProcedure } from "#/orpc/session/procedure";
 import { siteOriginProcedure } from "#/orpc/site/procedure";
+import { terminalInputProcedure, terminalOpenProcedure, terminalResizeProcedure } from "#/orpc/terminal/procedure";
 import {
   topologyAcceptProcedure,
   topologyDriftProcedure,
@@ -144,6 +145,11 @@ export const router = implementer.router({
   },
   site: {
     origin: siteOriginProcedure,
+  },
+  terminal: {
+    open: terminalOpenProcedure,
+    input: terminalInputProcedure,
+    resize: terminalResizeProcedure,
   },
   topology: {
     tree: topologyTreeProcedure,

@@ -18,6 +18,8 @@ export type MapActions = {
    * `network` icon). Without it, other devices have no handle.
    */
   onDrawLink?: (deviceId: number, toDeviceId: number) => void;
+  /** Out of edit mode, a switch's box has the device menu (`DeviceMenu`): its ⋮ button and right-click. Admins only. */
+  deviceMenu?: boolean;
   /** In edit mode, an area was resized: its new box, in canvas units. */
   onResizeArea?: (areaId: number, box: { x: number; y: number; width: number; height: number }) => void;
 };

@@ -9,6 +9,8 @@ import type { RequestTrace } from "#/lib/trace.server";
 const log = createLogger("http");
 
 /*===== Request Log =====*/
+const QUIET_PATHS: ReadonlySet<string> = new Set(["/healthz", "/rpc/terminal/input"]);
+
 /**
  * Logs one line per request, with its time per kind of work (procedures, queries, …). A slow request
  * is also reported to the error tracker with the timeline of its slowest spans, which shows where the time went.
@@ -29,8 +31,9 @@ export function logRequest({
   const ms = Math.round(performance.now() - trace.start);
   const slow = ms >= env.LOG_SLOW_REQUEST_MS;
   const failed = status >= 500;
-  // Docker and uptime monitors poll every few seconds; a healthy probe is noise.
-  if (request.path === "/healthz" && !slow && !failed) return;
+  // Docker and uptime monitors poll every few seconds; a healthy probe is noise. So is a terminal's every key
+  // (`terminal.input`): its opening is logged and recorded as an event.
+  if (QUIET_PATHS.has(request.path) && !slow && !failed) return;
 
   const timing = traceTotals(trace);
   const breakdown = Object.entries(timing)

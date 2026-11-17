@@ -7,6 +7,7 @@ import type { RateLimitPolicy } from "#/lib/rate-limit.server";
 import { ERROR_STATUS_MAP } from "#/orpc/errors";
 import { assertWithinRateLimit } from "#/orpc/middleware/rate-limit/rate-limit.middleware";
 import { router } from "#/orpc/router";
+import { KEYSTROKE_RATE_LIMIT } from "#/orpc/terminal/procedure";
 
 const log = createLogger("orpc");
 
@@ -17,6 +18,12 @@ const log = createLogger("orpc");
 // Its own counter, with the numbers of the policy the procedures apply (`#/orpc/implementer.server`). That one also
 // counts the calls loaders make through the server client; sharing a counter would count every browser call twice.
 const RPC_RATE_LIMIT: RateLimitPolicy = { name: "rpc", limit: 300, windowMs: 60_000 };
+
+/**
+ * A terminal's keys (`terminal.input`) are a call per burst of typing, one at a time, so fast typing alone would use
+ * the general limit up. They are counted apart, with the numbers of the procedure's own policy (`KEYSTROKE_RATE_LIMIT`).
+ */
+const KEYSTROKE_PATH = "/rpc/terminal/input";
 
 /**
  * Refuses a request another site made. Browsers send `Origin` with every POST, and the session cookie is
@@ -50,7 +57,15 @@ function isMalformedBody(err: unknown): boolean {
 }
 
 /*===== RPC Handler =====*/
-function createHandler({ maxBodySize, rateLimit }: { maxBodySize: number; rateLimit: RateLimitPolicy }) {
+function createHandler({
+  maxBodySize,
+  rateLimit,
+  keystrokeRateLimit,
+}: {
+  maxBodySize: number;
+  rateLimit: RateLimitPolicy;
+  keystrokeRateLimit: RateLimitPolicy;
+}) {
   return new RPCHandler(router, {
     errorStatusMap: { ...COMMON_ERROR_STATUS_MAP, ...ERROR_STATUS_MAP },
     // Rejects a larger body with `PAYLOAD_TOO_LARGE`, also when it is sent without a `Content-Length`.
@@ -69,9 +84,10 @@ function createHandler({ maxBodySize, rateLimit }: { maxBodySize: number; rateLi
         if (typeof errorId !== "string") log.error({ err }, "handler error");
       }),
       // After `onError`, so a refusal is logged like any other client error.
-      ({ context, next }) => {
+      ({ request, context, next }) => {
         assertSameOrigin(context.headers);
-        assertWithinRateLimit({ headers: context.headers, policy: rateLimit });
+        const keystroke = new URL(String(request.url), "http://rpc").pathname === KEYSTROKE_PATH;
+        assertWithinRateLimit({ headers: context.headers, policy: keystroke ? keystrokeRateLimit : rateLimit });
         return next();
       },
     ],
@@ -85,4 +101,8 @@ function createHandler({ maxBodySize, rateLimit }: { maxBodySize: number; rateLi
  * cookies. Before a body is read, the request must come from this site and be within the rate limit, and the body is
  * capped at 1 MB.
  */
-export const rpcHandler = createHandler({ maxBodySize: MAX_BODY_BYTES, rateLimit: RPC_RATE_LIMIT });
+export const rpcHandler = createHandler({
+  maxBodySize: MAX_BODY_BYTES,
+  rateLimit: RPC_RATE_LIMIT,
+  keystrokeRateLimit: { ...KEYSTROKE_RATE_LIMIT, name: "rpc-keystroke" },
+});

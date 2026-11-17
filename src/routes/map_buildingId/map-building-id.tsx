@@ -186,6 +186,7 @@ function BuildingMapPage() {
                     onOpenLink={openLink}
                     onEditArea={editArea}
                     onDrawLink={drawLink}
+                    deviceMenu={viewer.role === "admin"}
                     onLayoutChange={setLayout}
                     placements={placements}
                     onPlace={placeDevice}
