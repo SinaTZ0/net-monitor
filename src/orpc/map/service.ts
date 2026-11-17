@@ -1,6 +1,8 @@
 import type { Database } from "#/db/client.server";
 import type { DeviceState } from "#/lib/network-constants";
 import type { Campus, MapSnapshot, SavePositionsInput, StateCounts } from "#/orpc/map/contract";
+import { linkState } from "#/orpc/map/link-state";
+import type { LinkPortReading } from "#/orpc/map/link-state";
 import { toMapArea, toMapDevice, toMapLink } from "#/orpc/map/mapper";
 import {
   clearDevicePositions,
@@ -10,6 +12,7 @@ import {
   findBuildings,
   findDevicesByIds,
   findInterBuildingLinks,
+  findLinkPorts,
   findLinksOf,
   findRecentActivity,
   updateAreaBox,
@@ -90,11 +93,16 @@ export async function readMapSnapshot({
   const foreignIds = [
     ...new Set(links.flatMap((row) => [row.aDeviceId, row.bDeviceId]).filter((id) => id !== null && !ids.has(id))),
   ] as number[];
-  const [foreign, traffic, activity] = await Promise.all([
+  const linkIds = links.map((row) => row.id);
+  const [foreign, traffic, ports, activity] = await Promise.all([
     foreignIds.length > 0 ? findDevicesByIds({ db, ids: foreignIds }) : [],
-    readLatestLinkTraffic({ db, linkIds: links.map((row) => row.id) }),
+    readLatestLinkTraffic({ db, linkIds }),
+    findLinkPorts({ db, linkIds }),
     findRecentActivity({ db, deviceIds: [...ids], since: new Date(Date.now() - ACTIVITY_WINDOW_MS) }),
   ]);
+
+  const portsOf = new Map<number, LinkPortReading[]>();
+  for (const { linkId, ...reading } of ports) portsOf.set(linkId, [...(portsOf.get(linkId) ?? []), reading]);
 
   return {
     kind: "success",
@@ -103,7 +111,9 @@ export async function readMapSnapshot({
       buildings,
       areas: areas.map(toMapArea),
       devices: [...devices, ...foreign].map((row) => toMapDevice(row, activity.get(row.id))),
-      links: links.map((row) => toMapLink({ ...row, traffic: traffic.get(row.id) ?? null })),
+      links: links.map((row) =>
+        toMapLink({ ...row, traffic: traffic.get(row.id) ?? null, ...linkState(portsOf.get(row.id) ?? []) }),
+      ),
     },
   };
 }

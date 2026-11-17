@@ -28,7 +28,10 @@ export function linkDirections({
 }
 
 /*------ Utilisation ------*/
-/** How full a link is, by its busier direction (PLAN.md 3.7: under 30% green, under 70% amber, else red). */
+/**
+ * How full a link is (PLAN.md 3.7: under 50% green, under 75% amber, else red). A line takes its busier direction's
+ * level; each rate on its label takes its own.
+ */
 export const UTILISATION_LEVELS = ["low", "medium", "high"] as const;
 export type UtilisationLevel = (typeof UTILISATION_LEVELS)[number];
 
@@ -37,8 +40,8 @@ export function utilisation({ bps, speedMbps }: { bps: number; speedMbps: number
 }
 
 export function utilisationLevel(share: number): UtilisationLevel {
-  if (share < 0.3) return "low";
-  if (share < 0.7) return "medium";
+  if (share < 0.5) return "low";
+  if (share < 0.75) return "medium";
   return "high";
 }
 

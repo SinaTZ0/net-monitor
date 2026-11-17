@@ -276,8 +276,10 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
   placed on the left or right as in the diagram, labelled with the port number.
 - `ApNode`: compact, ping state only.
 - `CoreNode`: a single box collecting all "core NN" ports (or a real switch, if the core is added).
-- `TrafficEdge`: stroke width on a log scale of bps, colour by utilisation of link speed (<30% green, <70% amber,
-  ≥70% red), red dashed when the link is down, label `↓120M ↑30M`, tooltip with a sparkline of the last hour.
+- `TrafficEdge`: stroke width on a log scale of bps, colour by utilisation of link speed (<50% green, <75% amber,
+  ≥75% red, by the busier direction); purple dashed with "down since" when a port on it was up before and isn't now
+  (`interface.last_up_at`), grey dashed when it was never connected or an end is down or unreachable; label
+  `↓120M │ ↑30M` with each rate amber or red by its own share, tooltip with a sparkline of the last hour.
 - Click a node → side `Sheet` (template primitive) with a summary and a link to the device page. Click an edge → traffic
   chart for that link.
 - **Edit mode** (admin): drag nodes and groups, save positions. v1 edits links in the settings table. Drawing links

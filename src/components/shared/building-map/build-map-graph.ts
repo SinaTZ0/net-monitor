@@ -51,8 +51,11 @@ export type PortHandle = { id: string; label: string; side: Side; offset: number
 
 export type FloorNodeData = { areaId: number; name: string; kind: AreaKind };
 
-/** How a link looks: how full it is, no traffic known, or an end in trouble (red and dashed). */
-export type LinkLevel = "low" | "medium" | "high" | "idle" | "problem";
+/**
+ * How a link looks: how full it is, no traffic known, `down` (purple and dashed: it was up and isn't now), or `unknown`
+ * (grey and dashed: never connected, or an end in trouble so nothing says how the link is).
+ */
+export type LinkLevel = "low" | "medium" | "high" | "idle" | "down" | "unknown";
 
 /** A switch's link to a core, drawn as a cap on the switch's top edge instead of a line. */
 export type UplinkTag = {
@@ -88,8 +91,8 @@ export type MapNode = FloorNode | DeviceNode | StubNode | SlotNode;
 
 export type LinkEdgeData = {
   link: MapLink;
-  /** An end is down, unreachable or degraded: the line is red and dashed, and shows no traffic. */
-  problem: boolean;
+  /** `down` and `unknown` lines show no traffic: `down` says since when instead. */
+  level: LinkLevel;
   /** `s_413 Gi0/23 – core Gi1/0/19`: the link for screen readers and its tooltip. */
   name: string;
   /**
@@ -120,14 +123,23 @@ function strokeWidth(bps: number): number {
   return 1.5 + 4.5 * Math.min(1, decades / 4);
 }
 
-/** A link's look: a problem, how full it is, or no traffic known. */
-function linkLevel(link: MapLink, problem: boolean): LinkLevel {
-  if (problem) return "problem";
+/**
+ * A link's look. Its own ports come first: a link that went down is `down` whatever its switches' states (a switch
+ * that lost power takes its link down with it). Otherwise an end in trouble, or a port never connected, leaves it
+ * `unknown`; else how full it is.
+ */
+function linkLevel(link: MapLink, endInTrouble: boolean): LinkLevel {
+  if (link.state === "down") return "down";
+  if (endInTrouble || link.state === "not-connected") return "unknown";
   const share =
     link.traffic &&
     utilisation({ bps: Math.max(link.traffic.downBps, link.traffic.upBps), speedMbps: link.traffic.speedMbps });
   return share == null ? "idle" : utilisationLevel(share);
 }
+
+/** Whether a line at `level` shows its traffic: not when it's down or nothing says how it is. */
+export const hasTraffic = (level: LinkLevel) => level !== "down" && level !== "unknown";
+
 type Box = Point & { width: number; height: number };
 
 export const deviceNodeId = (id: number) => `device-${id}`;
@@ -530,7 +542,10 @@ export function buildMapGraph({
   for (const link of snapshot.links) {
     const devices = { a: deviceOf(link.aDeviceId), b: deviceOf(link.bDeviceId) };
     if ([devices.a, devices.b].some((device) => device && hidden(device))) continue;
-    const problem = [devices.a, devices.b].some((device) => device && isProblem(device.state));
+    const level = linkLevel(
+      link,
+      [devices.a, devices.b].some((device) => device && isProblem(device.state)),
+    );
     const aName = devices.a?.name ?? "?";
     const bName = devices.b?.name ?? link.bLabel ?? "?";
     const name = `${aName} ${link.aPort} – ${bName} ${link.bPort ?? ""}`.trim();
@@ -547,7 +562,7 @@ export function buildMapGraph({
         port: portLabel(switchEnd === "a" ? link.aPort : link.bPort, link.members?.[switchEnd]),
         core: devices[coreEnd]!,
         corePort: portLabel(coreEnd === "a" ? link.aPort : link.bPort, link.members?.[coreEnd]),
-        level: linkLevel(link, problem),
+        level,
         name,
       };
       uplinks.set(self.id, [...(uplinks.get(self.id) ?? []), tag]);
@@ -614,10 +629,11 @@ export function buildMapGraph({
       target: nodeIds.b,
       targetHandle: handle("b"),
       type: "traffic",
-      data: { link, problem, name, labelAt },
-      className: `map-edge-${linkLevel(link, problem)}`,
+      data: { link, level, name, labelAt },
+      className: `map-edge-${level}`,
       style: {
-        strokeWidth: !problem && link.traffic ? strokeWidth(Math.max(link.traffic.downBps, link.traffic.upBps)) : 1.5,
+        strokeWidth:
+          hasTraffic(level) && link.traffic ? strokeWidth(Math.max(link.traffic.downBps, link.traffic.upBps)) : 1.5,
       },
       focusable: false,
     });

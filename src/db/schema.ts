@@ -217,6 +217,11 @@ export const networkInterface = pgTable(
     speedMbps: integer("speed_mbps"),
     /** `ifOperStatus` as its name (`up`, `down`, `notPresent`, ...). */
     operStatus: text("oper_status"),
+    /**
+     * The last poll that read the port `up`; null if none ever did. A link's port that is down now and has a time here
+     * went down (purple on the map, "down since" this); one with none was never connected.
+     */
+    lastUpAt: timestamptz("last_up_at"),
     lastSeenAt: timestamptz("last_seen_at").notNull().defaultNow(),
   },
   (table) => [

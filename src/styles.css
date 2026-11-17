@@ -303,13 +303,14 @@
 
 /*===== Building Map =====*/
 
-/* The links' colours by kind, from the draw.io diagram: blue between switches, orange to the core, purple to an AP.
-   React Flow's own colours follow the theme's tokens. */
+/* The links' colours by state (PLAN.md 3.7). React Flow's own colours follow the theme's tokens. */
 :root {
-  /* A link's utilisation (PLAN.md 3.7): under 30%, under 70%, above. Status colours, never used for series. */
+  /* A link's utilisation: under 50%, under 75%, above. Status colours, never used for series. */
   --map-traffic-low: #15803d;
   --map-traffic-medium: #d97706;
   --map-traffic-high: #dc2626;
+  /* A link that was up and went down: its own hue, as red already means "full". */
+  --map-link-down: #9333ea;
   /* Traffic chart series: categorical slots 1 and 2, validated for colour-blind separation on both surfaces. */
   --chart-series-1: #2a78d6;
   --chart-series-2: #eb6834;
@@ -318,6 +319,7 @@
   --map-traffic-low: #4ade80;
   --map-traffic-medium: #fbbf24;
   --map-traffic-high: #f87171;
+  --map-link-down: #c084fc;
   --chart-series-1: #3987e5;
   --chart-series-2: #d95926;
 }
@@ -361,9 +363,14 @@
 .map-edge-idle .react-flow__edge-path {
   stroke: var(--muted-foreground);
 }
-/* A link with an end down, unreachable or degraded: red and dashed, so it doesn't rely on colour alone. */
-.map-edge-problem .react-flow__edge-path {
-  stroke: var(--destructive);
+/* Dashed, so neither relies on colour alone. A link that went down: purple. One never connected, or with an end down,
+   unreachable or degraded so nothing says how the link is: grey. */
+.map-edge-down .react-flow__edge-path {
+  stroke: var(--map-link-down);
+  stroke-dasharray: 6 4;
+}
+.map-edge-unknown .react-flow__edge-path {
+  stroke: var(--muted-foreground);
   stroke-dasharray: 6 4;
 }
 
@@ -380,8 +387,11 @@
 .map-uplink[data-level="high"] {
   --uplink: var(--map-traffic-high);
 }
-.map-uplink[data-level="problem"] {
-  --uplink: var(--destructive);
+.map-uplink[data-level="down"] {
+  --uplink: var(--map-link-down);
+  border-style: dashed;
+}
+.map-uplink[data-level="unknown"] {
   border-style: dashed;
 }
 

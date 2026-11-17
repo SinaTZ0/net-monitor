@@ -1,0 +1,1 @@
+ALTER TABLE "interface" ADD COLUMN "last_up_at" timestamp with time zone;

@@ -14,7 +14,8 @@ const LINES = [
   { label: m.map_legend_medium, className: "border-(--map-traffic-medium)" },
   { label: m.map_legend_high, className: "border-(--map-traffic-high)" },
   { label: m.map_legend_idle, className: "border-muted-foreground" },
-  { label: m.map_legend_problem, className: "border-dashed border-destructive" },
+  { label: m.map_legend_down, className: "border-dashed border-(--map-link-down)" },
+  { label: m.map_legend_unknown, className: "border-dashed border-muted-foreground" },
 ];
 
 export function MapLegend() {

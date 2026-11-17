@@ -1,7 +1,14 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { AREA_KINDS, DEVICE_KINDS, DEVICE_SIDES, DEVICE_STATES, LINK_KINDS } from "#/lib/network-constants";
+import {
+  AREA_KINDS,
+  DEVICE_KINDS,
+  DEVICE_SIDES,
+  DEVICE_STATES,
+  LINK_KINDS,
+  LINK_STATES,
+} from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 
@@ -108,6 +115,9 @@ const mapLinkSchema = z.object({
   kind: z.enum(LINK_KINDS),
   members: z.object({ a: z.array(z.string()), b: z.array(z.string()) }).nullable(),
   traffic: linkTrafficSchema,
+  state: z.enum(LINK_STATES),
+  /** When a `down` link was last seen up, to within a fast poll; null in every other state. */
+  downSince: z.date().nullable(),
 });
 
 export type MapLink = z.infer<typeof mapLinkSchema>;

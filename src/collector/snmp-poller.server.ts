@@ -144,6 +144,7 @@ export function createSnmpPoller({
       const ifName = asText(name);
       if (!ifName) return [];
       const status = asNumber(statuses.get(index));
+      const operStatus = status === null ? null : (OPER_STATUS[status] ?? String(status));
       return [
         {
           deviceId: entry.id,
@@ -151,7 +152,8 @@ export function createSnmpPoller({
           ifName,
           ifAlias: asText(aliases.get(index)) ?? "",
           speedMbps: asNumber(speeds.get(index)),
-          operStatus: status === null ? null : (OPER_STATUS[status] ?? String(status)),
+          operStatus,
+          lastUpAt: operStatus === "up" ? now : null,
           lastSeenAt: now,
         },
       ];
@@ -180,6 +182,8 @@ export function createSnmpPoller({
             ifAlias: sql`excluded.if_alias`,
             speedMbps: sql`excluded.speed_mbps`,
             operStatus: sql`excluded.oper_status`,
+            // A port that isn't up now keeps the time it last was.
+            lastUpAt: sql`coalesce(excluded.last_up_at, ${networkInterface.lastUpAt})`,
             lastSeenAt: sql`excluded.last_seen_at`,
           },
         })
@@ -224,6 +228,8 @@ export function createSnmpPoller({
   type DeviceResult = {
     samples: (typeof trafficSample.$inferInsert)[];
     statusChanges: { id: number; operStatus: string }[];
+    /** The ports read `up` this round: their `last_up_at` moves to now. */
+    upIds: number[];
     discarded: DiscardReason[];
     uptime: number | null;
   };
@@ -248,7 +254,7 @@ export function createSnmpPoller({
     const read = (column: string, port: KnownInterface): SnmpValue | undefined =>
       values.get(`${column}.${port.ifIndex}`);
 
-    const result: DeviceResult = { samples: [], statusChanges: [], discarded: [], uptime };
+    const result: DeviceResult = { samples: [], statusChanges: [], upIds: [], discarded: [], uptime };
     for (const port of ports) {
       const inOctets = asBigInt(read(OID.ifHCInOctets, port));
       const outOctets = asBigInt(read(OID.ifHCOutOctets, port));
@@ -258,6 +264,7 @@ export function createSnmpPoller({
         result.statusChanges.push({ id: port.id, operStatus });
         port.operStatus = operStatus;
       }
+      if (operStatus === "up") result.upIds.push(port.id);
       // A port without 64-bit counters (a VLAN interface on some IOS versions) has no traffic to show.
       if (inOctets === null || outOctets === null) continue;
 
@@ -333,8 +340,12 @@ export function createSnmpPoller({
     /*------ Write ------*/
     const now = new Date();
     const samples = results.flatMap(({ result }) => result.samples);
+    const upIds = results.flatMap(({ result }) => result.upIds);
     await db.transaction(async (tx) => {
       if (samples.length > 0) await tx.insert(trafficSample).values(samples).onConflictDoNothing();
+      if (upIds.length > 0) {
+        await tx.update(networkInterface).set({ lastUpAt: now }).where(inArray(networkInterface.id, upIds));
+      }
       for (const { result } of results) {
         for (const change of result.statusChanges) {
           await tx

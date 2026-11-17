@@ -4,16 +4,17 @@ import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/primitive/tooltip/tooltip";
 import type { UplinkTag } from "#/components/shared/building-map/build-map-graph";
 import { useMapActions } from "#/components/shared/building-map/map-actions";
-import { LinkTooltip } from "#/components/shared/building-map/traffic-edge";
-import { formatBitRateShort } from "#/lib/traffic";
+import { hasTraffic } from "#/components/shared/building-map/build-map-graph";
+import { DownSince, LinkTooltip, TrafficRates } from "#/components/shared/building-map/traffic-edge";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
 /*===== Uplink Caps =====*/
 // A switch's links to a core, as caps on its top edge instead of lines: every switch has one, and a line to a core
 // box (or across to the other building, where the core may be) would cross the whole map. Each cap reads
-// `↑ 24 │ core 15 │ ↓12M ↑3M`: this switch's port, the core's, and the traffic now. Its border is coloured like a
-// line would be (`.map-uplink` in src/styles.css), red and dashed when an end is in trouble. A click opens the link's
+// `↑ 24 │ core 15 │ ↓12M │ ↑3M`: this switch's port, the core's, and the traffic now. Its border is coloured like a
+// line would be (`.map-uplink` in src/styles.css): purple and dashed when the link went down, with "down since" in place
+// of the traffic, grey and dashed when nothing says how it is. A click opens the link's
 // chart, as a line's label does.
 
 export function UplinkCaps({ uplinks, dimmed }: { uplinks: UplinkTag[]; dimmed: boolean }) {
@@ -31,7 +32,8 @@ export function UplinkCaps({ uplinks, dimmed }: { uplinks: UplinkTag[]; dimmed: 
 function UplinkCap({ uplink }: { uplink: UplinkTag }) {
   const { editing, onOpenLink } = useMapActions();
   const [hovered, setHovered] = useState(false);
-  const traffic = uplink.level === "problem" ? null : uplink.link.traffic;
+  const traffic = hasTraffic(uplink.level) ? uplink.link.traffic : null;
+  const downSince = uplink.level === "down" ? uplink.link.downSince : null;
 
   const body = (
     <>
@@ -50,12 +52,12 @@ function UplinkCap({ uplink }: { uplink: UplinkTag }) {
           </bdi>
         </span>
       </span>
-      {traffic && (
+      {(traffic || downSince) && (
         <span
           aria-hidden
           className="flex items-center border-s border-(--uplink)/40 px-1.5 font-mono text-map-label text-muted-foreground"
         >
-          ↓{formatBitRateShort(traffic.downBps)} ↑{formatBitRateShort(traffic.upBps)}
+          {downSince ? <DownSince since={downSince} /> : traffic && <TrafficRates traffic={traffic} />}
         </span>
       )}
     </>
@@ -93,8 +95,14 @@ function UplinkCap({ uplink }: { uplink: UplinkTag }) {
         {body}
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-none flex-col items-start">
-        {traffic ? (
-          <LinkTooltip linkId={uplink.link.id} name={uplink.name} traffic={traffic} enabled={hovered} />
+        {traffic || downSince ? (
+          <LinkTooltip
+            linkId={uplink.link.id}
+            name={uplink.name}
+            traffic={traffic}
+            downSince={downSince}
+            enabled={hovered}
+          />
         ) : (
           <span dir="ltr" className="font-medium">
             {uplink.name}

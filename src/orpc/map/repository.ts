@@ -124,6 +124,46 @@ export function findLinksOf({ db, deviceIds }: { db: Database; deviceIds: number
     .orderBy(asc(link.id));
 }
 
+/*===== Link Ports =====*/
+/** A link end's port status counts only while its switch answers SNMP: three fast polls, as for traffic. */
+const FRESH_PORT_SECONDS = 90;
+
+/**
+ * Every end of `linkIds` that has a port on a polled switch: the port's status, the last time it was up, and whether
+ * the switch answered SNMP lately (otherwise the status is from before it stopped).
+ */
+export async function findLinkPorts({ db, linkIds }: { db: Database; linkIds: number[] }) {
+  if (linkIds.length === 0) return [];
+  const result = await db.execute<{
+    link_id: number;
+    oper_status: string | null;
+    last_up_at: string | null;
+    fresh: boolean;
+  }>(sql`
+    select l.id as link_id, i.oper_status, i.last_up_at,
+      coalesce(s.last_snmp_at > now() - make_interval(secs => ${FRESH_PORT_SECONDS}), false) as fresh
+    from link l
+    cross join lateral (values (l.a_device_id, l.a_port), (l.b_device_id, l.b_port)) e(device_id, port)
+    join lateral (
+      -- After a reload a port's name can sit on two ifIndexes; the one discovery saw last is the port now.
+      select oper_status, last_up_at from interface
+      where device_id = e.device_id and if_name = e.port
+      order by last_seen_at desc limit 1
+    ) i on true
+    join device_status s on s.device_id = e.device_id
+    where l.id in (${sql.join(
+      linkIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})
+  `);
+  return result.rows.map((row) => ({
+    linkId: row.link_id,
+    operStatus: row.oper_status,
+    lastUpAt: row.last_up_at === null ? null : new Date(row.last_up_at),
+    fresh: row.fresh,
+  }));
+}
+
 /*===== Activity =====*/
 /**
  * Per device, the logins, failed logins (counting each folded attempt) and configuration changes since `since`, left

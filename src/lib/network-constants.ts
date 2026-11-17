@@ -37,6 +37,13 @@ export type DeviceState = (typeof DEVICE_STATES)[number];
 export const LINK_KINDS = ["uplink", "chain", "ap"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
+/**
+ * A link's own state, from its ports (PLAN.md 3.7). `down`: a port on it was up before and isn't now. `not-connected`:
+ * its port has never been up (planned, or nothing plugged in yet). `unknown`: no switch on it has answered SNMP lately.
+ */
+export const LINK_STATES = ["up", "down", "not-connected", "unknown"] as const;
+export type LinkState = (typeof LINK_STATES)[number];
+
 /** Which end of a link its traffic is read from (PLAN.md 3.4): normally the polled switch end. */
 export const LINK_SIDES = ["a", "b"] as const;
 export type LinkSide = (typeof LINK_SIDES)[number];
