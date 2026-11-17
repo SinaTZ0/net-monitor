@@ -3,15 +3,8 @@ import { z } from "zod";
 import { addressRangeSchema } from "#/orpc/device/validation";
 
 /*===== Range Form =====*/
-// The API's own range rules (`validation.ts`), so a mistake shows next to its field before anything is tried. The
-// choices are ids as text, `""` for none: what a select holds.
-export const rangeFormSchema = z.object({
-  from: z.string(),
-  to: z.string(),
-  buildingId: z.string(),
-  areaId: z.string(),
-  parentDeviceId: z.string(),
-});
+// The API's own range rules (`validation.ts`), so a mistake shows next to its field before anything is tried.
+export const rangeFormSchema = z.object({ from: z.string(), to: z.string() });
 
 export type RangeFormValues = z.infer<typeof rangeFormSchema>;
 

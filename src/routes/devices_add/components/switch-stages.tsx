@@ -88,7 +88,7 @@ function SetupStage({
           <Button
             variant="highlight"
             disabled={next.isPending}
-            onClick={() => next.mutate({ deviceId: device.id, stage: "check" })}
+            onClick={() => next.mutate({ deviceIds: [device.id], stage: "check" })}
           >
             {next.isPending && <Spinner data-icon="inline-start" />}
             {m.add_setup_next()}
@@ -99,7 +99,7 @@ function SetupStage({
           <Button
             variant="ghost"
             disabled={next.isPending}
-            onClick={() => next.mutate({ deviceId: device.id, stage: "check" })}
+            onClick={() => next.mutate({ deviceIds: [device.id], stage: "check" })}
           >
             {m.add_setup_skip()}
           </Button>

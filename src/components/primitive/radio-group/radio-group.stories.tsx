@@ -27,6 +27,12 @@ export const Playground: Story = {
   ),
 };
 
+/** A few short choices on one line: a choice inside a table's row. */
+export const Inline: Story = {
+  args: { layout: "inline", defaultValue: "switch" },
+  render: Playground.render,
+};
+
 /** Small square choices: an icon over a word. */
 export const Tiles: Story = {
   args: { layout: "tiles", defaultValue: "printer" },

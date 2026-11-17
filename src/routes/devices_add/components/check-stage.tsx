@@ -64,7 +64,7 @@ export function CheckStage({ device }: { device: { id: number; name: string } })
             <Button
               variant={waiting ? "outline" : "highlight"}
               disabled={finish.isPending}
-              onClick={() => finish.mutate({ deviceId: device.id, stage: "done" })}
+              onClick={() => finish.mutate({ deviceIds: [device.id], stage: "done" })}
             >
               {finish.isPending && <Spinner data-icon="inline-start" />}
               {m.add_check_done()}

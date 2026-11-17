@@ -13,6 +13,7 @@ import { m } from "#/paraglide/messages";
 // Each switch goes through the single setup's steps (`setup.prepare`, `setup.run`, `setup.save`), and the page holds
 // where each one is. Reading changes nothing on a switch, so all are read at once, a few at a time. Applying changes
 // them, so it goes one switch at a time: a mistake shows on the first, and Stop ends the run after the switch in hand.
+// Used by the group setup page and the add flow's range of switches.
 
 /** Switches read at once: each is an SSH session and a backup. */
 const READS_AT_ONCE = 3;
@@ -44,13 +45,27 @@ export const isApplicable = (entry: Entry) =>
 /** Set up, and not saved yet: what Save goes through. */
 export const isSaveable = (entry: Entry) => finishedDone(entry) && entry.saving?.status !== "saved";
 
-export function useGroupSetup({ deviceIds, enabled }: { deviceIds: number[]; enabled: boolean }) {
+/**
+ * @param onApplied Called after each switch's apply ends, with whether it was set up: the add flow moves it on to its
+ * check stage at once, so leaving the page keeps it where it is.
+ */
+export function useGroupSetup({
+  deviceIds,
+  enabled,
+  onApplied,
+}: {
+  deviceIds: number[];
+  enabled: boolean;
+  onApplied?: (deviceId: number, done: boolean) => Promise<void> | void;
+}) {
   const queryClient = useQueryClient();
   const [clock, setClock] = useState(true);
   const [entries, setEntries] = useState<Record<number, Entry>>(() =>
     Object.fromEntries(deviceIds.map((id) => [id, { reading: { status: "reading" }, applying: null, saving: null }])),
   );
   const [phase, setPhase] = useState<"idle" | "applying" | "saving">("idle");
+  // The switch being applied: what Stop finishes before it ends the run.
+  const [inHand, setInHand] = useState<number | null>(null);
   const stopping = useRef(false);
   const [stopRequested, setStopRequested] = useState(false);
   // Leaving the page starts no more switches; the one in hand finishes on the server.
@@ -110,8 +125,9 @@ export function useGroupSetup({ deviceIds, enabled }: { deviceIds: number[]; ena
   };
 
   /*------ Applying ------*/
-  const applyAll = async () => {
-    const queue = deviceIds.filter((id) => entries[id] && isApplicable(entries[id]));
+  /** Applies every switch ready for it, or only `only` (Try again on one switch). */
+  const applyAll = async (only?: number[]) => {
+    const queue = (only ?? deviceIds).filter((id) => entries[id] && isApplicable(entries[id]));
     stopping.current = false;
     setStopRequested(false);
     setPhase("applying");
@@ -119,10 +135,13 @@ export function useGroupSetup({ deviceIds, enabled }: { deviceIds: number[]; ena
       if (stopping.current || !mounted.current) break;
       const reading = entries[deviceId]?.reading;
       if (reading?.status !== "ready") continue;
+      setInHand(deviceId);
       update(deviceId, (entry) => ({ ...entry, applying: { steps: [], running: true, error: null } }));
+      let done = false;
       try {
         const events = await client.setup.run({ deviceId, clock, planHash: reading.prepared.planHash });
         for await (const step of events) {
+          if (step.step === "finished") done = step.status === "done";
           update(deviceId, (entry) => ({
             ...entry,
             applying: { running: true, error: null, steps: mergeStep(entry.applying?.steps ?? [], step) },
@@ -135,7 +154,10 @@ export function useGroupSetup({ deviceIds, enabled }: { deviceIds: number[]; ena
           applying: { steps: entry.applying?.steps ?? [], running: false, error: failureText(error) },
         }));
       }
+      // Not stopping the run: the add flow moves the switch on again when its stage ends.
+      await Promise.resolve(onApplied?.(deviceId, done)).catch(() => undefined);
     }
+    setInHand(null);
     setPhase("idle");
     // What the switches lack changed: on the devices page, their SNMP polling on the map, and the archive.
     await Promise.all(
@@ -173,6 +195,7 @@ export function useGroupSetup({ deviceIds, enabled }: { deviceIds: number[]; ena
     clock,
     entries,
     phase,
+    inHand,
     stopRequested,
     changeClock,
     readAgain: (deviceId: number) => void readSome([deviceId], clock),

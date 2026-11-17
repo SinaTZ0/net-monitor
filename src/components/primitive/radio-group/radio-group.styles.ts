@@ -11,9 +11,11 @@ const twGroupStyles = defineStyles({
 });
 
 // `list`: one choice per row. `tiles`: small square choices side by side, an icon over a word (an icon picker).
+// `inline`: a few short choices on one line, each a radio and its word (a choice in a table's row).
 const twLayout = defineStyles({
   list: { layout: "gap-3" },
   tiles: { layout: "grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5" },
+  inline: { layout: "grid-flow-col justify-start gap-x-5 gap-y-2" },
 });
 
 const twItemStyles = defineStyles({
@@ -33,7 +35,13 @@ const twIndicatorStyles = defineStyles({
 });
 
 const radioGroupVariants = cva(joinStyles(twGroupStyles), {
-  variants: { layout: { list: joinStyles(twLayout.list), tiles: joinStyles(twLayout.tiles) } },
+  variants: {
+    layout: {
+      list: joinStyles(twLayout.list),
+      tiles: joinStyles(twLayout.tiles),
+      inline: joinStyles(twLayout.inline),
+    },
+  },
   defaultVariants: { layout: "list" },
 });
 const radioGroupItemClasses = joinStyles(twItemStyles);

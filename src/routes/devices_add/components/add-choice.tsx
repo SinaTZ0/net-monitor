@@ -23,6 +23,7 @@ export function AddChoice() {
           return (
             <li key={choice.type}>
               <Link
+                from="/devices/add"
                 to="/devices/add"
                 search={(prev) => ({ ...prev, type: choice.type })}
                 className="group flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-4 outline-none hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"

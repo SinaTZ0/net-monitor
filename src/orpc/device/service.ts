@@ -13,8 +13,6 @@ import type {
   DeviceAddRangeInput,
   DeviceAddSwitchInput,
   DeviceAddSwitchOutput,
-  DeviceCreateInput,
-  DeviceCreateOutput,
   DeviceDetail,
   DeviceEditField,
   DeviceEditOptions,
@@ -30,7 +28,6 @@ import {
   buildingExists,
   deleteDevice,
   deleteDevices,
-  deviceExists,
   findDeviceByIp,
   findDevicesByIps,
   findDeviceLinks,
@@ -166,113 +163,22 @@ export async function readDeviceFormOptions({ db }: { db: Database }): Promise<D
   };
 }
 
-type CreateDeviceResult = DeviceCreateOutput | { kind: "invalid"; fields: Record<string, string> };
-
-/** Field messages for a building, floor or parent that doesn't exist or doesn't fit; empty when they all do. */
+/** Field messages for a building or floor that doesn't exist or doesn't fit; empty when both do. */
 async function checkPlace({
   db,
   place,
 }: {
   db: Database;
-  place: { buildingId: number; areaId: number | null; parentDeviceId: number | null };
+  place: { buildingId: number; areaId: number | null };
 }): Promise<Record<string, string>> {
-  const [building, area, parent] = await Promise.all([
+  const [building, area] = await Promise.all([
     buildingExists({ db, buildingId: place.buildingId }),
     place.areaId === null ? true : areaInBuilding({ db, areaId: place.areaId, buildingId: place.buildingId }),
-    place.parentDeviceId === null ? true : deviceExists({ db, deviceId: place.parentDeviceId }),
   ]);
   const fields: Record<string, string> = {};
   if (!building) fields.buildingId = m.device_error_building();
   else if (!area) fields.areaId = m.device_error_area();
-  if (!parent) fields.parentDeviceId = m.device_error_parent();
   return fields;
-}
-
-/**
- * Stores a device an admin typed in (`source` `manual`). Without a floor it waits in the map's devices panel.
- *
- * - An access point or other device is only pinged, from the collector's next round.
- * - A switch or core is added only if the monitor's own SSH sign-in works (PLAN.md 3.10). The monitor first reads its
- *   `show version` at the address, which names a switch left without a name by its hostname; when that fails nothing
- *   is stored and `not-ready` says why. Then the device is stored and the monitor signs in again by the row (backing
- *   its config up, reading the template's lines it lacks): a simulated switch's SSH server is found by the device's
- *   ID. Should that second sign-in fail, the device is deleted again.
- *
- * @param account The monitor's own account; null when it isn't set (`not-ready` `off` for a switch).
- * @param identify Replaces the first look at the address (tests, or a range that has looked already).
- * @param activate Replaces the monitor's sign-in by the row and the start of monitoring (tests).
- * @returns `invalid` with per-field messages: a name or address that breaks a rule, an address another device has, a
- * building, floor or parent that doesn't exist or doesn't fit.
- */
-export async function createDevice({
-  db,
-  input,
-  account = archiveAccount(),
-  identify = identifySwitch,
-  activate = activateWithMonitorAccount,
-}: {
-  db: Database;
-  input: DeviceCreateInput;
-  account?: SshCredentials | null;
-  identify?: typeof identifySwitch;
-  activate?: typeof activateWithMonitorAccount;
-}): Promise<CreateDeviceResult> {
-  const setup = kindNeedsSetup(input.kind);
-  const parsed = deviceFieldsSchema.safeParse(input);
-  if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
-  const { mgmtIp } = parsed.data;
-  let { name, model } = parsed.data;
-  const named = name !== "";
-
-  /*------ References ------*/
-  const [fields, taken] = await Promise.all([checkPlace({ db, place: input }), findDeviceByIp({ db, mgmtIp })]);
-  if (!named && !setup) fields.name = m.device_error_name_required();
-  if (taken) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
-  if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
-
-  /*------ The Monitor's First Look ------*/
-  if (setup) {
-    if (!account) return { kind: "not-ready", cause: "off", reason: "" };
-    const found = await identify({ address: mgmtIp, account });
-    if (found.kind === "silent")
-      return { kind: "not-ready", cause: "failed", reason: "nothing answered SSH (port 22)" };
-    if (found.kind === "failed") return { kind: "not-ready", cause: "failed", reason: found.reason };
-    if (!named) name = found.facts.hostname;
-    model ??= found.facts.model;
-  }
-
-  /*------ Row ------*/
-  let id: number;
-  try {
-    const row = await insertDevice({
-      db,
-      values: {
-        name,
-        model,
-        mgmtIp,
-        kind: input.kind,
-        buildingId: input.buildingId,
-        areaId: input.areaId,
-        parentDeviceId: input.parentDeviceId,
-        // The monitor's sign-in by the row turns these on.
-        snmpEnabled: false,
-        sshEnabled: false,
-        source: "manual",
-      },
-    });
-    id = row.id;
-  } catch (error) {
-    if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };
-    throw error;
-  }
-  if (!setup) return { kind: "added", id, name, missing: [] };
-
-  /*------ The Monitor's Sign-In by the Row ------*/
-  const checked = await activate({ db, deviceId: id });
-  if (checked.kind === "ready") return { kind: "added", id, name, missing: checked.missing };
-  await deleteDevice({ db, deviceId: id });
-  if (checked.kind === "failed") return { kind: "not-ready", cause: "failed", reason: checked.reason };
-  return { kind: "not-ready", cause: "off", reason: "" };
 }
 
 /*===== The Add Flow: a Switch =====*/
@@ -307,6 +213,7 @@ async function checkBuilding({
  * @param identify Replaces the first look at the address (tests).
  * @param activate Replaces the monitor's sign-in by the row (tests).
  * @param readCdp Replaces the CDP read over SSH (tests).
+ * @param tree Runs the network tree once stored; a range runs it once after all its addresses instead.
  * @returns `invalid` with per-field messages: an address that isn't one or is another device's, a building that
  * doesn't exist. `unfinished` when an unfinished switch already has the address.
  */
@@ -317,6 +224,7 @@ export async function addSwitch({
   identify = identifySwitch,
   activate = activateWithMonitorAccount,
   readCdp = readCdpOverSsh,
+  tree = true,
 }: {
   db: Database;
   input: DeviceAddSwitchInput;
@@ -324,6 +232,7 @@ export async function addSwitch({
   identify?: typeof identifySwitch;
   activate?: typeof activateWithMonitorAccount;
   readCdp?: typeof readCdpOverSsh;
+  tree?: boolean;
 }): Promise<DeviceAddSwitchOutput | { kind: "invalid"; fields: Record<string, string> }> {
   const parsed = deviceFieldsSchema.pick({ mgmtIp: true }).safeParse(input);
   if (!parsed.success) return { kind: "invalid", fields: issuesToErrorData(parsed.error.issues).fields };
@@ -381,44 +290,57 @@ export async function addSwitch({
   // Without its CDP, the tree still places it from its neighbours' reports, after their next hourly read.
   const cdp = await readCdp({ db, deviceId, account });
   if (cdp.kind === "failed") log.warn({ deviceId, reason: cdp.reason }, "reading cdp over ssh failed");
-  const moved = await applyNetworkTree({ db });
-  if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
+  if (tree) await runNetworkTree(db);
 
   log.info({ deviceId, name, mgmtIp }, "switch added");
   return { kind: "added", deviceId, name };
 }
 
-/**
- * Confirms an unfinished switch's kind (`device.confirmKind`) and moves it on to the set-up stage. Then the network
- * tree runs: a new core can complete it.
- */
-export async function confirmSwitchKind({
-  db,
-  deviceId,
-  kind,
-}: {
-  db: Database;
-  deviceId: number;
-  kind: "switch" | "core";
-}): Promise<boolean> {
-  if (!(await updateSetupStage({ db, deviceId, stage: "setup", kind }))) return false;
+/** Runs the network tree and logs the upstream devices it changed. */
+async function runNetworkTree(db: Database): Promise<void> {
   const moved = await applyNetworkTree({ db });
   if (moved.length > 0) log.info({ changes: moved }, "upstream devices set from the network tree");
-  return true;
 }
 
-/** Moves an unfinished switch on to the check stage, or marks it finished (`device.setStage`). */
+/**
+ * Confirms unfinished switches' kinds (`device.confirmKind`) and moves them on to the set-up stage. Then the network
+ * tree runs, once: a new core can complete it.
+ *
+ * @returns How many of the switches exist.
+ */
+export async function confirmSwitchKinds({
+  db,
+  switches,
+}: {
+  db: Database;
+  switches: Array<{ deviceId: number; kind: "switch" | "core" }>;
+}): Promise<number> {
+  let found = 0;
+  for (const kind of ["switch", "core"] as const) {
+    const deviceIds = switches.filter((entry) => entry.kind === kind).map((entry) => entry.deviceId);
+    found += await updateSetupStage({ db, deviceIds, stage: "setup", kind });
+  }
+  if (found > 0) await runNetworkTree(db);
+  return found;
+}
+
+/**
+ * Moves unfinished switches on to the check stage, or marks them finished (`device.setStage`).
+ *
+ * @returns How many of the switches exist.
+ */
 export async function setSetupStage({
   db,
-  deviceId,
+  deviceIds,
   stage,
 }: {
   db: Database;
-  deviceId: number;
+  deviceIds: number[];
   stage: "check" | "done";
-}): Promise<boolean> {
-  const found = await updateSetupStage({ db, deviceId, stage: stage === "done" ? null : stage });
-  if (found && stage === "done") log.info({ deviceId }, "switch finished");
+}): Promise<number> {
+  const unique = [...new Set(deviceIds)];
+  const found = await updateSetupStage({ db, deviceIds: unique, stage: stage === "done" ? null : stage });
+  if (found > 0 && stage === "done") log.info({ deviceIds: unique }, "switches finished");
   return found;
 }
 
@@ -482,7 +404,7 @@ type RangeCheck =
   | { kind: "off" }
   | { kind: "ready"; addresses: string[]; account: SshCredentials };
 
-/** Checks a range before any address is tried: the addresses, the place the switches go, the monitor's account. */
+/** Checks a range before any address is tried: the addresses, the building they go in, the monitor's account. */
 export async function checkDeviceRange({
   db,
   input,
@@ -492,7 +414,7 @@ export async function checkDeviceRange({
 }): Promise<RangeCheck> {
   const parsed = addressRangeSchema.safeParse(input);
   const fields = parsed.success ? {} : issuesToErrorData(parsed.error.issues).fields;
-  Object.assign(fields, await checkPlace({ db, place: input }));
+  Object.assign(fields, await checkBuilding({ db, buildingId: input.buildingId }));
   if (!parsed.success || Object.keys(fields).length > 0) return { kind: "invalid", fields };
   const account = archiveAccount();
   if (!account) return { kind: "off" };
@@ -501,20 +423,24 @@ export async function checkDeviceRange({
 
 const outcome = (address: string, rest: Partial<RangeAddress> & Pick<RangeAddress, "outcome">): RangeAddress => ({
   address,
-  name: null,
   deviceId: null,
-  missing: [],
+  name: null,
+  model: null,
+  kind: null,
   reason: "",
   ...rest,
 });
 
 /**
- * Adds every switch in a checked range (`checkDeviceRange`) the monitor's own account signs in to, as `createDevice`
- * adds one: named by its hostname, monitored, its config backed up. Addresses a device already has are left alone;
- * where nothing answers, or the sign-in fails, nothing is stored.
+ * Adds every switch in a checked range (`checkDeviceRange`) the monitor's own account signs in to, as `addSwitch` adds
+ * one: named by its hostname, its config backed up, its CDP read, stored unfinished. An address an unfinished switch
+ * already has joins the range as it is (`unfinished`); one a finished device has is left alone (`exists`). Where
+ * nothing answers, or the sign-in fails, nothing is stored. The network tree runs once at the end, also when the
+ * caller stops early.
  *
  * @param identify Replaces the first look at each address (tests).
- * @param activate Replaces the monitor's sign-in by the row and the start of monitoring (tests).
+ * @param activate Replaces the monitor's sign-in by the row (tests).
+ * @param readCdp Replaces the CDP read over SSH (tests).
  */
 export async function* addDeviceRange({
   db,
@@ -523,6 +449,7 @@ export async function* addDeviceRange({
   account,
   identify = identifySwitch,
   activate = activateWithMonitorAccount,
+  readCdp = readCdpOverSsh,
 }: {
   db: Database;
   input: DeviceAddRangeInput;
@@ -530,45 +457,55 @@ export async function* addDeviceRange({
   account: SshCredentials;
   identify?: typeof identifySwitch;
   activate?: typeof activateWithMonitorAccount;
+  readCdp?: typeof readCdpOverSsh;
 }): AsyncGenerator<RangeAddress> {
   const known = await findDevicesByIps({ db, addresses });
   const signIn = limiter(RANGE_SIGN_INS);
+  let added = 0;
 
   const one = async (address: string): Promise<RangeAddress> => {
     const existing = known.get(address);
-    if (existing) return outcome(address, { outcome: "exists", name: existing.name, deviceId: existing.id });
+    if (existing?.setupStage) {
+      const { id: deviceId, name, model } = existing;
+      return outcome(address, { outcome: "unfinished", deviceId, name, model, kind: knownKind(existing.kind) });
+    }
+    if (existing) return outcome(address, { outcome: "exists", deviceId: existing.id, name: existing.name });
     try {
       // The probe waits out silence on its own; the sign-in and the add wait their turn.
       const found = await identify({ address, account });
       if (found.kind === "silent") return outcome(address, { outcome: "silent" });
       if (found.kind === "failed") return outcome(address, { outcome: "failed", reason: found.reason });
-      const name = found.facts.hostname;
-      const created = await signIn(() =>
-        createDevice({
+      const { hostname: name, model } = found.facts;
+      const result = await signIn(() =>
+        addSwitch({
           db,
-          input: {
-            name,
-            mgmtIp: address,
-            kind: "switch",
-            buildingId: input.buildingId,
-            areaId: input.areaId,
-            parentDeviceId: input.parentDeviceId,
-            model: "",
-          },
+          input: { mgmtIp: address, buildingId: input.buildingId },
           account,
           // Looked at already: the switch isn't asked twice.
           identify: async () => found,
           activate,
+          readCdp,
+          tree: false,
         }),
       );
-      switch (created.kind) {
+      switch (result.kind) {
         case "added":
-          return outcome(address, { outcome: "added", name, deviceId: created.id, missing: created.missing });
+          added += 1;
+          return outcome(address, {
+            outcome: "added",
+            deviceId: result.deviceId,
+            name,
+            model,
+            kind: guessSwitchKind(model),
+          });
+        case "unfinished":
+          // Another request stored it meanwhile.
+          return outcome(address, { outcome: "unfinished", deviceId: result.deviceId, name: result.name, model });
         case "not-ready":
-          return outcome(address, { outcome: "failed", name, reason: created.reason });
+          return outcome(address, { outcome: "failed", name, reason: result.reason });
         case "invalid":
           // Another request took the address meanwhile, or the hostname breaks a name rule.
-          return outcome(address, { outcome: "failed", name, reason: Object.values(created.fields).join(" ") });
+          return outcome(address, { outcome: "failed", name, reason: Object.values(result.fields).join(" ") });
       }
     } catch (error) {
       // One address going wrong mustn't end the others, which may still be adding.
@@ -577,7 +514,12 @@ export async function* addDeviceRange({
     }
   };
 
-  yield* settleEach({ items: addresses, size: RANGE_PROBES, work: one });
+  try {
+    yield* settleEach({ items: addresses, size: RANGE_PROBES, work: one });
+  } finally {
+    // Stopped early, the switches in flight may still be storing: the collector's next CDP read places those.
+    if (added > 0) await runNetworkTree(db);
+  }
 }
 
 /*===== Group Actions =====*/
@@ -602,10 +544,7 @@ export async function moveDevices({
   input: DeviceMoveInput;
 }): Promise<{ kind: "moved"; moved: number } | { kind: "invalid"; fields: Record<string, string> }> {
   const deviceIds = [...new Set(input.deviceIds)];
-  const fields = await checkPlace({
-    db,
-    place: { buildingId: input.buildingId, areaId: input.areaId, parentDeviceId: null },
-  });
+  const fields = await checkPlace({ db, place: input });
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
   const moved = await updatePlacement({ db, ...input, deviceIds });

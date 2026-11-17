@@ -101,45 +101,54 @@ describe("addOtherDevice", () => {
 });
 
 describe("addDeviceRange", () => {
-  it("adds only the switches the monitor signs in to, named by their own hostname", async () => {
+  it("stores each switch it signs in to unfinished, joins an unfinished one, and says why the others weren't", async () => {
     await inRollback(async (tx) => {
       const buildingId = await newBuilding(tx);
-      await tx.insert(device).values({ name: "test-old", kind: "switch", mgmtIp: "192.0.2.33", buildingId });
-      const addresses = ["192.0.2.30", "192.0.2.31", "192.0.2.32", "192.0.2.33"];
+      await tx.insert(device).values([
+        { name: "test-old", kind: "switch", mgmtIp: "192.0.2.33", buildingId },
+        { name: "test-half", kind: "switch", mgmtIp: "192.0.2.34", buildingId, setupStage: "setup" },
+      ]);
+      const addresses = ["192.0.2.30", "192.0.2.31", "192.0.2.32", "192.0.2.33", "192.0.2.34", "192.0.2.35"];
 
       const results = [];
       for await (const result of addDeviceRange({
         db: tx,
-        input: { from: "192.0.2.30", to: "192.0.2.33", buildingId, areaId: null, parentDeviceId: null },
+        input: { from: "192.0.2.30", to: "192.0.2.35", buildingId },
         addresses,
-        account: { username: "monitor", password: "secret" },
+        account,
         identify: async ({ address }) => {
           if (address === "192.0.2.30") return { kind: "silent" };
           if (address === "192.0.2.31") return { kind: "failed", reason: "the switch refused the user or password" };
-          return {
-            kind: "found",
-            facts: { hostname: "s_932", model: "WS-C2960G-24TC-L", osVersion: null, serial: null },
-          };
+          const hostname = address === "192.0.2.32" ? "s_932" : "core_935";
+          const model = address === "192.0.2.32" ? "WS-C2960G-24TC-L" : "WS-C4507R+E";
+          return { kind: "found", facts: { hostname, model, osVersion: null, serial: null } };
         },
         activate: async () => ({ kind: "ready", missing: [] }),
+        readCdp: async () => ({ kind: "read", count: 0 }),
       })) {
         results.push(result);
       }
 
-      const byAddress = Object.fromEntries(results.map((result) => [result.address, result.outcome]));
-      expect(byAddress).toEqual({
-        "192.0.2.30": "silent",
-        "192.0.2.31": "failed",
-        "192.0.2.32": "added",
-        "192.0.2.33": "exists",
+      const byAddress = Object.fromEntries(results.map((result) => [result.address, result]));
+      expect(byAddress["192.0.2.30"]).toMatchObject({ outcome: "silent", deviceId: null });
+      expect(byAddress["192.0.2.31"]).toMatchObject({
+        outcome: "failed",
+        reason: "the switch refused the user or password",
       });
+      expect(byAddress["192.0.2.32"]).toMatchObject({ outcome: "added", name: "s_932", kind: "switch" });
+      expect(byAddress["192.0.2.33"]).toMatchObject({ outcome: "exists", name: "test-old" });
+      expect(byAddress["192.0.2.34"]).toMatchObject({ outcome: "unfinished", name: "test-half" });
+      expect(byAddress["192.0.2.35"]).toMatchObject({ outcome: "added", name: "core_935", kind: "core" });
+
       const rows = await tx
-        .select({ name: device.name, mgmtIp: device.mgmtIp, model: device.model })
+        .select({ name: device.name, mgmtIp: device.mgmtIp, kind: device.kind, setupStage: device.setupStage })
         .from(device)
         .where(inArray(device.mgmtIp, addresses));
       expect(rows.toSorted((a, b) => a.mgmtIp.localeCompare(b.mgmtIp))).toEqual([
-        { name: "s_932", mgmtIp: "192.0.2.32", model: "WS-C2960G-24TC-L" },
-        { name: "test-old", mgmtIp: "192.0.2.33", model: null },
+        { name: "s_932", mgmtIp: "192.0.2.32", kind: "switch", setupStage: "kind" },
+        { name: "test-old", mgmtIp: "192.0.2.33", kind: "switch", setupStage: null },
+        { name: "test-half", mgmtIp: "192.0.2.34", kind: "switch", setupStage: "setup" },
+        { name: "core_935", mgmtIp: "192.0.2.35", kind: "core", setupStage: "kind" },
       ]);
     });
   });

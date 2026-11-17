@@ -156,59 +156,25 @@ const deviceAddOtherInputSchema = z.strictObject({
 
 export type DeviceAddOtherInput = z.infer<typeof deviceAddOtherInputSchema>;
 
-/*===== Adding by the Old Form =====*/
-// What the range's add stores each switch with: a building, a floor and a parent given by hand.
-
-const deviceCreateInputSchema = z.strictObject({
-  /** Empty for a switch or core: it takes the hostname its own `show version` gives. */
-  name: z.string().max(200),
-  mgmtIp: z.string().max(100),
-  kind: z.enum(DEVICE_KINDS),
-  buildingId: z.int().positive(),
-  /** Its floor; null leaves it off the map until it is dragged onto one. */
-  areaId: z.int().positive().nullable(),
-  /** The next device toward the core. */
-  parentDeviceId: z.int().positive().nullable(),
-  /** Empty for unknown. A switch or core's own `show version` replaces it once the monitor signs in. */
-  model: z.string().max(200),
-});
-
-export type DeviceCreateInput = z.infer<typeof deviceCreateInputSchema>;
-
-const deviceCreateOutputSchema = z.discriminatedUnion("kind", [
-  /**
-   * `name`: as stored, the switch's hostname when none was given. `missing`: the template's sections the switch lacks,
-   * which the setup page lists (empty when complete).
-   */
-  z.object({ kind: z.literal("added"), id: z.int(), name: z.string(), missing: z.array(z.enum(SETUP_SECTIONS)) }),
-  /**
-   * Nothing was stored: the monitor couldn't sign in to the switch. `off` when its account isn't set, else `reason`
-   * is the SSH side's (English, never a password).
-   */
-  z.object({ kind: z.literal("not-ready"), cause: z.enum(["off", "failed"]), reason: z.string() }),
-]);
-
-export type DeviceCreateOutput = z.infer<typeof deviceCreateOutputSchema>;
-
 /*===== Adding a Range =====*/
-// An admin gives a range of addresses (at most a /24) and where the switches in it are; every address the monitor's
-// own SSH sign-in works on is added as a monitored switch named by its own hostname. An address where nothing answers,
-// or the sign-in fails, stores nothing (PLAN.md 3.10).
+// An admin gives a range of addresses (at most a /24): each address the monitor's own SSH sign-in works on is added as
+// `addSwitch` adds one, unfinished, and the range's switches then go through the flow's stages together. An address
+// where nothing answers, or the sign-in fails, stores nothing (PLAN.md 3.10).
 
 const deviceAddRangeInputSchema = z.strictObject({
   from: z.string().max(100),
   to: z.string().max(100),
-  buildingId: z.int().positive(),
-  areaId: z.int().positive().nullable(),
-  parentDeviceId: z.int().positive().nullable(),
+  buildingId: addedInSchema,
 });
 
 export type DeviceAddRangeInput = z.infer<typeof deviceAddRangeInputSchema>;
 
 export const RANGE_OUTCOMES = [
-  /** Stored and monitored. */
+  /** Stored unfinished (stage `kind`). */
   "added",
-  /** A device already has the address; left as it is. */
+  /** An unfinished switch already has the address: it joins the range's switches. */
+  "unfinished",
+  /** A finished device already has the address; left as it is. */
   "exists",
   /** Nothing answered SSH. */
   "silent",
@@ -221,11 +187,12 @@ export type RangeOutcome = (typeof RANGE_OUTCOMES)[number];
 const rangeAddressSchema = z.object({
   address: z.string(),
   outcome: z.enum(RANGE_OUTCOMES),
-  /** The device's name: the switch's hostname when added, the stored name when it exists. */
-  name: z.string().nullable(),
+  /** The device's ID and name: the switch's hostname when added, the stored name otherwise. */
   deviceId: z.int().nullable(),
-  /** `added`: the template's sections the switch lacks, as on the setup page. */
-  missing: z.array(z.enum(SETUP_SECTIONS)),
+  name: z.string().nullable(),
+  model: z.string().nullable(),
+  /** `added`, `unfinished`: its kind as stored (guessed from the model when added). */
+  kind: z.enum(DEVICE_KINDS).nullable(),
   /** `failed`: English from the SSH side (never a password), or a field rule's message. */
   reason: z.string(),
 });
@@ -344,16 +311,29 @@ export const deviceAddSwitchContract = oc
   .input(deviceAddSwitchInputSchema)
   .output(deviceAddSwitchOutputSchema);
 
-/** Confirms an unfinished switch's kind and moves it on to the set-up stage; then the network tree runs. */
+/**
+ * Confirms unfinished switches' kinds (one switch, or a range's together) and moves them on to the set-up stage; then
+ * the network tree runs once. IDs that no longer exist are skipped; `NOT_FOUND` when none does.
+ */
 export const deviceConfirmKindContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
-  .input(z.strictObject({ deviceId: z.int().positive(), kind: z.enum(SWITCH_KINDS) }))
+  .input(
+    z.strictObject({
+      switches: z
+        .array(z.strictObject({ deviceId: z.int().positive(), kind: z.enum(SWITCH_KINDS) }))
+        .min(1)
+        .max(GROUP_MAX),
+    }),
+  )
   .output(z.object({}));
 
-/** Moves an unfinished switch on to the check stage, or `done` marks it finished. */
+/**
+ * Moves unfinished switches on to the check stage, or `done` marks them finished. IDs that no longer exist are
+ * skipped; `NOT_FOUND` when none does.
+ */
 export const deviceSetStageContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
-  .input(z.strictObject({ deviceId: z.int().positive(), stage: z.enum(["check", "done"]) }))
+  .input(z.strictObject({ deviceIds: deviceIdsSchema, stage: z.enum(["check", "done"]) }))
   .output(z.object({}));
 
 /**
@@ -366,8 +346,9 @@ export const deviceAddOtherContract = oc
   .output(z.object({ deviceId: z.int(), name: z.string() }));
 
 /**
- * Streams each address's outcome as it is known; closing the stream stops the scan after the addresses in flight.
- * `INVALID_INPUT` (before any address) carries the field messages: the range, the building, floor or parent.
+ * Streams each address's outcome as it is known; closing the stream stops the scan after the addresses in flight. The
+ * network tree runs once at the end. `INVALID_INPUT` (before any address) carries the field messages: the range, a
+ * building that doesn't exist.
  */
 export const deviceAddRangeContract = oc
   .errors({ ...adminErrors, ...rangeErrors })

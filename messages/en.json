@@ -522,31 +522,15 @@
   "device_error_ip_in_use": "Another device already has this address.",
   "device_error_building": "This building no longer exists.",
   "device_error_area": "This floor isn't in the chosen building.",
-  "device_error_parent": "This upstream device no longer exists.",
   "device_form_building": "Building",
   "device_form_area": "Floor",
   "device_form_area_none": "No floor",
-  "device_form_parent_none": "None",
   "device_add_cancel": "Cancel",
   "device_form_loading": "Loading the choices…",
   "device_range_open": "Add a range",
-  "device_range_title": "Add switches from an address range",
-  "device_range_description": "The monitor tries its own SSH account on every address in the range. Each switch it can sign in to is added, named by its own hostname, and monitored at once. Addresses where SSH doesn't work are skipped, and nothing is stored for them.",
   "device_range_from": "First address",
   "device_range_to": "Last address",
-  "device_range_to_hint": [
-    {
-      "declarations": ["input max", "local maxText = max: number"],
-      "match": {
-        "": "At most {maxText} addresses, like 192.168.0.1 to 192.168.0.254."
-      }
-    }
-  ],
-  "device_range_place_hint": "Every switch found goes to this building, floor and upstream device; you can move each one on the map later.",
-  "device_range_submit": "Find and add",
   "device_range_stop": "Stop",
-  "device_range_close": "Close",
-  "device_range_again": "Another range",
   "device_range_progress": [
     {
       "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
@@ -556,43 +540,6 @@
     }
   ],
   "device_range_stopped": "Stopped. Addresses already being added were finished.",
-  "device_range_added": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} added"
-      }
-    }
-  ],
-  "device_range_exists": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} already in the list"
-      }
-    }
-  ],
-  "device_range_failed": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} answered SSH but didn't sign in"
-      }
-    }
-  ],
-  "device_range_silent": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} without SSH"
-      }
-    }
-  ],
-  "device_range_badge_added": "Added",
-  "device_range_badge_missing": "Added, settings missing",
-  "device_range_badge_exists": "Already in the list",
-  "device_range_badge_failed": "Not added",
-  "device_range_none": "No address in the range answered SSH.",
   "device_range_toast": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -1213,5 +1160,192 @@
   "add_other_failed": "The device couldn't be added.",
   "devices_unfinished": "Not finished",
   "devices_unfinished_stage": "Stopped at “{stage}”",
-  "devices_continue": "Continue"
+  "devices_continue": "Continue",
+  "add_mode_label": "How many switches",
+  "add_mode_one": "One address",
+  "add_mode_range": "An address range",
+  "add_range_intro": "The monitor tries its own account on every address in the range. Each switch it signs in to is read, backed up and stored unfinished, and they go through the next stages together. Nothing on the switches changes.",
+  "add_range_hint": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} addresses, like 192.168.0.1 to 192.168.0.254. Addresses already monitored are only counted."
+      }
+    }
+  ],
+  "add_range_hint_count": [
+    {
+      "declarations": ["input count", "input max", "local countText = count: number", "local maxText = max: number"],
+      "match": {
+        "": "{countText} addresses; at most {maxText}. Addresses already monitored are only counted."
+      }
+    }
+  ],
+  "add_range_submit": "Find the switches",
+  "add_range_searching": "Searching",
+  "add_range_searching_intro": "Each switch is stored as soon as it's found. Stop finishes the addresses in hand and starts no more.",
+  "add_range_tally_new": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} new switches"
+      }
+    }
+  ],
+  "add_range_tally_existing": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} already monitored"
+      }
+    }
+  ],
+  "add_range_tally_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} couldn't be added"
+      }
+    }
+  ],
+  "add_range_tally_silent": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} silent"
+      }
+    }
+  ],
+  "add_range_guess": "Guess: {kind}",
+  "add_range_joined": "Added before and left unfinished: joined this batch.",
+  "add_range_failed_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} addresses answered but couldn't be added"
+      }
+    }
+  ],
+  "add_range_existing_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} addresses are already monitored"
+      }
+    }
+  ],
+  "add_range_found_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} new switches found"
+      }
+    }
+  ],
+  "add_range_found_none": "No new switch found",
+  "add_range_found_intro": [
+    {
+      "declarations": ["input silent", "local silentText = silent: number"],
+      "match": {
+        "": "Each new switch was read, backed up and stored unfinished. {silentText} addresses didn't answer SSH; nothing is stored for them."
+      }
+    }
+  ],
+  "add_range_next": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Next: what they are ({countText})"
+      }
+    }
+  ],
+  "add_range_again": "Search again",
+  "add_batch_col_switch": "Switch",
+  "add_batch_col_kind": "Kind",
+  "add_batch_col_tree": "Network tree",
+  "add_batch_kind_intro": "The names and models are the switches' own. Each kind was guessed from the model: change any that's wrong, then confirm them all.",
+  "add_batch_continuing": [
+    {
+      "declarations": ["input count", "input here", "local countText = count: number", "local hereText = here: number"],
+      "match": {
+        "": "Continuing {countText} unfinished switches. {hereText} stopped at this stage; the rest are further on and wait for their own stage."
+      }
+    }
+  ],
+  "add_batch_confirm": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Confirm {countText} and continue"
+      }
+    }
+  ],
+  "add_batch_at_stage": "At “{stage}”",
+  "add_batch_row_finished": "Finished",
+  "add_batch_tree_closed_title": "The network tree isn't complete yet",
+  "add_batch_tree_closed_body": "Until every switch has a route to a core, and every switch CDP sees is monitored, upstream devices don't change. You can go on and fix it later.",
+  "add_tree_root": "A root",
+  "add_tree_under_short": "Under",
+  "add_tree_no_route_unknown": "No route to a core: its {port} leads to {name}, which isn't monitored.",
+  "add_batch_setup_intro": "Each switch is read and planned, three at once. Applying goes one switch at a time: a mistake shows on the first, and a switch where anything fails gets its old config back.",
+  "add_batch_skip": "Skip the set-up for all",
+  "add_batch_progress": [
+    {
+      "declarations": ["input at", "input total", "local atText = at: number", "local totalText = total: number"],
+      "match": {
+        "": "Switch {atText} of {totalText}"
+      }
+    }
+  ],
+  "add_batch_apply_tally": [
+    {
+      "declarations": [
+        "input done",
+        "input failed",
+        "input waiting",
+        "local doneText = done: number",
+        "local failedText = failed: number",
+        "local waitingText = waiting: number"
+      ],
+      "match": {
+        "": "{doneText} set up · {failedText} didn't finish · {waitingText} waiting"
+      }
+    }
+  ],
+  "add_batch_stop": "Stop after {name}",
+  "add_batch_stopping": "Stopping after {name}…",
+  "add_batch_stop_note": "Stop finishes the switch in hand and starts no more; the rest stay at “Set up”.",
+  "add_batch_badge_queued": "Waiting its turn",
+  "add_batch_try_again": "Try again",
+  "add_batch_next_check": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Next: check ({countText})"
+      }
+    }
+  ],
+  "add_batch_check_intro": "Each switch's first ping and SNMP answers come in with the monitor's next rounds. You can finish them all now: each device's page shows the answers as they arrive.",
+  "add_batch_finish": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Finish all {countText}"
+      }
+    }
+  ],
+  "add_batch_snmp_off": "Off",
+  "add_batch_missing": "Not fully set up: {sections} missing.",
+  "add_batch_none_title": "Nothing left to continue",
+  "add_batch_none_body": "Every switch here is finished, or was removed.",
+  "devices_unfinished_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} switches aren't finished"
+      }
+    }
+  ],
+  "devices_unfinished_body": "Each stopped at the stage it was at when its page closed. Continue them together, or one by one from the list.",
+  "devices_continue_all": "Continue all"
 }

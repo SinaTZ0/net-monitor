@@ -11,8 +11,8 @@ import { SetupPlanLines, SetupPlanNotes, planLineCount } from "#/components/shar
 import { SetupStepList, currentStepLabel } from "#/components/shared/setup-steps/setup-steps";
 import type { DeviceRow } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
-import { finishedDone } from "#/routes/settings_setup/hooks/use-group-setup";
-import type { Entry } from "#/routes/settings_setup/hooks/use-group-setup";
+import { finishedDone } from "#/hooks/use-group-setup";
+import type { Entry } from "#/hooks/use-group-setup";
 
 /*===== One Switch =====*/
 // A switch's line in the group: where it is (reading, its plan, applying, set up, saved), its plan folded away, and

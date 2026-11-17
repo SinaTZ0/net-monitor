@@ -21,14 +21,13 @@ import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
 import type { DeviceKind } from "#/lib/network-constants";
 import { orpc } from "#/orpc/client";
 import { SWITCH_KINDS } from "#/orpc/device/contract";
-import type { NetworkTreeView } from "#/orpc/topology/contract";
 import { m } from "#/paraglide/messages";
+import { placeOf } from "#/routes/devices_add/components/tree-place";
+import type { SwitchKind, TreePlace } from "#/routes/devices_add/components/tree-place";
 
 /*===== What It Is =====*/
 // The flow's second stage: the switch's name and model are its own (`show version`); its kind was guessed from the
 // model, and the admin confirms it. Beside it, where the network tree hangs it, or why it can't yet.
-
-type SwitchKind = (typeof SWITCH_KINDS)[number];
 
 const KIND_HINT: Record<SwitchKind, () => string> = {
   switch: m.add_kind_switch_hint,
@@ -85,7 +84,7 @@ export function KindStage({ device }: { device: { id: number; kind: DeviceKind }
             <Button
               variant="highlight"
               disabled={confirm.isPending}
-              onClick={() => confirm.mutate({ deviceId: device.id, kind })}
+              onClick={() => confirm.mutate({ switches: [{ deviceId: device.id, kind }] })}
             >
               {confirm.isPending && <Spinner data-icon="inline-start" />}
               {m.add_kind_confirm()}
@@ -99,6 +98,13 @@ export function KindStage({ device }: { device: { id: number; kind: DeviceKind }
 }
 
 /*===== Tree Place =====*/
+/** A place other than under a device, as a sentence. */
+function placeText(place: Exclude<TreePlace, { kind: "under" }>): string {
+  if (place.kind === "core") return m.add_tree_core();
+  if (place.kind === "after-confirm") return m.add_tree_after_confirm();
+  return place.unknown ? m.add_tree_no_route_unknown(place.unknown) : m.add_tree_no_route();
+}
+
 /**
  * Where the network tree hangs the switch, as it is stored now (the kind confirmed here moves it when it differs):
  * under which device and by which ports, a root as a core, or no route yet. Says when the tree isn't applied yet.
@@ -129,7 +135,7 @@ function TreePlace({ deviceId, storedKind, kind }: { deviceId: number; storedKin
             )}
           </span>
         ) : (
-          <span className="text-foreground">{place.text}</span>
+          <span className="text-foreground">{placeText(place)}</span>
         )}
         {!tree.data.open && (
           <span className="text-muted-foreground">
@@ -145,27 +151,4 @@ function TreePlace({ deviceId, storedKind, kind }: { deviceId: number; storedKin
       </div>
     </div>
   );
-}
-
-type Place = { kind: "under"; name: string; ports: string } | { kind: "text"; text: string };
-
-function placeOf({
-  tree,
-  deviceId,
-  storedKind,
-  kind,
-}: {
-  tree: NetworkTreeView;
-  deviceId: number;
-  storedKind: DeviceKind;
-  kind: SwitchKind;
-}): Place {
-  if (kind === "core") return { kind: "text", text: m.add_tree_core() };
-  // Stored as a core, confirmed a switch: the tree places it once confirmed.
-  if (storedKind === "core") return { kind: "text", text: m.add_tree_after_confirm() };
-  const node = tree.nodes.find((entry) => entry.id === deviceId);
-  const parent = node && !node.noRoute ? tree.nodes.find((entry) => entry.id === node.treeParentId) : undefined;
-  if (!node || !parent) return { kind: "text", text: m.add_tree_no_route() };
-  const ports = node.ports.map((pair) => [pair.local, pair.remote].filter(Boolean).join(" ↔ ")).join(", ");
-  return { kind: "under", name: parent.name, ports };
 }

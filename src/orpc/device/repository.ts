@@ -208,11 +208,6 @@ export async function areaInBuilding({
   return row !== undefined;
 }
 
-export async function deviceExists({ db, deviceId }: { db: Database; deviceId: number }): Promise<boolean> {
-  const [row] = await db.select({ id: device.id }).from(device).where(eq(device.id, deviceId));
-  return row !== undefined;
-}
-
 /** The device that has this management address, if any. */
 export async function findDeviceByIp({ db, mgmtIp }: { db: Database; mgmtIp: string }) {
   const [row] = await db
@@ -222,13 +217,22 @@ export async function findDeviceByIp({ db, mgmtIp }: { db: Database; mgmtIp: str
   return row ?? null;
 }
 
-/** The devices that have one of `addresses`, by address. */
+/** The devices that have one of `addresses`, by address, with where an unfinished switch's add flow is. */
 export async function findDevicesByIps({ db, addresses }: { db: Database; addresses: string[] }) {
-  if (addresses.length === 0) return new Map<string, { id: number; name: string }>();
-  const rows = await db
-    .select({ id: device.id, name: device.name, mgmtIp: device.mgmtIp })
-    .from(device)
-    .where(inArray(device.mgmtIp, addresses));
+  const rows =
+    addresses.length === 0
+      ? []
+      : await db
+          .select({
+            id: device.id,
+            name: device.name,
+            mgmtIp: device.mgmtIp,
+            model: device.model,
+            kind: device.kind,
+            setupStage: device.setupStage,
+          })
+          .from(device)
+          .where(inArray(device.mgmtIp, addresses));
   return new Map(rows.map(({ mgmtIp, ...row }) => [mgmtIp, row]));
 }
 
@@ -317,24 +321,25 @@ export async function updateDeviceFields({
 
 /*===== The Add Flow =====*/
 /**
- * Sets where an unfinished switch's add flow is (`device.setup_stage`), and its kind when given. Null marks it
- * finished. Returns whether the device exists.
+ * Sets where unfinished switches' add flow is (`device.setup_stage`), and their kind when given. Null marks them
+ * finished. Returns how many exist.
  */
 export async function updateSetupStage({
   db,
-  deviceId,
+  deviceIds,
   stage,
   kind,
 }: {
   db: Database;
-  deviceId: number;
+  deviceIds: number[];
   stage: string | null;
   kind?: string;
-}): Promise<boolean> {
+}): Promise<number> {
+  if (deviceIds.length === 0) return 0;
   const rows = await db
     .update(device)
     .set({ setupStage: stage, ...(kind ? { kind } : {}) })
-    .where(eq(device.id, deviceId))
+    .where(inArray(device.id, deviceIds))
     .returning({ id: device.id });
-  return rows.length > 0;
+  return rows.length;
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import {
+  CircleAlertIcon,
   CircleCheckIcon,
   ListPlusIcon,
   PencilIcon,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
 import { Badge } from "#/components/primitive/badge/badge";
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
@@ -40,7 +41,6 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { DeviceRow } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
-import { AddRangeSheet } from "#/routes/devices/components/add-range-sheet";
 import { SelectionBar } from "#/routes/devices/components/selection-bar";
 import { devicesSearchDefaults, devicesSearchSchema } from "#/routes/devices/search-params";
 import type { DevicesSearch } from "#/routes/devices/search-params";
@@ -89,7 +89,6 @@ function DevicesPage() {
   const navigate = Route.useNavigate();
   const isAdmin = Route.useRouteContext({ select: (context) => context.viewer.role === "admin" });
   const { data: devices } = useSuspenseQuery(devicesQuery());
-  const [addingRange, setAddingRange] = useState(false);
   const [editingId, setEditingId] = useState<number>();
   // The selection is the page's own: it isn't worth a link. Only the devices shown are acted on, so a filter that hides
   // some leaves them out without forgetting them.
@@ -111,10 +110,14 @@ function DevicesPage() {
         actions={
           isAdmin && (
             <>
-              <Button variant="outline" onClick={() => setAddingRange(true)}>
+              <Link
+                to="/devices/add"
+                search={{ type: "switch", range: true }}
+                className={buttonVariants({ variant: "outline" })}
+              >
                 <ListPlusIcon data-icon="inline-start" />
                 {m.device_range_open()}
-              </Button>
+              </Link>
               <Link to="/devices/add" className={buttonVariants({ variant: "highlight" })}>
                 <PlusIcon data-icon="inline-start" />
                 {m.map_devices_add()}
@@ -124,7 +127,7 @@ function DevicesPage() {
         }
       />
 
-      {isAdmin && <AdminNotices />}
+      {isAdmin && <AdminNotices devices={devices} />}
 
       <DeviceFilters
         search={search}
@@ -156,12 +159,7 @@ function DevicesPage() {
 
       {isAdmin && chosen.length > 0 && <AdminSelectionBar devices={chosen} onClear={() => setSelected(new Set())} />}
 
-      {isAdmin && (
-        <>
-          <AddRangeSheet open={addingRange} onOpenChange={setAddingRange} />
-          <DeviceEditSheet deviceId={editingId} onClose={() => setEditingId(undefined)} />
-        </>
-      )}
+      {isAdmin && <DeviceEditSheet deviceId={editingId} onClose={() => setEditingId(undefined)} />}
     </section>
   );
 }
@@ -169,14 +167,29 @@ function DevicesPage() {
 /*===== Admin Notices =====*/
 /**
  * What the server's environment gives the setup: a warning when the monitor's address is empty, and the summary only
- * while something is missing, since that is when adding or setting up a switch can fail.
+ * while something is missing, since that is when adding or setting up a switch can fail. Then the switches whose add
+ * flow stopped part-way (a range's page closed), continued together.
  */
-function AdminNotices() {
+function AdminNotices({ devices }: { devices: DeviceRow[] }) {
   const { data: settings } = useSuspenseQuery(settingsQuery());
   const complete = Boolean(settings.monitor && settings.ntpServer && settings.snmp && settings.account);
+  // One is continued from its own row; the callout is for several.
+  const unfinished = devices.filter((device) => device.setupStage !== null && kindNeedsSetup(device.kind)).length;
 
   return (
     <>
+      {unfinished > 1 && (
+        <Alert variant="info">
+          <CircleAlertIcon />
+          <AlertTitle>{m.devices_unfinished_title({ count: unfinished })}</AlertTitle>
+          <AlertDescription>{m.devices_unfinished_body()}</AlertDescription>
+          <AlertAction>
+            <Link to="/devices/add" search={{ continue: "all" }} className={buttonVariants({ size: "sm" })}>
+              {m.devices_continue_all()}
+            </Link>
+          </AlertAction>
+        </Alert>
+      )}
       {!settings.monitor && (
         <Alert variant="warning">
           <TriangleAlertIcon />

@@ -3,7 +3,7 @@ import {
   checkDeviceRange,
   addOtherDevice,
   addSwitch,
-  confirmSwitchKind,
+  confirmSwitchKinds,
   listDeviceRows,
   listDevices,
   moveDevices,
@@ -61,8 +61,8 @@ export const deviceConfirmKindProcedure = base.device.confirmKind
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    const found = await confirmSwitchKind({ db: context.db, deviceId: input.deviceId, kind: input.kind });
-    if (!found) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    const found = await confirmSwitchKinds({ db: context.db, switches: input.switches });
+    if (found === 0) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
     return {};
   });
 
@@ -70,8 +70,8 @@ export const deviceSetStageProcedure = base.device.setStage
   .use(requireRoleMiddleware("admin"))
   .use(provideDbMiddleware)
   .handler(async ({ context, input, errors }) => {
-    const found = await setSetupStage({ db: context.db, deviceId: input.deviceId, stage: input.stage });
-    if (!found) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
+    const found = await setSetupStage({ db: context.db, deviceIds: input.deviceIds, stage: input.stage });
+    if (found === 0) throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
     return {};
   });
 

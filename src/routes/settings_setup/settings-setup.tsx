@@ -28,8 +28,8 @@ import { orpc } from "#/orpc/client";
 import type { DeviceRow } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 import { SwitchItem } from "#/routes/settings_setup/components/switch-item";
-import { finishedDone, isApplicable, isSaveable, useGroupSetup } from "#/routes/settings_setup/hooks/use-group-setup";
-import type { Entry } from "#/routes/settings_setup/hooks/use-group-setup";
+import { finishedDone, isApplicable, isSaveable, useGroupSetup } from "#/hooks/use-group-setup";
+import type { Entry } from "#/hooks/use-group-setup";
 import { groupSetupSearchSchema } from "#/routes/settings_setup/search-params";
 
 /*===== Route =====*/

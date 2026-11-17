@@ -173,6 +173,12 @@
   background-size: 1.5rem 1.5rem;
 }
 
+/* A table of switches in the add flow: the switch, what this stage asks of it, and a third fact, the first and last a
+   little wider. Columns that can shrink below their content, so a long name truncates rather than pushes. */
+@utility grid-cols-batch {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr);
+}
+
 /*===== Light Theme =====*/
 
 /* The instrument panel by day: cool paper-grey ground, white panels, recessed wells for inputs and trays, and the same

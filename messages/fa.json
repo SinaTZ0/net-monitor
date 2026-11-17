@@ -522,31 +522,15 @@
   "device_error_ip_in_use": "دستگاه دیگری همین آدرس را دارد.",
   "device_error_building": "این ساختمان دیگر وجود ندارد.",
   "device_error_area": "این طبقه در ساختمان انتخاب‌شده نیست.",
-  "device_error_parent": "این دستگاه بالادستی دیگر وجود ندارد.",
   "device_form_building": "ساختمان",
   "device_form_area": "طبقه",
   "device_form_area_none": "بدون طبقه",
-  "device_form_parent_none": "هیچ",
   "device_add_cancel": "انصراف",
   "device_form_loading": "در حال بارگذاری گزینه‌ها…",
   "device_range_open": "افزودن از بازهٔ آدرس",
-  "device_range_title": "افزودن سوئیچ‌ها از یک بازهٔ آدرس",
-  "device_range_description": "پایش با حساب SSH خودش روی تک‌تک آدرس‌های بازه امتحان می‌کند. هر سوئیچی که بتواند واردش شود، با نام میزبان خودش اضافه می‌شود و پایش آن همان لحظه شروع می‌شود. آدرس‌هایی که SSH در آن‌ها کار نمی‌کند کنار گذاشته می‌شوند و چیزی از آن‌ها ذخیره نمی‌شود.",
   "device_range_from": "آدرس اول",
   "device_range_to": "آدرس آخر",
-  "device_range_to_hint": [
-    {
-      "declarations": ["input max", "local maxText = max: number"],
-      "match": {
-        "": "حداکثر {maxText} آدرس، مثلاً 192.168.0.1 تا 192.168.0.254."
-      }
-    }
-  ],
-  "device_range_place_hint": "همهٔ سوئیچ‌های پیداشده در این ساختمان و طبقه و زیر این دستگاه بالادستی قرار می‌گیرند؛ بعداً می‌توانید هرکدام را روی نقشه جابه‌جا کنید.",
-  "device_range_submit": "جست‌وجو و افزودن",
   "device_range_stop": "توقف",
-  "device_range_close": "بستن",
-  "device_range_again": "بازهٔ دیگر",
   "device_range_progress": [
     {
       "declarations": ["input done", "input total", "local doneText = done: number", "local totalText = total: number"],
@@ -556,43 +540,6 @@
     }
   ],
   "device_range_stopped": "متوقف شد. آدرس‌هایی که در حال افزودن بودند تمام شدند.",
-  "device_range_added": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} اضافه شد"
-      }
-    }
-  ],
-  "device_range_exists": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} از قبل در فهرست"
-      }
-    }
-  ],
-  "device_range_failed": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} به SSH پاسخ داد ولی ورود نشد"
-      }
-    }
-  ],
-  "device_range_silent": [
-    {
-      "declarations": ["input count", "local countText = count: number"],
-      "match": {
-        "": "{countText} بدون SSH"
-      }
-    }
-  ],
-  "device_range_badge_added": "اضافه شد",
-  "device_range_badge_missing": "اضافه شد، تنظیمات ناقص",
-  "device_range_badge_exists": "از قبل در فهرست",
-  "device_range_badge_failed": "اضافه نشد",
-  "device_range_none": "هیچ آدرسی در این بازه به SSH پاسخ نداد.",
   "device_range_toast": [
     {
       "declarations": ["input count", "local countText = count: number"],
@@ -1213,5 +1160,192 @@
   "add_other_failed": "دستگاه اضافه نشد.",
   "devices_unfinished": "نیمه‌کاره",
   "devices_unfinished_stage": "ماند در مرحلهٔ «{stage}»",
-  "devices_continue": "ادامه"
+  "devices_continue": "ادامه",
+  "add_mode_label": "چند سوئیچ",
+  "add_mode_one": "یک آدرس",
+  "add_mode_range": "یک بازهٔ آدرس",
+  "add_range_intro": "پایشگر با حساب خودش روی تک‌تک آدرس‌های بازه امتحان می‌کند. هر سوئیچی که بتواند واردش شود، خوانده، پشتیبان‌گیری و نیمه‌کاره ذخیره می‌شود و مراحل بعد را با هم می‌گذرانند. چیزی روی سوئیچ‌ها تغییر نمی‌کند.",
+  "add_range_hint": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} آدرس، مثل 192.168.0.1 تا 192.168.0.254. آدرس‌هایی که از قبل در پایش هستند فقط شمرده می‌شوند."
+      }
+    }
+  ],
+  "add_range_hint_count": [
+    {
+      "declarations": ["input count", "input max", "local countText = count: number", "local maxText = max: number"],
+      "match": {
+        "": "{countText} آدرس؛ حداکثر {maxText}. آدرس‌هایی که از قبل در پایش هستند فقط شمرده می‌شوند."
+      }
+    }
+  ],
+  "add_range_submit": "جست‌وجوی سوئیچ‌ها",
+  "add_range_searching": "جست‌وجو در",
+  "add_range_searching_intro": "هر سوئیچ همین که پیدا شود ذخیره می‌شود. توقف، آدرس‌هایی را که در دست است تمام می‌کند و به بقیه نمی‌رود.",
+  "add_range_tally_new": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ تازه"
+      }
+    }
+  ],
+  "add_range_tally_existing": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} از قبل در پایش"
+      }
+    }
+  ],
+  "add_range_tally_failed": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} اضافه نشد"
+      }
+    }
+  ],
+  "add_range_tally_silent": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} بی‌پاسخ"
+      }
+    }
+  ],
+  "add_range_guess": "حدس: {kind}",
+  "add_range_joined": "پیش‌تر اضافه و نیمه‌کاره مانده بود؛ به این دسته پیوست.",
+  "add_range_failed_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} آدرس پاسخ داد اما اضافه نشد"
+      }
+    }
+  ],
+  "add_range_existing_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} آدرس از قبل در پایش است"
+      }
+    }
+  ],
+  "add_range_found_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ تازه پیدا شد"
+      }
+    }
+  ],
+  "add_range_found_none": "سوئیچ تازه‌ای پیدا نشد",
+  "add_range_found_intro": [
+    {
+      "declarations": ["input silent", "local silentText = silent: number"],
+      "match": {
+        "": "هر سوئیچ تازه خوانده، پشتیبان‌گیری و نیمه‌کاره ذخیره شد. {silentText} آدرس به SSH پاسخ نداد و چیزی از آن‌ها ذخیره نشد."
+      }
+    }
+  ],
+  "add_range_next": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "ادامه: چیست ({countText})"
+      }
+    }
+  ],
+  "add_range_again": "جست‌وجوی دوباره",
+  "add_batch_col_switch": "سوئیچ",
+  "add_batch_col_kind": "نوع",
+  "add_batch_col_tree": "درخت شبکه",
+  "add_batch_kind_intro": "نام و مدل از خود سوئیچ‌هاست. نوع از روی مدل حدس زده شده؛ هر کدام را که درست نیست عوض کنید و همه را با هم تأیید کنید.",
+  "add_batch_continuing": [
+    {
+      "declarations": ["input count", "input here", "local countText = count: number", "local hereText = here: number"],
+      "match": {
+        "": "ادامهٔ {countText} سوئیچ نیمه‌کاره. {hereText} سوئیچ در این مرحله مانده‌اند؛ بقیه جلوترند و در مرحلهٔ خودشان به آن‌ها می‌رسید."
+      }
+    }
+  ],
+  "add_batch_confirm": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "تأیید {countText} سوئیچ و ادامه"
+      }
+    }
+  ],
+  "add_batch_at_stage": "ماند در «{stage}»",
+  "add_batch_row_finished": "تمام‌شده",
+  "add_batch_tree_closed_title": "درخت شبکه هنوز کامل نیست",
+  "add_batch_tree_closed_body": "تا هر سوئیچ راهی به هسته داشته باشد و هر سوئیچی که CDP می‌بیند در پایش باشد، دستگاه‌های بالادستی تغییر نمی‌کنند. می‌توانید ادامه دهید و بعداً درستش کنید.",
+  "add_tree_root": "ریشهٔ درخت",
+  "add_tree_under_short": "زیر",
+  "add_tree_no_route_unknown": "راهی به هسته ندارد: پورت {port} آن به {name} می‌رسد که در پایش نیست.",
+  "add_batch_setup_intro": "هر سوئیچ خوانده و برنامه‌ریزی می‌شود، سه‌تا با هم. اعمال یکی‌یکی است: اشتباهی روی سوئیچ اول دیده می‌شود و هر سوئیچی که جایی ناموفق شود، پیکربندی قبلی‌اش را پس می‌گیرد.",
+  "add_batch_skip": "رد شدن از راه‌اندازی برای همه",
+  "add_batch_progress": [
+    {
+      "declarations": ["input at", "input total", "local atText = at: number", "local totalText = total: number"],
+      "match": {
+        "": "سوئیچ {atText} از {totalText}"
+      }
+    }
+  ],
+  "add_batch_apply_tally": [
+    {
+      "declarations": [
+        "input done",
+        "input failed",
+        "input waiting",
+        "local doneText = done: number",
+        "local failedText = failed: number",
+        "local waitingText = waiting: number"
+      ],
+      "match": {
+        "": "{doneText} آماده شد · {failedText} تمام نشد · {waitingText} در نوبت"
+      }
+    }
+  ],
+  "add_batch_stop": "توقف پس از {name}",
+  "add_batch_stopping": "توقف پس از {name}…",
+  "add_batch_stop_note": "توقف، سوئیچ در دست را تمام می‌کند و به بقیه نمی‌رود؛ آن‌ها در «راه‌اندازی» می‌مانند.",
+  "add_batch_badge_queued": "در نوبت",
+  "add_batch_try_again": "دوباره",
+  "add_batch_next_check": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "ادامه: بررسی ({countText})"
+      }
+    }
+  ],
+  "add_batch_check_intro": "نخستین پاسخ پینگ و SNMP هر سوئیچ با دورهای بعدی پایشگر می‌رسد. می‌توانید همین حالا همه را تمام کنید؛ صفحهٔ هر دستگاه پاسخ‌ها را با رسیدنشان نشان می‌دهد.",
+  "add_batch_finish": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "پایان هر {countText} سوئیچ"
+      }
+    }
+  ],
+  "add_batch_snmp_off": "خاموش",
+  "add_batch_missing": "کامل راه‌اندازی نشده؛ {sections} ندارد.",
+  "add_batch_none_title": "چیزی برای ادامه نمانده",
+  "add_batch_none_body": "همهٔ سوئیچ‌های این‌جا تمام شده‌اند یا حذف شده‌اند.",
+  "devices_unfinished_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} سوئیچ نیمه‌کاره است"
+      }
+    }
+  ],
+  "devices_unfinished_body": "هر کدام در مرحله‌ای ماند که صفحه‌اش بسته شد. با هم ادامه دهید، یا تک‌تک از فهرست.",
+  "devices_continue_all": "ادامهٔ همه"
 }
