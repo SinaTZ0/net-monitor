@@ -1,28 +1,9 @@
-import { and, asc, count, eq, gte, isNotNull } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
-import { area, building, device, syslogMessage } from "#/db/schema";
+import { building, device, syslogMessage } from "#/db/schema";
 
 /*===== Devices =====*/
-/** Monitored devices the monitor's own sign-in found lines missing on, oldest first. */
-export function findIncompleteDevices({ db }: { db: Database }) {
-  return db
-    .select({
-      id: device.id,
-      name: device.name,
-      mgmtIp: device.mgmtIp,
-      kind: device.kind,
-      buildingName: building.name,
-      areaName: area.name,
-      missing: device.setupMissing,
-    })
-    .from(device)
-    .innerJoin(building, eq(building.id, device.buildingId))
-    .leftJoin(area, eq(area.id, device.areaId))
-    .where(isNotNull(device.setupMissing))
-    .orderBy(asc(device.createdAt), asc(device.id));
-}
-
 export async function findSetupDevice({ db, deviceId }: { db: Database; deviceId: number }) {
   const [row] = await db
     .select({

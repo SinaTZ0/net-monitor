@@ -77,6 +77,27 @@ const deviceDetailSchema = z.object({
 
 export type DeviceDetail = z.infer<typeof deviceDetailSchema>;
 
+/*===== Devices Page =====*/
+// Every device on one list (`/devices`): what and where it is, its state, and for a switch the template's sections the
+// monitor's sign-in found it lacking (PLAN.md 3.10), so the list says which ones still need setting up.
+
+const deviceRowSchema = z.object({
+  id: z.int(),
+  name: z.string(),
+  kind: z.enum(DEVICE_KINDS),
+  mgmtIp: z.string(),
+  model: z.string().nullable(),
+  buildingId: z.int(),
+  buildingName: z.string(),
+  areaName: z.string().nullable(),
+  state: z.enum(DEVICE_STATES),
+  since: z.date().nullable(),
+  /** Empty when the switch has the whole template, or isn't a switch. */
+  missing: z.array(z.enum(SETUP_SECTIONS)),
+});
+
+export type DeviceRow = z.infer<typeof deviceRowSchema>;
+
 /*===== Adding a Device =====*/
 // An admin adds a device the seed and CDP don't know (PLAN.md 3.7, 3.9). Structure only here; `validation.ts` checks
 // meaning (an address, a free-text name) and the service checks the building, floor and parent exist and fit.
@@ -182,6 +203,9 @@ export const deviceDetailContract = oc
   .input(z.strictObject({ deviceId: z.int().positive() }))
   .output(deviceDetailSchema);
 
+/** Every device with its place and state, by building and name: the devices page. */
+export const deviceAllContract = oc.errors({ ...commonErrors, ...authErrors }).output(z.array(deviceRowSchema));
+
 /** Every device's ID and name, by name: what a device filter offers (`/events`). */
 export const deviceListContract = oc
   .errors({ ...commonErrors, ...authErrors })
@@ -210,6 +234,7 @@ export const deviceAddRangeContract = oc
 
 export const deviceContract = {
   detail: deviceDetailContract,
+  all: deviceAllContract,
   list: deviceListContract,
   formOptions: deviceFormOptionsContract,
   create: deviceCreateContract,

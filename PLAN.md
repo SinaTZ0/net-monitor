@@ -255,13 +255,14 @@ Pages (all behind login. No public sign-up: users are created by an admin or a s
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/` Map                   | Campus view: the two buildings as boxes with a health summary (switches up/down, worst link) and the inter-building link with its traffic. Click a building to open its map.            |
 | `/map/$buildingId`        | React Flow map of one building, legend, "last updated" time, stale-data banner, filter (show APs / only problems)                                                                       |
+| `/devices`                | Every device: kind, address, building and floor, model, state; search and state filter. Admins add devices here (3.10)                                                                  |
 | `/devices/$deviceId`      | Header (state, uptime, model, IOS, IP), ports table (status, speed, current in/out, errors), traffic charts (1 h / 24 h / 7 d / 30 d), recent events, config versions                   |
 | `/events`                 | Filterable audit log: type, device, user, source IP, date range. Export CSV.                                                                                                            |
 | `/configs/$deviceId`      | Version list; side-by-side or unified diff between any two versions; download                                                                                                           |
 | `/settings/devices`       | Devices, links, parents, positions (admin)                                                                                                                                              |
 | `/settings/notifications` | Channels, rules, "send test message" (admin)                                                                                                                                            |
 | `/settings/users`         | Users and roles (admin)                                                                                                                                                                 |
-| `/settings/setup`         | Add device (3.10): devices added but not set up yet; each one's setup page backs the switch up, adds the template's missing lines (4.1) and starts monitoring it. (admin)               |
+| `/settings/setup/$id`     | One switch's setup (3.10), from the devices page: backs it up, adds the template's missing lines (4.1). (admin)                                                                         |
 | `/settings/topology`      | CDP check: links in the DB that CDP disagrees with, CDP neighbours missing from the DB, devices that answer ping but aren't in the DB. Accept or ignore each one. (admin)               |
 | `/tv`                     | Kiosk view for a wall screen: full screen, dark, auto-fit, no chrome. Shows both buildings side by side, or rotates between them every N seconds. Signed in with a read-only token URL. |
 
@@ -359,8 +360,8 @@ app first takes the backup, then adds the minimal config for it to work with thi
 script planned in 4.1 (`scripts/switch-config/`) with a page, and moves "pushing config from the UI" out of 10 for this
 one template.
 
-- **Adding a device** (map arrange mode, `/settings/topology`, `/settings/setup`, whose page and nav are titled "Add
-  device"): access points and the rest are only pinged, watched at once. A switch or core is only added when the
+- **Adding a device** (map arrange mode, `/settings/topology`, and `/devices`, which replaced the "Add device" page
+  `/settings/setup` on 2026-11-17, the user's request: a devices page with the add buttons on it): access points and the rest are only pinged, watched at once. A switch or core is only added when the
   monitor's SSH works (the user's call, 2026-11-17: there are no waiting devices, no "Add without activating", and the
   `device.pending` column was dropped, its rows deleted, in migration 0007). **Add** first has the monitor read
   `show version` at the address with its own account (`SWITCH_SSH_USER`), which also names a switch left without a
@@ -368,10 +369,10 @@ one template.
   stored and a dialog says why (the SSH side's reason). Then the device is stored and the monitor signs in again by
   the row: the sign-in backs the config up and pins the host key (should it fail, the row is deleted again). The
   device is monitored, and the template's sections it still lacks (planned as below, the clock left out) are kept in
-  `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with
+  `device.setup_missing`: the devices page marks it "Needs setup" (with a filter for them) and offers
   Check again and Set up, and SNMP is polled only when neither `snmp` nor `access` is missing.
 - **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
-  SSH doesn't work): "Add a range" on `/settings/setup` takes a first and last address (at most 256), a building, and
+  SSH doesn't work): "Add a range" on `/devices` takes a first and last address (at most 256), a building, and
   optionally a floor and upstream device for all of them. `device.addRange` streams each address's outcome: an address
   a device already has is left alone; a TCP probe of port 22 (2 s, 32 at once) skips the silent ones; the monitor's own
   account reads `show version` for the hostname and model; then each is added as **Add** adds one (4 at once). Where
@@ -379,7 +380,7 @@ one template.
   Stop or closing the sheet ends the stream and starts no more addresses. On the simulated network, `SIM_UNLISTED`
   (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at 192.168.0.97–99 (the last refuses the
   monitor's account).
-- **Set up** is for a monitored switch that lacks some of the template: the page's list, or `/settings/setup/$deviceId`
+- **Set up** is for a monitored switch that lacks some of the template: the devices page, or `/settings/setup/$deviceId`
   directly.
 - **The monitor's account** (the user's call, 2026-11-17: no username and password on the page): every stored switch
   already takes the monitor's own privilege-15 account (`SWITCH_SSH_USER`), so the setup reads, applies and saves with

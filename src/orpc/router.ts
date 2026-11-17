@@ -11,6 +11,7 @@ import {
 } from "#/orpc/config/procedure";
 import {
   deviceAddRangeProcedure,
+  deviceAllProcedure,
   deviceCreateProcedure,
   deviceDetailProcedure,
   deviceFormOptionsProcedure,
@@ -41,7 +42,7 @@ import { tvViewProcedure } from "#/orpc/tv/procedure";
 import {
   setupActivateProcedure,
   setupDeviceProcedure,
-  setupDevicesProcedure,
+  setupSettingsProcedure,
   setupPrepareProcedure,
   setupRunProcedure,
   setupSaveProcedure,
@@ -64,7 +65,7 @@ export const router = implementer.router({
     fetchAll: configFetchAllProcedure,
   },
   setup: {
-    devices: setupDevicesProcedure,
+    settings: setupSettingsProcedure,
     device: setupDeviceProcedure,
     prepare: setupPrepareProcedure,
     run: setupRunProcedure,
@@ -73,6 +74,7 @@ export const router = implementer.router({
   },
   device: {
     detail: deviceDetailProcedure,
+    all: deviceAllProcedure,
     list: deviceListProcedure,
     formOptions: deviceFormOptionsProcedure,
     create: deviceCreateProcedure,

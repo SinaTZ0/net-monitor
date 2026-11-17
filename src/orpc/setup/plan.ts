@@ -10,6 +10,10 @@ import type { AccessList, SnmpUser } from "#/orpc/setup/switch-text";
 export const SETUP_SECTIONS = ["access", "time", "logging", "logins", "archive", "snmp"] as const;
 export type SetupSection = (typeof SETUP_SECTIONS)[number];
 
+/** A stored section name (`device.setup_missing` is plain text) that is still one of the template's. */
+export const isSetupSection = (value: string): value is SetupSection =>
+  (SETUP_SECTIONS as readonly string[]).includes(value);
+
 /** A line the running-config must (or must no longer) hold once the change took. */
 export type Expectation =
   | {

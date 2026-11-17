@@ -6,7 +6,7 @@ import {
   MapIcon,
   NetworkIcon,
   ScrollTextIcon,
-  ServerCogIcon,
+  ServerIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -32,14 +32,7 @@ import { m } from "#/paraglide/messages";
 
 type NavItem = {
   label: () => string;
-  to:
-    | "/"
-    | "/events"
-    | "/availability"
-    | "/configs"
-    | "/settings/setup"
-    | "/settings/topology"
-    | "/settings/notifications";
+  to: "/" | "/devices" | "/events" | "/availability" | "/configs" | "/settings/topology" | "/settings/notifications";
   icon: LucideIcon;
 };
 
@@ -47,13 +40,13 @@ type NavItem = {
 // section is shown to admins only (its pages are guarded by `admin_layout` and its procedures).
 const MONITOR_ITEMS: NavItem[] = [
   { label: m.nav_home, to: "/", icon: MapIcon },
+  { label: m.nav_devices, to: "/devices", icon: ServerIcon },
   { label: m.nav_events, to: "/events", icon: ScrollTextIcon },
   { label: m.nav_availability, to: "/availability", icon: CalendarCheckIcon },
 ];
 
 const ADMIN_ITEMS: NavItem[] = [
   { label: m.nav_configs, to: "/configs", icon: FileCodeIcon },
-  { label: m.nav_setup, to: "/settings/setup", icon: ServerCogIcon },
   { label: m.nav_topology, to: "/settings/topology", icon: NetworkIcon },
   { label: m.nav_notifications, to: "/settings/notifications", icon: BellIcon },
 ];
@@ -101,11 +94,15 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
   const matchRoute = useMatchRoute();
   const { setOpenMobile } = useSidebar();
 
-  /** The map lives under its own address (`/map/…`), so the map item stays lit there too. */
-  const isActive = (to: NavItem["to"]) =>
-    to === "/"
-      ? Boolean(matchRoute({ to: "/" }) || matchRoute({ to: "/map/$buildingId", fuzzy: true }))
-      : Boolean(matchRoute({ to, fuzzy: true }));
+  /**
+   * The map lives under its own address (`/map/…`), so the map item stays lit there too; a switch's setup page is
+   * reached from the devices page, so that item stays lit on it.
+   */
+  const isActive = (to: NavItem["to"]) => {
+    if (to === "/") return Boolean(matchRoute({ to: "/" }) || matchRoute({ to: "/map/$buildingId", fuzzy: true }));
+    if (to === "/devices" && matchRoute({ to: "/settings/setup/$deviceId" })) return true;
+    return Boolean(matchRoute({ to, fuzzy: true }));
+  };
 
   return (
     <SidebarGroup>

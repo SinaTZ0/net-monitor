@@ -25,6 +25,7 @@ import {
   findDevicesByIps,
   findDeviceLinks,
   findDeviceNames,
+  findDeviceRows,
   findDeviceSummary,
   findFormOptions,
   findPorts,
@@ -32,6 +33,7 @@ import {
   insertDevice,
 } from "#/orpc/device/repository";
 import { addressRangeSchema, deviceFieldsSchema } from "#/orpc/device/validation";
+import { isSetupSection } from "#/orpc/setup/plan";
 import { activateWithMonitorAccount } from "#/orpc/setup/service";
 import { m } from "#/paraglide/messages";
 
@@ -114,6 +116,17 @@ const knownKind = (kind: string): DeviceKind =>
 export async function listDevices({ db }: { db: Database }) {
   const rows = await findDeviceNames({ db });
   return rows.map((row) => ({ ...row, kind: knownKind(row.kind) }));
+}
+
+/** The devices page: every device, a device the collector hasn't seen yet as `unknown`. */
+export async function listDeviceRows({ db }: { db: Database }) {
+  const rows = await findDeviceRows({ db });
+  return rows.map((row) => ({
+    ...row,
+    kind: knownKind(row.kind),
+    state: (row.state ?? "unknown") as DeviceState,
+    missing: (row.missing ?? []).filter(isSetupSection),
+  }));
 }
 
 /*===== Adding a Device =====*/

@@ -141,10 +141,10 @@ function DeviceForm({
       onSuccess: async (result, input) => {
         // Nothing was stored: the dialog asks what to do.
         if (result.kind === "not-ready") return setNotReady(result);
-        // The new device is on the map (or in its panel), in the device lists, may settle a topology difference, and
-        // may wait on the setup page.
+        // The new device is on the map (or in its panel), in the device lists (the devices page's among them), and may
+        // settle a topology difference.
         await Promise.all(
-          [orpc.map.key(), orpc.device.key(), orpc.topology.key(), orpc.setup.key()].map((queryKey) =>
+          [orpc.map.key(), orpc.device.key(), orpc.topology.key()].map((queryKey) =>
             queryClient.invalidateQueries({ queryKey }),
           ),
         );

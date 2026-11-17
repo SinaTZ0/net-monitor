@@ -7,25 +7,11 @@ import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 import { SETUP_SECTIONS } from "#/orpc/setup/plan";
 
 /*===== Device Setup =====*/
-// `/settings/setup` (PLAN.md 3.10): for a monitored switch that lacks some of the template (PLAN.md 4.1), the monitor
+// `/settings/setup/$deviceId` (PLAN.md 3.10): for a monitored switch that lacks some of the template (PLAN.md 4.1), the monitor
 // signs in with its own account, backs the config up, shows the lines the switch lacks, types them once an admin
 // agrees, checks them, and monitors it with them. Saving to the startup-config is a separate step.
 
 const idSchema = z.int().positive();
-
-/*------ Incomplete Devices ------*/
-/** Monitored, but the monitor's own sign-in found these sections of the template missing on the switch. */
-const incompleteDeviceSchema = z.object({
-  id: z.int(),
-  name: z.string(),
-  mgmtIp: z.string(),
-  kind: z.enum(DEVICE_KINDS),
-  buildingName: z.string(),
-  areaName: z.string().nullable(),
-  missing: z.array(z.enum(SETUP_SECTIONS)),
-});
-
-export type IncompleteDevice = z.infer<typeof incompleteDeviceSchema>;
 
 const settingsSchema = z.object({
   /** `MONITOR_ADDRESS`: empty turns the page off. */
@@ -116,12 +102,8 @@ const setupErrors = {
 const adminErrors = { ...commonErrors, ...authErrors, ...roleErrors };
 
 /*===== Procedures =====*/
-export const setupDevicesContract = oc.errors(adminErrors).output(
-  z.object({
-    settings: settingsSchema,
-    incomplete: z.array(incompleteDeviceSchema),
-  }),
-);
+/** What the server's environment gives the setup: shown on the devices page and each device's setup. */
+export const setupSettingsContract = oc.errors(adminErrors).output(settingsSchema);
 
 export const setupDeviceContract = oc
   .errors({ ...adminErrors, ...notFoundErrors })
@@ -153,7 +135,7 @@ export const setupActivateContract = oc
   .output(z.object({ missing: z.array(z.enum(SETUP_SECTIONS)) }));
 
 export const setupContract = {
-  devices: setupDevicesContract,
+  settings: setupSettingsContract,
   device: setupDeviceContract,
   prepare: setupPrepareContract,
   // Not `apply`: the client is a function, and `client.setup.apply` would be `Function.prototype.apply`.

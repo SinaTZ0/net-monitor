@@ -9,6 +9,29 @@ export async function findDeviceNames({ db }: { db: Database }) {
   return db.select({ id: device.id, name: device.name, kind: device.kind }).from(device).orderBy(device.name);
 }
 
+/** Every device with its building, floor and state, by building and name. */
+export function findDeviceRows({ db }: { db: Database }) {
+  return db
+    .select({
+      id: device.id,
+      name: device.name,
+      kind: device.kind,
+      mgmtIp: device.mgmtIp,
+      model: device.model,
+      buildingId: device.buildingId,
+      buildingName: building.name,
+      areaName: area.name,
+      state: deviceStatus.state,
+      since: deviceStatus.since,
+      missing: device.setupMissing,
+    })
+    .from(device)
+    .innerJoin(building, eq(building.id, device.buildingId))
+    .leftJoin(area, eq(area.id, device.areaId))
+    .leftJoin(deviceStatus, eq(deviceStatus.deviceId, device.id))
+    .orderBy(asc(building.name), asc(device.name));
+}
+
 /*===== Device =====*/
 export async function findDeviceSummary({ db, deviceId }: { db: Database; deviceId: number }) {
   const [row] = await db

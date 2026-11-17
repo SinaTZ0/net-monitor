@@ -2,6 +2,7 @@ import {
   addDeviceRange,
   checkDeviceRange,
   createDevice,
+  listDeviceRows,
   listDevices,
   readDeviceDetail,
   readDeviceFormOptions,
@@ -20,6 +21,12 @@ export const deviceDetailProcedure = base.device.detail
     if (result.kind === "not-found") throw errors.NOT_FOUND({ data: { errors: [], fields: {} } });
     return result.detail;
   });
+
+/*===== All =====*/
+export const deviceAllProcedure = base.device.all
+  .use(requireUserMiddleware)
+  .use(provideDbMiddleware)
+  .handler(({ context }) => listDeviceRows({ db: context.db }));
 
 /*===== List =====*/
 export const deviceListProcedure = base.device.list

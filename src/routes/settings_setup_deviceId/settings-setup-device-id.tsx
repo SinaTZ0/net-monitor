@@ -96,10 +96,10 @@ function SetupDevicePage() {
         error: describeApiFailure({ error, fallback: m.setup_failed() }).message ?? m.setup_failed(),
       }));
     } finally {
-      // What the switch lacks may have changed: on the setup page, and its SNMP polling on the map and the archive.
+      // What the switch lacks may have changed: on the devices page, and its SNMP polling on the map and the archive.
       await Promise.all(
-        [orpc.setup.key(), orpc.map.key(), orpc.config.key(), orpc.availability.key()].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
+        [orpc.setup.key(), orpc.device.key(), orpc.map.key(), orpc.config.key(), orpc.availability.key()].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
         ),
       );
     }
@@ -113,13 +113,13 @@ function SetupDevicePage() {
       {/*===== Header =====*/}
       <div className="flex flex-col gap-3">
         <Link
-          to="/settings/setup"
+          to="/devices"
           className="inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowRightIcon className="size-4 ltr:rotate-180" />
-          {m.setup_back()}
+          {m.nav_devices()}
         </Link>
-        <PageHeader kicker={m.setup_title()} title={m.setup_device_title({ device: device.name })} />
+        <PageHeader kicker={m.devices_title()} title={m.setup_device_title({ device: device.name })} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
           <bdi dir="ltr" className="font-mono tabular-nums">
             {device.mgmtIp}

@@ -5,9 +5,9 @@ import {
   activateWithMonitorAccount,
   applySetup,
   failureText,
-  listIncompleteDevices,
   prepareSetup,
   readSetupDevice,
+  readSetupSettings,
   saveOnSwitch,
 } from "#/orpc/setup/service";
 import type { SetupFailure } from "#/orpc/setup/service";
@@ -20,10 +20,9 @@ const failureData = (failure: SetupFailure, reason: (text: string) => string) =>
   data: { errors: [failure.kind === "failed" ? reason(failure.reason) : failureText(failure)], fields: {} },
 });
 
-export const setupDevicesProcedure = base.setup.devices
+export const setupSettingsProcedure = base.setup.settings
   .use(requireRoleMiddleware("admin"))
-  .use(provideDbMiddleware)
-  .handler(({ context }) => listIncompleteDevices({ db: context.db }));
+  .handler(() => readSetupSettings());
 
 export const setupDeviceProcedure = base.setup.device
   .use(requireRoleMiddleware("admin"))

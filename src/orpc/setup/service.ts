@@ -8,15 +8,9 @@ import { archiveAccount, fetchAndStoreConfig, targetOf } from "#/orpc/config/ser
 import { ConfigFetchError, execOnce, fetchSwitchConfig, openShell } from "#/orpc/config/ssh.server";
 import type { SshCredentials, SshTarget, SwitchShell } from "#/orpc/config/ssh.server";
 import type { SetupPlanView, SetupPrepared, SetupStepEvent } from "#/orpc/setup/contract";
-import { planSetup, SETUP_SECTIONS, unmetExpectations } from "#/orpc/setup/plan";
+import { planSetup, unmetExpectations } from "#/orpc/setup/plan";
 import type { SetupChange, SetupNote, SetupPlan, SetupSection, SetupSettings } from "#/orpc/setup/plan";
-import {
-  activateDevice,
-  countSyslogSince,
-  findIncompleteDevices,
-  findSetupDevice,
-  saveDeviceFacts,
-} from "#/orpc/setup/repository";
+import { activateDevice, countSyslogSince, findSetupDevice, saveDeviceFacts } from "#/orpc/setup/repository";
 import {
   managementInterface,
   parseAccessList,
@@ -61,20 +55,10 @@ const settingsView = () => {
 const monitorAccount = (): SshCredentials | { kind: "no-account" } => archiveAccount() ?? { kind: "no-account" };
 
 /*===== Reading =====*/
-/** The setup page: its settings and the monitored switches that lack some of the template. */
-export async function listIncompleteDevices({ db }: { db: Database }) {
-  const incomplete = await findIncompleteDevices({ db });
-  return {
-    settings: settingsView(),
-    incomplete: incomplete.map((row) => ({
-      ...row,
-      kind: row.kind as DeviceKind,
-      missing: (row.missing ?? []).filter(isSection),
-    })),
-  };
+/** The devices page's settings summary (the switches lacking parts of the template are on its list). */
+export function readSetupSettings() {
+  return settingsView();
 }
-
-const isSection = (value: string): value is SetupSection => (SETUP_SECTIONS as readonly string[]).includes(value);
 
 export async function readSetupDevice({ db, deviceId }: { db: Database; deviceId: number }) {
   const found = await findSetupDevice({ db, deviceId });

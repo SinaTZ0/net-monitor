@@ -19,8 +19,8 @@ import { ADDRESS_RANGE_MAX, ipv4ToNumber, rangeSize } from "#/orpc/device/addres
 import type { DeviceFormOptions, RangeAddress, RangeOutcome } from "#/orpc/device/contract";
 import { addressRangeSchema } from "#/orpc/device/validation";
 import { m } from "#/paraglide/messages";
-import { rangeFormCheck } from "#/routes/settings_setup/schema";
-import type { RangeFormValues } from "#/routes/settings_setup/schema";
+import { rangeFormCheck } from "#/routes/devices/schema";
+import type { RangeFormValues } from "#/routes/devices/schema";
 
 /*===== Add a Range =====*/
 // An admin gives a range of addresses and where the switches in it go (PLAN.md 3.10). The server tries the monitor's
@@ -127,10 +127,10 @@ function RangeForm({ options, onDone }: { options: DeviceFormOptions; onDone: ()
     } finally {
       abort.current = null;
       if (added > 0) {
-        // New monitored switches: on the map (or its devices panel), in the device lists, the setup page's list of
-        // incomplete ones, the archive and the availability page.
+        // New monitored switches: on the map (or its devices panel), in the device lists (the devices page's among
+        // them), the archive and the availability page.
         await Promise.all(
-          [orpc.map.key(), orpc.device.key(), orpc.topology.key(), orpc.setup.key(), orpc.config.key()].map(
+          [orpc.map.key(), orpc.device.key(), orpc.topology.key(), orpc.config.key(), orpc.availability.key()].map(
             (queryKey) => queryClient.invalidateQueries({ queryKey }),
           ),
         );
