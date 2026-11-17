@@ -124,10 +124,12 @@ function ConfigsPage() {
           {/*===== All Switches =====*/}
           <section className="flex flex-col gap-3">
             <h2 className="text-h3">{m.configs_all_title()}</h2>
+            {/* A table from `sm` up; on a phone each switch is a card of its own, its cells labelled in place, where four
+                columns only fit by scrolling sideways. */}
             <div className="relative overflow-x-auto rounded-lg bg-card shadow-sm ring-1 ring-border">
-              <table className="w-full min-w-2xl text-body-sm">
+              <table className="w-full text-body-sm max-sm:block sm:min-w-2xl">
                 <caption className="sr-only">{m.configs_title()}</caption>
-                <thead className="bg-muted text-kicker text-muted-foreground ltr:tracking-wider ltr:uppercase">
+                <thead className="bg-muted text-kicker text-muted-foreground max-sm:hidden ltr:tracking-wider ltr:uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-2 text-start font-medium">
                       {m.configs_col_device()}
@@ -143,7 +145,7 @@ function ConfigsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-sm:block">
                   {data.devices.map((entry) => (
                     <DeviceRow key={entry.id} entry={entry} />
                   ))}
@@ -281,8 +283,8 @@ function IssueCard({ issue }: { issue: Issue }) {
 /*===== All Switches =====*/
 function DeviceRow({ entry }: { entry: ArchiveDevice }) {
   return (
-    <tr className="border-t align-top">
-      <th scope="row" className="px-4 py-2 text-start font-normal">
+    <tr className="align-top not-first:border-t max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3 sm:border-t">
+      <th scope="row" className="text-start font-normal max-sm:col-span-2 sm:px-4 sm:py-2">
         <Link
           to="/configs/$deviceId"
           params={{ deviceId: String(entry.id) }}
@@ -310,19 +312,29 @@ function DeviceRow({ entry }: { entry: ArchiveDevice }) {
           </div>
         )}
       </th>
-      <td className="px-4 py-2 whitespace-nowrap">{formatNumber(entry.versionCount ?? 0)}</td>
-      <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
+      <td className="whitespace-nowrap sm:px-4 sm:py-2">
+        <CellLabel>{m.configs_col_versions()}</CellLabel>
+        {formatNumber(entry.versionCount ?? 0)}
+      </td>
+      <td className="whitespace-nowrap text-muted-foreground sm:px-4 sm:py-2">
+        <CellLabel>{m.configs_col_changed()}</CellLabel>
         {entry.lastChangeAt ? (
           <time dateTime={entry.lastChangeAt.toISOString()}>{formatDate(entry.lastChangeAt, dateTime)}</time>
         ) : (
           "—"
         )}
       </td>
-      <td className="px-4 py-2">
+      <td className="max-sm:col-span-2 sm:px-4 sm:py-2">
+        <CellLabel>{m.configs_col_fetch()}</CellLabel>
         <FetchState entry={entry} />
       </td>
     </tr>
   );
+}
+
+/** A cell's column name, written above it on a phone, where the table's head is hidden. */
+function CellLabel({ children }: { children: ReactNode }) {
+  return <span className="mb-0.5 block text-kicker text-muted-foreground sm:hidden">{children}</span>;
 }
 
 /** The last fetch: when it worked, or why it didn't. */
