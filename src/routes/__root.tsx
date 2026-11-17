@@ -25,7 +25,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   staleTime: Infinity,
   head: () => ({
     meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }],
-    links: [{ rel: "stylesheet", href: appCss }],
+    // The SVG for browsers that take one (sharp at every size); `favicon.ico` for the rest, which ask for it unlinked.
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+    ],
   }),
   shellComponent: RootDocument,
   errorComponent: RootError,
