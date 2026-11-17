@@ -1614,5 +1614,37 @@
         "": "VLAN {vlanText}"
       }
     }
+  ],
+  "jack_name_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} نویسه."
+      }
+    }
+  ],
+  "jack_name_action": "نام‌گذاری این پریز",
+  "jack_rename_action": "تغییر نام",
+  "jack_name_field": "نام پریز",
+  "jack_name_hint": "همان که روی پریز نوشته شده، مثل اتاق ۳۱۲ · ب. خالی بگذارید تا نام پاک شود.",
+  "jack_name_save": "ذخیره",
+  "jack_name_cancel": "انصراف",
+  "jack_name_saved": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "با نام {label} ذخیره شد"
+      }
+    }
+  ],
+  "jack_name_removed": "نام پریز پاک شد",
+  "jack_name_failed": "نام ذخیره نشد. دوباره امتحان کنید.",
+  "jack_named": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "پریز {label}"
+      }
+    }
   ]
 }

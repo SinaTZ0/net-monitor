@@ -2,8 +2,10 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { DEVICE_STATES } from "#/lib/network-constants";
+import { persianText } from "#/lib/persian-text";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
-import { authErrors } from "#/orpc/middleware/auth/auth.errors";
+import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
+import { m } from "#/paraglide/messages";
 
 /*===== Jack Finder =====*/
 // `/tools/jack-finder` (PLAN.md 3.12): which switch port a wall jack is patched to. The person hunting plugs a laptop
@@ -62,6 +64,8 @@ const jackSwitchSchema = z.object({
   vlans: z.record(z.string(), z.int()),
   /** Each port's description, by short port name (`ifAlias`, read over SNMP). Empty ones are left out. */
   descriptions: z.record(z.string(), z.string()),
+  /** The wall jack named on each port (`Room 312 · B`), by short port name. */
+  jacks: z.record(z.string(), z.string()),
 });
 
 export type JackSwitch = z.infer<typeof jackSwitchSchema>;
@@ -123,9 +127,39 @@ export const jackWatchContract = oc
     }),
   );
 
+/*------ Name ------*/
+
+export const JACK_LABEL_MAX_LENGTH = 60;
+
+/** A wall jack's name as people write it on the plate: a room and a letter, often Persian. Empty removes the name. */
+export const jackLabelSchema = persianText().max(JACK_LABEL_MAX_LENGTH, {
+  error: () => m.jack_name_too_long({ max: JACK_LABEL_MAX_LENGTH }),
+});
+
+/** A switch port's short name as syslog writes it: `Gi0/7`, `Fa0/24`, `Gi1/0/48`, `Te1/1/1`. */
+const jackPortSchema = z
+  .string()
+  .max(32)
+  .regex(/^[A-Za-z]+\d+(\/\d+)*$/);
+
+/**
+ * Names (or renames) the wall jack on a switch port, or removes the name with an empty label. Admins only: names are
+ * shared with everyone, as the map is. The switch's own port description is left as it is.
+ */
+export const jackNameContract = oc
+  .errors({
+    ...commonErrors,
+    ...authErrors,
+    ...roleErrors,
+    NOT_FOUND: { message: "The switch does not exist.", data: errorDataSchema },
+  })
+  .input(z.strictObject({ deviceId: z.int().positive(), port: jackPortSchema, label: jackLabelSchema }))
+  .output(z.object({ deviceId: z.int(), port: z.string(), label: z.string().nullable() }));
+
 export const jackContract = {
   places: jackPlacesContract,
   clock: jackClockContract,
   scope: jackScopeContract,
   watch: jackWatchContract,
+  name: jackNameContract,
 };

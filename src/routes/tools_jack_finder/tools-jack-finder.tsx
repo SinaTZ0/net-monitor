@@ -100,6 +100,7 @@ function JackFinderPage() {
           onNext={() => void start({ replace: true })}
           onStop={() => void navigate({ search: { building: building.id, floor: search.floor } })}
           restarting={starting}
+          canName={isAdmin}
         />
       ) : (
         <PlacePicker
@@ -126,6 +127,7 @@ type HuntProps = {
   onNext: () => void;
   onStop: () => void;
   restarting: boolean;
+  canName: boolean;
 };
 
 function Hunt({ buildingId, areaId, since, ...actions }: HuntProps) {

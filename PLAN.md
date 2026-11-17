@@ -489,7 +489,7 @@ team's day-to-day chores, grouped under **Tools** («ابزارها») in the si
 (`/tools/<tool>` → `tools_<tool>/`). Every signed-in user may use them (they only read), and they are built for a
 phone first: they are used standing in a corridor, cable in one hand.
 
-**1. Jack finder (`/tools/jack-finder`) — building now.** Which switch port is this wall jack patched to? The team's
+**1. Jack finder (`/tools/jack-finder`) — built 2026-11-18.** Which switch port is this wall jack patched to? The team's
 manual way: SSH to every switch of the floor, `terminal monitor` on each, plug a laptop into the jack a few times and
 watch for the `%LINK-3-UPDOWN` lines. The monitor already receives those lines from every switch over syslog
 (3.2: `port_up` / `port_down` events, with the receive time), so the tool needs no SSH at all:
@@ -508,8 +508,10 @@ watch for the `%LINK-3-UPDOWN` lines. The monitor already receives those lines f
   running-config). Such a switch is named on the page, so a silent result isn't read as "no port".
 - **Phone**: one column, 40px+ targets, the screen kept awake while hunting (Screen Wake Lock), a vibration when a
   port is found (Android; iOS has no vibration for web pages), and the result readable at arm's length.
-- **Next**: "Name this jack" (`Room 312 · B`) saved per switch port, building a map of wall jacks that other tools
-  (find a host) answer with; optionally written to the port's `description` (running-config only, never `write memory`).
+- **Name this jack** (built): once a port is found, an admin names its jack (`Room 312 · B`, as on the wall plate) in
+  the answer panel; the name is stored per switch port (`wall_jack`) and shown whenever that port comes up again, so
+  the floor's jacks get mapped hunt by hunt. Find a host will answer with these names. Later, optionally: write the
+  name to the port's `description` too (running-config only, never `write memory`).
 
 **2. Hub finder.** Access ports with more than one MAC address: an unmanaged switch or hub under a desk. Reads
 `show mac address-table dynamic` over SSH with the monitor's account (SNMPv3 would need a `vlan-<id>` context per VLAN

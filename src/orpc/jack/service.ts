@@ -12,17 +12,21 @@ import type {
 } from "#/orpc/jack/contract";
 import { readPortConfig } from "#/orpc/jack/port-config";
 import {
+  deleteJack,
   findArea,
   findAreas,
   findBuilding,
   findBuildings,
   findDescriptions,
+  findJackDevice,
+  findJacks,
   findLastSyslog,
   findLatestConfigs,
   findPlacedSwitches,
   findPortEvents,
   findScopeSwitchIds,
   findScopeSwitches,
+  upsertJack,
 } from "#/orpc/jack/repository";
 
 /*===== Places =====*/
@@ -62,10 +66,11 @@ export async function readScope({ db, buildingId, areaId }: { db: Database } & J
 
   const rows = await findScopeSwitches({ db, buildingId, areaId });
   const deviceIds = rows.map((row) => row.id);
-  const [lastSyslog, configs, descriptions] = await Promise.all([
+  const [lastSyslog, configs, descriptions, jacks] = await Promise.all([
     findLastSyslog({ db, deviceIds }),
     findLatestConfigs({ db, deviceIds }),
     findDescriptions({ db, deviceIds }),
+    findJacks({ db, deviceIds }),
   ]);
 
   const switches = rows.map((row): JackSwitch => {
@@ -89,6 +94,9 @@ export async function readScope({ db, buildingId, areaId }: { db: Database } & J
       vlans: ports.vlans,
       descriptions: Object.fromEntries(
         descriptions.filter((entry) => entry.deviceId === row.id).map((entry) => [entry.port, entry.description]),
+      ),
+      jacks: Object.fromEntries(
+        jacks.filter((entry) => entry.deviceId === row.id).map((entry) => [entry.port, entry.label]),
       ),
     };
   });
@@ -118,4 +126,31 @@ export async function watchPorts({
     return [{ id: row.id, at: row.at, deviceId: row.deviceId, port, state: row.type === "port_up" ? "up" : "down" }];
   });
   return { now, ended: false, events };
+}
+
+/*===== Name =====*/
+
+export type NameResult = { kind: "ok"; label: string | null } | { kind: "not-found" };
+
+/** Names the wall jack on a switch port, or removes its name when `label` is empty (already trimmed by the contract). */
+export async function nameJack({
+  db,
+  deviceId,
+  port,
+  label,
+  userId,
+}: {
+  db: Database;
+  deviceId: number;
+  port: string;
+  label: string;
+  userId: string;
+}): Promise<NameResult> {
+  if (!(await findJackDevice({ db, deviceId }))) return { kind: "not-found" };
+  if (label === "") {
+    await deleteJack({ db, deviceId, port });
+    return { kind: "ok", label: null };
+  }
+  await upsertJack({ db, deviceId, port, label, userId });
+  return { kind: "ok", label };
 }

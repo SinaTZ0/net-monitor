@@ -1614,5 +1614,37 @@
         "": "VLAN {vlanText}"
       }
     }
+  ],
+  "jack_name_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} characters."
+      }
+    }
+  ],
+  "jack_name_action": "Name this jack",
+  "jack_rename_action": "Rename",
+  "jack_name_field": "Jack name",
+  "jack_name_hint": "As written on the wall plate, such as Room 312 · B. Leave it empty to remove the name.",
+  "jack_name_save": "Save",
+  "jack_name_cancel": "Cancel",
+  "jack_name_saved": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "Saved as {label}"
+      }
+    }
+  ],
+  "jack_name_removed": "Jack name removed",
+  "jack_name_failed": "The name wasn't saved. Try again.",
+  "jack_named": [
+    {
+      "declarations": ["input label"],
+      "match": {
+        "": "Jack {label}"
+      }
+    }
   ]
 }

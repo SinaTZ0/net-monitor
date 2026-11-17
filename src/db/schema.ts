@@ -544,6 +544,28 @@ export const topologyIgnore = pgTable("topology_ignore", {
   ignoredAt: timestamptz("ignored_at").notNull().defaultNow(),
 });
 
+/*===== Tools =====*/
+
+/**
+ * A wall jack's name (`Room 312 · B`), given on the jack finder (PLAN.md 3.12) to the switch port it is patched to.
+ * One name per port: a port feeds one jack. Kept when the switch is re-read; gone with the switch.
+ */
+export const wallJack = pgTable(
+  "wall_jack",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    /** The short port name syslog and the interface table use (`Gi0/7`). */
+    port: text("port").notNull(),
+    label: text("label").notNull(),
+    namedBy: text("named_by").references(() => user.id, { onDelete: "set null" }),
+    namedAt: timestamptz("named_at").notNull().defaultNow(),
+  },
+  (table) => [unique("wall_jack_device_id_port_unique").on(table.deviceId, table.port)],
+);
+
 /*===== Deploy Steps =====*/
 // The server's record of the deploy steps it ran (`deploy/steps/`, docs/deployment.md → Deploy Steps). Only the deploy
 // tool reads and writes it, through psql; the app never does. It lives in the database so that a restored dump rolls

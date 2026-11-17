@@ -71,6 +71,13 @@
       "when": 1794916144772,
       "tag": "0009_device_add_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794948533714,
+      "tag": "0010_wall_jack",
+      "breakpoints": true
     }
   ]
 }

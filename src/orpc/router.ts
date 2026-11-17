@@ -34,7 +34,13 @@ import {
 } from "#/orpc/device/procedure";
 import { eventExportProcedure, eventListProcedure } from "#/orpc/event/procedure";
 import { implementer } from "#/orpc/implementer.server";
-import { jackClockProcedure, jackPlacesProcedure, jackScopeProcedure, jackWatchProcedure } from "#/orpc/jack/procedure";
+import {
+  jackClockProcedure,
+  jackNameProcedure,
+  jackPlacesProcedure,
+  jackScopeProcedure,
+  jackWatchProcedure,
+} from "#/orpc/jack/procedure";
 import {
   mapAddLinkProcedure,
   mapCampusProcedure,
@@ -130,6 +136,7 @@ export const router = implementer.router({
     clock: jackClockProcedure,
     scope: jackScopeProcedure,
     watch: jackWatchProcedure,
+    name: jackNameProcedure,
   },
   map: {
     campus: mapCampusProcedure,

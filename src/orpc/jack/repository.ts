@@ -9,6 +9,7 @@ import {
   event,
   networkInterface,
   syslogMessage,
+  wallJack,
 } from "#/db/schema";
 import type { Database } from "#/db/client.server";
 
@@ -173,4 +174,48 @@ export async function findScopeSwitchIds({
       ),
     );
   return rows.map((row) => row.id);
+}
+
+/*===== Wall Jacks =====*/
+
+export async function findJacks({ db, deviceIds }: { db: Database; deviceIds: number[] }) {
+  if (deviceIds.length === 0) return [];
+  return db
+    .select({ deviceId: wallJack.deviceId, port: wallJack.port, label: wallJack.label })
+    .from(wallJack)
+    .where(inArray(wallJack.deviceId, deviceIds));
+}
+
+/** A switch or core by ID, or undefined: only those carry wall jacks. */
+export async function findJackDevice({ db, deviceId }: { db: Database; deviceId: number }) {
+  const [row] = await db
+    .select({ id: device.id })
+    .from(device)
+    .where(and(eq(device.id, deviceId), inArray(device.kind, JACK_DEVICE_KINDS)));
+  return row;
+}
+
+/** Names the port's jack, replacing a name it had. */
+export async function upsertJack({
+  db,
+  deviceId,
+  port,
+  label,
+  userId,
+}: {
+  db: Database;
+  deviceId: number;
+  port: string;
+  label: string;
+  userId: string;
+}) {
+  const values = { deviceId, port, label, namedBy: userId, namedAt: new Date() };
+  await db
+    .insert(wallJack)
+    .values(values)
+    .onConflictDoUpdate({ target: [wallJack.deviceId, wallJack.port], set: values });
+}
+
+export async function deleteJack({ db, deviceId, port }: { db: Database; deviceId: number; port: string }) {
+  await db.delete(wallJack).where(and(eq(wallJack.deviceId, deviceId), eq(wallJack.port, port)));
 }

@@ -3,11 +3,12 @@ import {
   PlugIcon,
   RotateCcwIcon,
   SquareIcon,
+  TagIcon,
   TimerOffIcon,
   TriangleAlertIcon,
   UnplugIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/primitive/alert/alert";
@@ -18,6 +19,7 @@ import { formatDate, formatList, formatNumber } from "#/lib/locale";
 import { cn } from "#/lib/utils";
 import type { JackPortEvent, JackScope, JackSwitch, JackSwitchProblem } from "#/orpc/jack/contract";
 import { m } from "#/paraglide/messages";
+import { JackNameForm } from "#/routes/tools_jack_finder/components/jack-name-form";
 import { rankPorts } from "#/routes/tools_jack_finder/ranking";
 import type { PortCandidate } from "#/routes/tools_jack_finder/ranking";
 
@@ -32,6 +34,8 @@ type Props = {
   onNext: () => void;
   onStop: () => void;
   restarting: boolean;
+  /** Admins may name the jack found. */
+  canName: boolean;
 };
 
 /** Lines shown in the feed; the ranking uses them all. */
@@ -41,7 +45,7 @@ const OTHER_PORTS = 5;
 
 const timeOfDay = { timeStyle: "medium" } as const;
 
-export function HuntView({ scope, watch, since, onNext, onStop, restarting }: Props) {
+export function HuntView({ scope, watch, since, onNext, onStop, restarting, canName }: Props) {
   const switches = new Map(scope.switches.map((entry) => [entry.id, entry]));
   const { candidates, found } = rankPorts({
     events: watch.events,
@@ -49,6 +53,9 @@ export function HuntView({ scope, watch, since, onNext, onStop, restarting }: Pr
   });
   const top = candidates[0];
   useFoundBuzz(found);
+  // The port being named, kept as it was when the form opened: the ranking can still change while the name is typed.
+  const [naming, setNaming] = useState<{ deviceId: number; port: string } | null>(null);
+  const foundLabel = found ? switches.get(found.deviceId)?.jacks[found.port] : undefined;
 
   const placeName = scope.area?.name ?? m.jack_whole_building();
   const troubled = scope.switches.filter((entry) => entry.problems.length > 0);
@@ -104,6 +111,32 @@ export function HuntView({ scope, watch, since, onNext, onStop, restarting }: Pr
           </AnswerPanel>
         )}
       </div>
+
+      {/*===== Name =====*/}
+      {/* Outside the live region: typing a name or its error shouldn't read the whole answer out again. */}
+      {canName && !watch.ended && naming ? (
+        <JackNameForm
+          key={`${naming.deviceId} ${naming.port}`}
+          deviceId={naming.deviceId}
+          port={naming.port}
+          label={switches.get(naming.deviceId)?.jacks[naming.port] ?? ""}
+          onDone={() => setNaming(null)}
+        />
+      ) : (
+        canName &&
+        found &&
+        !watch.ended && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full sm:w-fit"
+            onClick={() => setNaming({ deviceId: found.deviceId, port: found.port })}
+          >
+            <TagIcon data-icon="inline-start" />
+            {foundLabel ? m.jack_rename_action() : m.jack_name_action()}
+          </Button>
+        )
+      )}
 
       {/*===== Trust =====*/}
       {troubled.length > 0 && (
@@ -231,6 +264,7 @@ function AnswerPanel({
 function PortTitle({ candidate, device }: { candidate: PortCandidate; device: JackSwitch | undefined }) {
   const vlan = device?.vlans[candidate.port];
   const description = device?.descriptions[candidate.port];
+  const jack = device?.jacks[candidate.port];
   return (
     <div className="flex flex-col gap-1">
       {/* Each name is isolated as left to right, but lines up with the page: under the icon in Persian too. */}
@@ -242,6 +276,12 @@ function PortTitle({ candidate, device }: { candidate: PortCandidate; device: Ja
           <bdi dir="ltr">{candidate.port}</bdi>
         </span>
       </p>
+      {jack && (
+        <p className="flex items-center gap-2 text-h4">
+          <TagIcon aria-hidden className="size-5 shrink-0 text-primary" />
+          <span dir="auto">{m.jack_named({ label: jack })}</span>
+        </p>
+      )}
       {(vlan !== undefined || description) && (
         <p className="text-body-sm text-muted-foreground">
           {vlan !== undefined && m.jack_vlan({ vlan })}
