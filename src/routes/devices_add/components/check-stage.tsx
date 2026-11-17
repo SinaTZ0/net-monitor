@@ -47,7 +47,7 @@ export function CheckStage({ device }: { device: { id: number; name: string } })
   const waiting = ping === "waiting" || snmp === "waiting";
 
   return (
-    <Card>
+    <Card live={waiting}>
       <CardHeader>
         <CardTitle>{m.add_stage_check()}</CardTitle>
         <CardDescription>{m.add_check_intro()}</CardDescription>

@@ -2,8 +2,8 @@ import { RotateCwIcon } from "lucide-react";
 
 import { Button } from "#/components/primitive/button/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/primitive/card/card";
-import { Spinner } from "#/components/primitive/spinner/spinner";
 import { FormAlert } from "#/components/shared/form-alert/form-alert";
+import { LiveDot } from "#/components/shared/live-dot/live-dot";
 import { m } from "#/paraglide/messages";
 
 /*===== Reading =====*/
@@ -20,14 +20,14 @@ export function ReadingView({
   onRetry: () => void;
 }) {
   return (
-    <Card>
+    <Card live={failure === null}>
       <CardHeader>
         <CardTitle>{m.setup_step_plan()}</CardTitle>
       </CardHeader>
       <CardContent>
         {failure === null ? (
           <output className="flex items-center gap-2 text-body-sm text-muted-foreground">
-            <Spinner />
+            <LiveDot />
             {m.setup_reading()}
           </output>
         ) : (

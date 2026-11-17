@@ -7,6 +7,7 @@ import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { toast } from "#/components/primitive/toast/toast";
+import { LiveDot } from "#/components/shared/live-dot/live-dot";
 import { describeApiFailure } from "#/lib/api-error";
 import { kindNeedsSetup } from "#/lib/network-constants";
 import { client, orpc } from "#/orpc/client";
@@ -51,7 +52,7 @@ export function SelectionBar({
         disabled={switches.length === 0 || check.progress !== null}
         onClick={() => void check.run(switches.map((device) => device.id))}
       >
-        {check.progress ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
+        {check.progress ? <LiveDot data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
         {check.progress
           ? m.devices_group_checking({ done: check.progress.done, total: check.progress.total })
           : m.devices_group_check({ count: switches.length })}

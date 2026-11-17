@@ -22,8 +22,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/com
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#/components/primitive/field/field";
 import { Input } from "#/components/primitive/input/input";
 import { Progress, ProgressLabel, ProgressValue } from "#/components/primitive/progress/progress";
-import { Spinner } from "#/components/primitive/spinner/spinner";
 import { FormAlert } from "#/components/shared/form-alert/form-alert";
+import { LiveDot } from "#/components/shared/live-dot/live-dot";
 import { describeApiFailure } from "#/lib/api-error";
 import { DEVICE_KIND_LABEL } from "#/lib/device-labels";
 import { formatNumber } from "#/lib/locale";
@@ -245,7 +245,7 @@ function SearchRun({
 
   return (
     <>
-      <Card>
+      <Card live={run.running}>
         <CardHeader>
           <CardTitle>
             {run.running ? (
@@ -273,7 +273,7 @@ function SearchRun({
             {run.running && (
               <Progress value={done} max={run.total}>
                 <ProgressLabel>
-                  <Spinner />
+                  <LiveDot />
                   {m.device_range_progress({ done, total: run.total })}
                 </ProgressLabel>
                 <ProgressValue>{() => formatNumber(done / run.total, { style: "percent" })}</ProgressValue>

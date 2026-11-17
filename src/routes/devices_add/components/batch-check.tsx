@@ -60,9 +60,16 @@ export function BatchCheck({ members }: { members: DeviceRow[] }) {
     queued: "",
   };
 
+  // A switch still waiting for its first answers is live; the card is, while any is.
+  const isWaiting = (deviceId: number) => {
+    const now = detailOf(deviceId);
+    return pingOf(now) === "waiting" || snmpOf(now) === "waiting";
+  };
+  const anyWaiting = here.some(isWaiting);
+
   return (
     <>
-      <Card>
+      <Card live={anyWaiting}>
         <CardHeader>
           <CardTitle>{m.add_stage_check()}</CardTitle>
           <CardDescription>{m.add_batch_check_intro()}</CardDescription>
@@ -109,7 +116,7 @@ export function BatchCheck({ members }: { members: DeviceRow[] }) {
           const ping = pingOf(now);
           const snmp = snmpOf(now);
           return (
-            <BatchRow key={entry.id}>
+            <BatchRow key={entry.id} live={ping === "waiting" || snmp === "waiting"}>
               <SwitchCell
                 name={entry.name}
                 address={entry.mgmtIp}

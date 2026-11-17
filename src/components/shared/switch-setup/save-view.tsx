@@ -25,7 +25,7 @@ export function SaveView({ deviceId, name }: { deviceId: number; name: string })
   const failure = save.error ? describeApiFailure({ error: save.error, fallback: m.setup_failed() }).message : null;
 
   return (
-    <Card>
+    <Card live={save.isPending}>
       <CardHeader>
         <CardTitle>{m.setup_step_save()}</CardTitle>
         <CardDescription>{m.setup_save_intro({ name })}</CardDescription>

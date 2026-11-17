@@ -21,7 +21,7 @@ export function ProgressView({
   const finished = steps.find((step) => step.step === "finished");
 
   return (
-    <Card>
+    <Card live={running}>
       <CardHeader>
         <CardTitle>{m.setup_step_apply()}</CardTitle>
       </CardHeader>

@@ -30,6 +30,7 @@ import { Progress, ProgressLabel } from "#/components/primitive/progress/progres
 import { Spinner } from "#/components/primitive/spinner/spinner";
 import { Switch } from "#/components/primitive/switch/switch";
 import { FormAlert } from "#/components/shared/form-alert/form-alert";
+import { LiveDot } from "#/components/shared/live-dot/live-dot";
 import { SetupPlanLines, SetupPlanNotes, planLineCount } from "#/components/shared/setup-plan/setup-plan";
 import { SetupStepList, currentStepLabel } from "#/components/shared/setup-steps/setup-steps";
 import { SetupSettingsSummary } from "#/components/shared/setup-summary/setup-summary";
@@ -113,8 +114,8 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
       <SetupSettingsSummary settings={settings} />
 
       {/*===== Plan and Apply =====*/}
-      {/* While applying, a band of light crosses the card now and then: a run of many switches is long. */}
-      <Card live={applying}>
+      {/* While reading or applying, a band of light crosses the card now and then: a run of many switches is long. */}
+      <Card live={applying || reading > 0}>
         <CardHeader>
           <CardTitle>{m.add_stage_setup()}</CardTitle>
           <CardDescription>
@@ -136,7 +137,7 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
               <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground" aria-live="polite">
                 {reading > 0 && (
                   <li className="flex items-center gap-2 text-foreground">
-                    <Spinner />
+                    <LiveDot />
                     {m.setup_group_count_reading({ count: reading })}
                   </li>
                 )}
@@ -235,7 +236,7 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
 
       {/*===== Save =====*/}
       {(saveable > 0 || count((entry) => entry.saving !== null) > 0) && (
-        <Card>
+        <Card live={setup.phase === "saving"}>
           <CardHeader>
             <CardTitle>{m.setup_group_step_save()}</CardTitle>
             <CardDescription>{m.setup_group_save_intro()}</CardDescription>
@@ -272,17 +273,6 @@ export function BatchSetup({ members, onDone }: { members: DeviceRow[]; onDone: 
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-/*===== Live Dot =====*/
-/** A mint dot that pings while the run goes on; still with reduced motion. */
-function LiveDot() {
-  return (
-    <span aria-hidden className="relative flex size-2.5 shrink-0">
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75 motion-reduce:animate-none" />
-      <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
-    </span>
   );
 }
 
@@ -332,9 +322,12 @@ function SetupRow({
   const finished = applying?.steps.find((step) => step.step === "finished");
   const step = applying?.running ? currentStepLabel(applying.steps) : null;
   const failedText = finished?.status === "failed" ? finished.detail : applying?.error;
+  // Being read (up to three at once), applied or saved now; a switch waiting its turn to be read isn't.
+  const working =
+    (reading.status === "reading" && reading.started) || !!applying?.running || saving?.status === "saving";
 
   return (
-    <BatchRow live={!!applying?.running}>
+    <BatchRow live={working}>
       <SwitchCell
         name={device.name}
         address={device.mgmtIp}
@@ -344,9 +337,7 @@ function SetupRow({
       <span className="text-body-sm text-muted-foreground">{DEVICE_KIND_LABEL[device.kind]()}</span>
       <span className="flex flex-wrap items-center gap-3">
         <Badge variant={badge.variant}>
-          {(reading.status === "reading" || applying?.running || saving?.status === "saving") && (
-            <Spinner data-icon="inline-start" />
-          )}
+          {(reading.status === "reading" || working) && <Spinner data-icon="inline-start" />}
           {badge.label}
         </Badge>
         {reading.status === "failed" && (

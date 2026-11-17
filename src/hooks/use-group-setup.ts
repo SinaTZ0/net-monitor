@@ -18,8 +18,11 @@ import { m } from "#/paraglide/messages";
 /** Switches read at once: each is an SSH session and a backup. */
 const READS_AT_ONCE = 3;
 
+/** `started`: past the gate of reads at once, so it is being read now, not waiting its turn. */
 export type Reading =
-  { status: "reading" } | { status: "failed"; error: string } | { status: "ready"; prepared: SetupPrepared };
+  | { status: "reading"; started: boolean }
+  | { status: "failed"; error: string }
+  | { status: "ready"; prepared: SetupPrepared };
 
 export type Applying = { steps: SetupStepEvent[]; running: boolean; error: string | null };
 
@@ -61,7 +64,9 @@ export function useGroupSetup({
   const queryClient = useQueryClient();
   const [clock, setClock] = useState(true);
   const [entries, setEntries] = useState<Record<number, Entry>>(() =>
-    Object.fromEntries(deviceIds.map((id) => [id, { reading: { status: "reading" }, applying: null, saving: null }])),
+    Object.fromEntries(
+      deviceIds.map((id) => [id, { reading: { status: "reading", started: false }, applying: null, saving: null }]),
+    ),
   );
   const [phase, setPhase] = useState<"idle" | "applying" | "saving">("idle");
   // The switch being applied: what Stop finishes before it ends the run.
@@ -90,10 +95,13 @@ export function useGroupSetup({
   const readSome = useCallback(
     async (ids: number[], nextClock: boolean) => {
       const gate = limiter(READS_AT_ONCE);
-      for (const id of ids) update(id, () => ({ reading: { status: "reading" }, applying: null, saving: null }));
+      for (const id of ids) {
+        update(id, () => ({ reading: { status: "reading", started: false }, applying: null, saving: null }));
+      }
       await Promise.all(
         ids.map((deviceId) =>
           gate(async () => {
+            update(deviceId, (entry) => ({ ...entry, reading: { status: "reading", started: true } }));
             try {
               const prepared = await client.setup.prepare({ deviceId, clock: nextClock });
               update(deviceId, (entry) => ({ ...entry, reading: { status: "ready", prepared } }));
