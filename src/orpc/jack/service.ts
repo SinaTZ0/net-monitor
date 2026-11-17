@@ -75,7 +75,9 @@ export async function readScope({ db, buildingId, areaId }: { db: Database } & J
 
   const switches = rows.map((row): JackSwitch => {
     const config = configs.find((entry) => entry.deviceId === row.id);
-    const ports = config ? readPortConfig(config.content) : { silentPorts: [], trunkPorts: [], vlans: {} };
+    const ports = config
+      ? readPortConfig(config.content)
+      : { silentPorts: [], trunkPorts: [], vlans: {}, voiceVlans: {} };
     const state = asState(row.state);
     const problems: JackSwitchProblem[] = [];
     if (row.setupMissing?.includes("logging")) problems.push("no_logging");

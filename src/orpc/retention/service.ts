@@ -16,6 +16,8 @@ const RETENTION: { table: string; column: string; days: number }[] = [
   { table: "notification", column: "created_at", days: 90 },
   // A neighbour not seen for a month was unplugged; the topology check reads only recent ones anyway.
   { table: "cdp_neighbor", column: "last_seen_at", days: 30 },
+  // The hub finder lists a port for 7 days after its last sighting; a month keeps it for a look back.
+  { table: "mac_port", column: "last_seen_at", days: 30 },
 ];
 
 /** Rows per delete: small enough that one statement never holds its locks for long beside the collector's writes. */

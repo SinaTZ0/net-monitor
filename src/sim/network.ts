@@ -5,6 +5,15 @@ import { z } from "zod";
 // are the ones in the database (`pnpm db:seed:sim` loads `topology/simulated.json`), and what is "switched off" comes
 // from `pnpm sim` (`src/sim/cli.ts`). Never used in production: `SIM_NETWORK` is refused there (`src/env.server.ts`).
 
+/** A device `pnpm sim plug` put behind a switch port, for the hub finder: a hub, a PC with VMs, a phone with a PC. */
+export const simPlugSchema = z.object({
+  device: z.string(),
+  /** Short port name (`Gi0/7`). */
+  port: z.string(),
+  kind: z.enum(["hub", "vms", "phone"]),
+});
+export type SimPlug = z.infer<typeof simPlugSchema>;
+
 /** What `pnpm sim` sets, kept in `.sim/state.json`. Devices by name. */
 export const simStateSchema = z.object({
   /** Switched off: they don't answer, and neither does anything behind them. */
@@ -24,6 +33,8 @@ export const simStateSchema = z.object({
       z.object({ device: z.string(), mbps: z.number().positive(), from: z.iso.datetime(), until: z.iso.datetime() }),
     )
     .default([]),
+  /** What `pnpm sim plug` put behind access ports (`src/sim/mac-table.ts`). */
+  plugs: z.array(simPlugSchema).default([]),
 });
 export type SimState = z.infer<typeof simStateSchema>;
 

@@ -1646,5 +1646,170 @@
         "": "Jack {label}"
       }
     }
-  ]
+  ],
+  "nav_hub_finder": "Hub finder",
+  "hub_title": "Hub finder",
+  "hub_description": "Switch ports with more than one device behind them: a hub or small switch under a desk.",
+  "hub_intro": "Ports where more than one device is plugged in at once, most often a small switch or hub under a desk.",
+  "hub_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input days",
+        "local daysText = days: number"
+      ],
+      "match": {
+        "": "Every switch's MAC address table is read every {minutesText} minutes. Uplinks and trunks are left out, and a port stays listed for {daysText} days after it was last seen."
+      }
+    }
+  ],
+  "hub_all_buildings": "All buildings",
+  "hub_read_now": "Read now",
+  "hub_reading": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Reading {countText} switches…"
+      }
+    }
+  ],
+  "hub_last_read": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "Last read {ago} ago"
+      }
+    }
+  ],
+  "hub_switches_read": [
+    {
+      "declarations": ["input read", "local readText = read: number", "input total", "local totalText = total: number"],
+      "match": {
+        "": "{readText} of {totalText} switches read"
+      }
+    }
+  ],
+  "hub_never_read": "No switch has been read yet.",
+  "hub_read_queued": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Reading {countText} switches"
+      }
+    }
+  ],
+  "hub_read_failed": "The read couldn't start. Try again.",
+  "hub_no_account_title": "The monitor has no switch account",
+  "hub_no_account_details": "Without SWITCH_SSH_USER and SWITCH_SSH_PASSWORD on the server, no switch's MAC table is read.",
+  "hub_suspects_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Likely hubs ({countText})"
+      }
+    }
+  ],
+  "hub_fine_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Probably fine ({countText})"
+      }
+    }
+  ],
+  "hub_fine_details": "More than one MAC, for a reason that is usually harmless.",
+  "hub_none_title": "No hubs found",
+  "hub_none_details": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "No access port held several devices of the data VLAN at once in the last {daysText} days."
+      }
+    }
+  ],
+  "hub_kind_hub": "Likely a hub",
+  "hub_kind_phone": "IP phone and PC",
+  "hub_kind_vms": "Virtual machines",
+  "hub_kind_ap": "Access point",
+  "hub_kind_noted": "Expected",
+  "hub_why_hub": "Several devices in the data VLAN at the same time.",
+  "hub_why_phone": "One MAC is in the voice VLAN: an IP phone, with a PC plugged into it.",
+  "hub_why_vms": "All but one of the MACs are made up by a hypervisor: one PC running virtual machines.",
+  "hub_why_ap": "An access point, on the map or seen over CDP: its clients show on its port.",
+  "hub_mac_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} MACs"
+      }
+    }
+  ],
+  "hub_fact_peak": "Most at once",
+  "hub_fact_now": "At the last read",
+  "hub_fact_first": "First seen",
+  "hub_fact_last": "Last seen",
+  "hub_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} ago"
+      }
+    }
+  ],
+  "hub_macs_title": "MAC addresses at the busiest read",
+  "hub_mac_virtual": "virtual machine",
+  "hub_mac_here": "here now",
+  "hub_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ],
+  "hub_voice_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "Voice VLAN {vlanText}"
+      }
+    }
+  ],
+  "hub_unread_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "Switches not read ({countText})"
+      }
+    }
+  ],
+  "hub_unread_never": "not read yet",
+  "hub_note_action": "Mark as expected",
+  "hub_note_edit": "Edit note",
+  "hub_note_field": "Why it's expected",
+  "hub_note_hint": "Such as an access point in the lab. Leave it empty to remove the mark.",
+  "hub_note_save": "Save",
+  "hub_note_cancel": "Cancel",
+  "hub_note_saved": "Marked as expected",
+  "hub_note_removed": "Mark removed",
+  "hub_note_failed": "The note wasn't saved. Try again.",
+  "hub_note_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "At most {maxText} characters."
+      }
+    }
+  ],
+  "hub_noted": [
+    {
+      "declarations": ["input note"],
+      "match": {
+        "": "Expected: {note}"
+      }
+    }
+  ],
+  "hub_empty_title": "No switches to read yet",
+  "hub_empty_details": "Once switches are added and set up, their MAC tables are read and checked here."
 }

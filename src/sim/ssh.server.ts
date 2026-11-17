@@ -21,6 +21,7 @@ import {
   writeSimExtras,
 } from "#/sim/config.server";
 import { SimConfigSession, showAccessLists, showSnmpUsers } from "#/sim/ios-config";
+import { simMacTable } from "#/sim/mac-table";
 import { reachableDevices } from "#/sim/network";
 import { longPortName, simCdpOf } from "#/sim/snmp-model";
 import type { SimCdpNeighbor } from "#/sim/snmp-model";
@@ -38,7 +39,8 @@ import { changeLines, failedLines, loginLines, sendSimSyslog } from "#/sim/syslo
 // any other account typed in the shell. Each login is logged as syslog the way a switch would.
 //
 // `exec` answers one command: `show running-config` prints `.sim/configs/<name>.cfg`, `show startup-config`
-// `<name>.startup.cfg`, plus `show version`, `show ip access-lists`, `show snmp user` and `write memory`. A `shell`
+// `<name>.startup.cfg`, plus `show version`, `show ip access-lists`, `show snmp user`, `show mac address-table`
+// (`src/sim/mac-table.ts`) and `write memory`. A `shell`
 // also takes `configure terminal` and the lines of `SimConfigSession` (`src/sim/ios-config.ts`); leaving it sends the
 // commands and `CONFIG_I` as syslog, as the archive's `log config` would.
 //
@@ -275,6 +277,10 @@ async function execCommand({
   }
   if (command === "show snmp user") return crlf(showSnmpUsers(await readSimExtras(entry.name)));
   if (command === "show cdp neighbors detail") return crlf(showCdpDetail(await cdp()));
+  if (/^show mac[ -]address-table( dynamic)?$/.test(command)) {
+    const { plugs } = await readSimState();
+    return simMacTable({ name: entry.name, config: await readSimConfig(ref), plugs });
+  }
   if (command === "show clock") return crlf(`*${new Date().toUTCString()}\n`);
   if (command === "write memory" || command === "write") {
     await saveSimConfig(ref);

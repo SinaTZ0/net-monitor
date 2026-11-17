@@ -513,11 +513,23 @@ watch for the `%LINK-3-UPDOWN` lines. The monitor already receives those lines f
   the floor's jacks get mapped hunt by hunt. Find a host will answer with these names. Later, optionally: write the
   name to the port's `description` too (running-config only, never `write memory`).
 
-**2. Hub finder.** Access ports with more than one MAC address: an unmanaged switch or hub under a desk. Reads
-`show mac address-table dynamic` over SSH with the monitor's account (SNMPv3 would need a `vlan-<id>` context per VLAN
-on every switch). Leaves out uplinks, trunks and CDP-neighbour ports, and labels the usual false alarms (an IP phone with
-a PC behind it, 2 MACs, one in the voice VLAN; a PC with VMs; an AP CDP doesn't see). MACs age out after 5 minutes, so a
-light snapshot every 15–30 min (port → MAC count, last seen) catches a hub that is only busy in the afternoon.
+**2. Hub finder (`/tools/hub-finder`) — built 2026-11-18.** Access ports with more than one MAC address: an unmanaged
+switch or hub under a desk. Reads `show mac address-table dynamic` over SSH with the monitor's account (SNMPv3 would
+need a `vlan-<id>` context per VLAN on every switch), with the host key the config archive pinned.
+
+- **Reads**: every 30 minutes (`hub.read-all` → one `hub.read` job per switch, one SSH login each, marked as the
+  system's in the audit log), and on "Read now" for a building or all. MACs age out after 5 minutes, so a port keeps
+  its busiest read (`mac_port.peak_macs`) beside what it holds now: a hub busy only in the afternoon stays listed. A
+  port is listed for 7 days after it last held more than one MAC; one seen again after that starts over.
+- **Left out**: trunks (archived running-config), port-channels, links on the map, and ports where CDP sees a switch
+  or router.
+- **Labels** (`judgePort`, from the busiest read): an IP phone with a PC behind it (one MAC in the voice VLAN, or two
+  MACs in two VLANs), a PC with virtual machines (all but one MAC a hypervisor's), an access point (an AP link on the
+  map, or CDP). The rest is a likely hub. An admin can mark a port as expected with a note (an AP CDP doesn't see),
+  kept in `hub_note` for the next time the port comes up.
+- **Page**: likely hubs first, as cards with the switch port, wall jack name (from the jack finder), building and
+  floor, most MACs at once and when, MACs now, the MACs themselves on request; the harmless ones folded below, then
+  the switches that couldn't be read and why. Filter by building.
 
 **3. Find a host.** A MAC (or an IP, once the core's ARP table is read) → the switch and access port it is on, from
 the same MAC-table reads.

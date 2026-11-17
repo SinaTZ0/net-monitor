@@ -1,7 +1,7 @@
 import { shortPortName } from "#/lib/port-names";
 
 /*===== Port Settings from a Running-Config =====*/
-// What the jack finder needs to know about each port (PLAN.md 3.12), read from the archived running-config: whether
+// What the jack and hub finders need to know about each port (PLAN.md 3.12), read from the archived running-config: whether
 // it logs link changes at all, whether it is a trunk, and its access VLAN. Pure, so it's tested against config text.
 
 export type PortConfig = {
@@ -10,6 +10,8 @@ export type PortConfig = {
   trunkPorts: string[];
   /** Access VLAN by short port name, for ports that name one. */
   vlans: Record<string, number>;
+  /** Voice VLAN (`switchport voice vlan`) by short port name: an IP phone's own VLAN (the hub finder). */
+  voiceVlans: Record<string, number>;
 };
 
 /**
@@ -20,7 +22,7 @@ export type PortConfig = {
 export function readPortConfig(config: string): PortConfig {
   const lines = config.split("\n");
   const offEverywhere = lines.includes("no logging event link-status global");
-  const result: PortConfig = { silentPorts: [], trunkPorts: [], vlans: {} };
+  const result: PortConfig = { silentPorts: [], trunkPorts: [], vlans: {}, voiceVlans: {} };
 
   let port: string | null = null;
   let logs: boolean | null = null;
@@ -51,6 +53,8 @@ export function readPortConfig(config: string): PortConfig {
     else {
       const vlan = /^switchport access vlan (\d+)$/.exec(setting);
       if (vlan) result.vlans[port] = Number(vlan[1]);
+      const voice = /^switchport voice vlan (\d+)$/.exec(setting);
+      if (voice) result.voiceVlans[port] = Number(voice[1]);
     }
   }
   finish();

@@ -41,6 +41,7 @@ import {
   jackScopeProcedure,
   jackWatchProcedure,
 } from "#/orpc/jack/procedure";
+import { hubListProcedure, hubNoteProcedure, hubReadProcedure } from "#/orpc/hub/procedure";
 import {
   mapAddLinkProcedure,
   mapCampusProcedure,
@@ -137,6 +138,11 @@ export const router = implementer.router({
     scope: jackScopeProcedure,
     watch: jackWatchProcedure,
     name: jackNameProcedure,
+  },
+  hub: {
+    list: hubListProcedure,
+    read: hubReadProcedure,
+    note: hubNoteProcedure,
   },
   map: {
     campus: mapCampusProcedure,

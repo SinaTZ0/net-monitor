@@ -566,6 +566,73 @@ export const wallJack = pgTable(
   (table) => [unique("wall_jack_device_id_port_unique").on(table.deviceId, table.port)],
 );
 
+/** One MAC a switch port learned: `{ vlan, mac }`, the MAC in Cisco's dotted form (`0050.56a1.0001`). */
+export type PortMac = { vlan: number; mac: string };
+
+/**
+ * A switch port that held more than one MAC at once, from the hub finder's reads of `show mac address-table dynamic`
+ * (PLAN.md 3.12, item 2). One row per port, kept while it is seen and for a while after: the busiest moment (`peak`)
+ * catches a hub that is only busy in the afternoon, the last read says what is there now. Uplinks, trunks and switch
+ * neighbours are never stored. A row not seen for `HUB_WINDOW_DAYS` starts over on its next sighting.
+ */
+export const macPort = pgTable(
+  "mac_port",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    /** The short port name (`Gi0/7`). */
+    port: text("port").notNull(),
+    /** What the port held at the switch's last read; one MAC or none once the extra ones left. */
+    macs: jsonb("macs").$type<PortMac[]>().notNull(),
+    readAt: timestamptz("read_at").notNull(),
+    /** The read with the most MACs since `firstSeenAt`. */
+    peakMacs: jsonb("peak_macs").$type<PortMac[]>().notNull(),
+    peakAt: timestamptz("peak_at").notNull(),
+    /** The first and last reads that found more than one MAC. */
+    firstSeenAt: timestamptz("first_seen_at").notNull(),
+    lastSeenAt: timestamptz("last_seen_at").notNull(),
+  },
+  (table) => [
+    unique("mac_port_device_id_port_unique").on(table.deviceId, table.port),
+    index("mac_port_last_seen_at_idx").on(table.lastSeenAt),
+  ],
+);
+
+/** Each switch's last MAC-table read: when, and why it failed if it did. */
+export const macRead = pgTable("mac_read", {
+  deviceId: integer("device_id")
+    .primaryKey()
+    .references(() => device.id, { onDelete: "cascade" }),
+  /** When someone asked for a read now; the read is still running while this is later than `attemptedAt`. */
+  queuedAt: timestamptz("queued_at"),
+  attemptedAt: timestamptz("attempted_at"),
+  /** The last read that worked. */
+  readAt: timestamptz("read_at"),
+  /** Why the last attempt failed (never a password); null when it worked. */
+  error: text("error"),
+});
+
+/**
+ * A port an admin marked as expected on the hub finder (an access point CDP doesn't see, a lab bench), with a note
+ * saying why. Kept apart from `mac_port`, whose rows age out: the mark stays for the next time the port comes up.
+ */
+export const hubNote = pgTable(
+  "hub_note",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: integer("device_id")
+      .notNull()
+      .references(() => device.id, { onDelete: "cascade" }),
+    port: text("port").notNull(),
+    note: text("note").notNull(),
+    notedBy: text("noted_by").references(() => user.id, { onDelete: "set null" }),
+    notedAt: timestamptz("noted_at").notNull().defaultNow(),
+  },
+  (table) => [unique("hub_note_device_id_port_unique").on(table.deviceId, table.port)],
+);
+
 /*===== Deploy Steps =====*/
 // The server's record of the deploy steps it ran (`deploy/steps/`, docs/deployment.md → Deploy Steps). Only the deploy
 // tool reads and writes it, through psql; the app never does. It lives in the database so that a restored dump rolls

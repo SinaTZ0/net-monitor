@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
+import { shortPortName } from "#/lib/port-names";
 import { env } from "#/env.server";
 import { device, deviceStatus, link } from "#/db/schema";
 import { readSimOutages, readSimState, writeSimState } from "#/sim/state.server";
@@ -37,7 +38,12 @@ const USAGE = `Usage: pnpm sim [command]
   burst off               stop every burst
   snmp off <switch>...    the switch answers ping but not SNMP: degraded after ~2 minutes
   snmp on <switch>... | all
-  reset                   everything on, no loss, no chaos, no bursts
+  plug <switch> <port> hub|vms|phone
+                          put a hub (4 PCs), a PC with 2 virtual machines, or an IP phone with a PC behind the
+                          port, for the hub finder; its next read (every 30 min, or "Read now") finds it
+  plug <switch> <port> off | plug off
+                          take one away, or all of them
+  reset                   everything on, no loss, no chaos, no bursts, nothing plugged
 
   syslog login <switch> [user] [from]       a successful SSH login (admin from 192.168.1.10 by default)
   syslog fail <switch> [user] [from] [n]    n failed attempts (1), two log lines each, as SSH clients make
@@ -326,8 +332,27 @@ switch (command) {
     }
     break;
   }
+  case "plug": {
+    if (args[0] === "off") {
+      state.plugs = [];
+      break;
+    }
+    const [target, port, kind] = args;
+    if (!target || !port || !["hub", "vms", "phone", "off"].includes(kind ?? "")) {
+      console.info(USAGE);
+      process.exit(1);
+    }
+    const { name } = deviceOf(target);
+    const short = shortPortName(port);
+    state.plugs = state.plugs.filter((plug) => plug.device !== name || plug.port !== short);
+    if (kind !== "off") state.plugs.push({ device: name, port: short, kind: kind as "hub" | "vms" | "phone" });
+    console.info(
+      kind === "off" ? `Nothing extra behind ${name} ${short} now.` : `A ${kind} is behind ${name} ${short} now.`,
+    );
+    break;
+  }
   case "reset":
-    Object.assign(state, { off: [], lossPercent: 0, chaos: false, bursts: [], snmpOff: [] });
+    Object.assign(state, { off: [], lossPercent: 0, chaos: false, bursts: [], snmpOff: [], plugs: [] });
     break;
   default:
     console.info(USAGE);

@@ -10,6 +10,7 @@ const CONFIG = [
   "interface GigabitEthernet0/1",
   " switchport access vlan 48",
   " switchport mode access",
+  " switchport voice vlan 300",
   "!",
   "interface GigabitEthernet0/2",
   " switchport mode access",
@@ -28,11 +29,12 @@ const CONFIG = [
 ].join("\n");
 
 describe("readPortConfig", () => {
-  it("finds silent ports, trunks and access VLANs of physical ports", () => {
+  it("finds silent ports, trunks, access and voice VLANs of physical ports", () => {
     expect(readPortConfig(CONFIG)).toEqual({
       silentPorts: ["Gi0/2"],
       trunkPorts: ["Gi0/24"],
       vlans: { "Gi0/1": 48 },
+      voiceVlans: { "Gi0/1": 300 },
     });
   });
 

@@ -9,6 +9,7 @@ import {
   NetworkIcon,
   ScrollTextIcon,
   ServerIcon,
+  WaypointsIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -41,6 +42,7 @@ type NavItem = {
     | "/events"
     | "/availability"
     | "/tools/jack-finder"
+    | "/tools/hub-finder"
     | "/configs"
     | "/settings/topology"
     | "/settings/notifications";
@@ -58,7 +60,10 @@ const MONITOR_ITEMS: NavItem[] = [
 ];
 
 // Small single-purpose pages for the team's everyday chores (PLAN.md 3.12); every user may use them.
-const TOOL_ITEMS: NavItem[] = [{ label: m.nav_jack_finder, to: "/tools/jack-finder", icon: EthernetPortIcon }];
+const TOOL_ITEMS: NavItem[] = [
+  { label: m.nav_jack_finder, to: "/tools/jack-finder", icon: EthernetPortIcon },
+  { label: m.nav_hub_finder, to: "/tools/hub-finder", icon: WaypointsIcon },
+];
 
 const ADMIN_ITEMS: NavItem[] = [
   { label: m.nav_configs, to: "/configs", icon: FileCodeIcon },

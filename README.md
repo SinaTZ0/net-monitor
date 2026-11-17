@@ -88,7 +88,8 @@ pnpm sim loss 30              # 30% of pings unanswered: flaps the state machine
 pnpm sim chaos on             # now and then a random device goes off by itself for 30 s to 5 min
 pnpm sim burst s_411 600 5    # a 600 Mbps file copy to a user on s_411 for 5 minutes: s_411 → s_412 → s_413 → core
 pnpm sim snmp off s_111       # s_111 answers ping but not SNMP: degraded after ~2 minutes
-pnpm sim reset                # everything on, no loss, no chaos, no bursts
+pnpm sim plug s_411 Gi0/9 hub # a hub under a desk on s_411 Gi0/9, for the hub finder (also vms, phone; off)
+pnpm sim reset                # everything on, no loss, no chaos, no bursts, nothing plugged
 pnpm sim syslog change s_413  # a login, three commands on Gi0/5 and the CONFIG_I that closes the session
 pnpm sim syslog fail s_413    # a failed SSH login (two log lines, folded into one event)
 pnpm sim syslog replay s_111  # the session captured from the real s_111 (field-data/syslog/)

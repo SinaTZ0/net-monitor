@@ -1,6 +1,7 @@
 import type { RegisteredJob } from "#/lib/jobs.server";
 import { collectorWatchdogJob } from "#/orpc/collector/jobs.server";
 import { configFetchAllJob, configFetchJob } from "#/orpc/config/jobs.server";
+import { hubReadAllJob, hubReadJob } from "#/orpc/hub/jobs.server";
 import { notifyEventJob } from "#/orpc/notification/jobs.server";
 import { reportDailyJob } from "#/orpc/report/jobs.server";
 import { retentionPruneJob } from "#/orpc/retention/jobs.server";
@@ -19,4 +20,6 @@ export const jobs: RegisteredJob[] = [
   reportDailyJob,
   configFetchJob,
   configFetchAllJob,
+  hubReadJob,
+  hubReadAllJob,
 ];

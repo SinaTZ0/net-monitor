@@ -1646,5 +1646,170 @@
         "": "پریز {label}"
       }
     }
-  ]
+  ],
+  "nav_hub_finder": "یافتن هاب",
+  "hub_title": "یافتن هاب",
+  "hub_description": "پورت‌هایی از سوئیچ که بیش از یک دستگاه پشتشان است: هاب یا سوئیچ کوچکی زیر میز.",
+  "hub_intro": "پورت‌هایی که هم‌زمان بیش از یک دستگاه به آن‌ها وصل است؛ بیشتر وقت‌ها یک سوئیچ کوچک یا هاب زیر میز.",
+  "hub_hint": [
+    {
+      "declarations": [
+        "input minutes",
+        "local minutesText = minutes: number",
+        "input days",
+        "local daysText = days: number"
+      ],
+      "match": {
+        "": "جدول آدرس‌های MAC هر سوئیچ هر {minutesText} دقیقه خوانده می‌شود. آپ‌لینک‌ها و ترانک‌ها کنار گذاشته می‌شوند و هر پورت تا {daysText} روز پس از آخرین بار دیده‌شدن در فهرست می‌ماند."
+      }
+    }
+  ],
+  "hub_all_buildings": "همه ساختمان‌ها",
+  "hub_read_now": "همین حالا بخوان",
+  "hub_reading": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "در حال خواندن {countText} سوئیچ…"
+      }
+    }
+  ],
+  "hub_last_read": [
+    {
+      "declarations": ["input ago"],
+      "match": {
+        "": "آخرین خواندن: {ago} پیش"
+      }
+    }
+  ],
+  "hub_switches_read": [
+    {
+      "declarations": ["input read", "local readText = read: number", "input total", "local totalText = total: number"],
+      "match": {
+        "": "{readText} از {totalText} سوئیچ خوانده شد"
+      }
+    }
+  ],
+  "hub_never_read": "هنوز هیچ سوئیچی خوانده نشده است.",
+  "hub_read_queued": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "خواندن {countText} سوئیچ آغاز شد"
+      }
+    }
+  ],
+  "hub_read_failed": "خواندن آغاز نشد. دوباره امتحان کنید.",
+  "hub_no_account_title": "سامانه حساب سوئیچ ندارد",
+  "hub_no_account_details": "تا SWITCH_SSH_USER و SWITCH_SSH_PASSWORD روی سرور تنظیم نشوند، جدول MAC هیچ سوئیچی خوانده نمی‌شود.",
+  "hub_suspects_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "احتمالاً هاب ({countText})"
+      }
+    }
+  ],
+  "hub_fine_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "احتمالاً بی‌مشکل ({countText})"
+      }
+    }
+  ],
+  "hub_fine_details": "بیش از یک MAC، به دلیلی که معمولاً بی‌خطر است.",
+  "hub_none_title": "هابی پیدا نشد",
+  "hub_none_details": [
+    {
+      "declarations": ["input days", "local daysText = days: number"],
+      "match": {
+        "": "در {daysText} روز گذشته هیچ پورتی هم‌زمان چند دستگاه در VLAN داده نداشته است."
+      }
+    }
+  ],
+  "hub_kind_hub": "احتمالاً هاب",
+  "hub_kind_phone": "تلفن IP و رایانه",
+  "hub_kind_vms": "ماشین مجازی",
+  "hub_kind_ap": "اکسس پوینت",
+  "hub_kind_noted": "مورد انتظار",
+  "hub_why_hub": "چند دستگاه هم‌زمان در VLAN داده.",
+  "hub_why_phone": "یکی از MACها در VLAN صدا است: یک تلفن IP که رایانه‌ای به آن وصل است.",
+  "hub_why_vms": "همه MACها جز یکی ساخته یک هایپروایزر هستند: یک رایانه با ماشین‌های مجازی.",
+  "hub_why_ap": "یک اکسس پوینت، روی نقشه یا دیده‌شده با CDP: کاربرانش روی پورت آن دیده می‌شوند.",
+  "hub_mac_count": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "{countText} MAC"
+      }
+    }
+  ],
+  "hub_fact_peak": "بیشترین هم‌زمان",
+  "hub_fact_now": "در آخرین خواندن",
+  "hub_fact_first": "اولین بار",
+  "hub_fact_last": "آخرین بار",
+  "hub_ago": [
+    {
+      "declarations": ["input duration"],
+      "match": {
+        "": "{duration} پیش"
+      }
+    }
+  ],
+  "hub_macs_title": "آدرس‌های MAC در شلوغ‌ترین خواندن",
+  "hub_mac_virtual": "ماشین مجازی",
+  "hub_mac_here": "الان هست",
+  "hub_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN {vlanText}"
+      }
+    }
+  ],
+  "hub_voice_vlan": [
+    {
+      "declarations": ["input vlan", "local vlanText = vlan: number"],
+      "match": {
+        "": "VLAN صدا {vlanText}"
+      }
+    }
+  ],
+  "hub_unread_title": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "سوئیچ‌های خوانده‌نشده ({countText})"
+      }
+    }
+  ],
+  "hub_unread_never": "هنوز خوانده نشده",
+  "hub_note_action": "علامت «مورد انتظار»",
+  "hub_note_edit": "ویرایش یادداشت",
+  "hub_note_field": "چرا مورد انتظار است",
+  "hub_note_hint": "مثلاً اکسس پوینت آزمایشگاه. خالی بگذارید تا علامت برداشته شود.",
+  "hub_note_save": "ذخیره",
+  "hub_note_cancel": "انصراف",
+  "hub_note_saved": "علامت «مورد انتظار» خورد",
+  "hub_note_removed": "علامت برداشته شد",
+  "hub_note_failed": "یادداشت ذخیره نشد. دوباره امتحان کنید.",
+  "hub_note_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "حداکثر {maxText} نویسه."
+      }
+    }
+  ],
+  "hub_noted": [
+    {
+      "declarations": ["input note"],
+      "match": {
+        "": "مورد انتظار: {note}"
+      }
+    }
+  ],
+  "hub_empty_title": "هنوز سوئیچی برای خواندن نیست",
+  "hub_empty_details": "وقتی سوئیچ‌ها اضافه و راه‌اندازی شوند، جدول MAC آن‌ها اینجا خوانده و بررسی می‌شود."
 }
