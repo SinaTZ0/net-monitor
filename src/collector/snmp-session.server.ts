@@ -111,14 +111,22 @@ export function openSnmpSession({
     walk(column) {
       const rows = new Map<string, SnmpValue>();
       const prefix = `${column}.`;
+      let last = column;
       return new Promise((resolve, reject) =>
         session.subtree(
           column,
           WALK_REPETITIONS,
+          // Returning true ends the walk. An agent with an empty table can answer every GETBULK with the column's own
+          // OID as `noSuchInstance`, which is still "inside" the subtree: without this check net-snmp asks again for
+          // ever (the simulated s_414 and s_415 did, and their CDP walk held up every poll after it).
           (varbinds) => {
             for (const varbind of varbinds) {
               if (varbind.oid.startsWith(prefix)) rows.set(varbind.oid.slice(prefix.length), valueOf(varbind));
             }
+            const next = varbinds.at(-1)?.oid ?? last;
+            const stuck = next === last || varbinds.some((varbind) => snmp.isVarbindError(varbind));
+            last = next;
+            return stuck;
           },
           (error) => (error ? reject(error) : resolve(rows)),
         ),
