@@ -512,6 +512,10 @@
   "notify_attempts_count": "{count} تلاش",
   "map_device_activity": "در ساعت گذشته: {logins} ورود، {failed} ورود ناموفق، {changes} تغییر",
   "device_events_all": "همهٔ رویدادهای این دستگاه",
+  "device_events_times": [
+    { "declarations": ["input count", "local countText = count: number"], "match": { "": "{countText} بار" } }
+  ],
+  "device_events_span": "{from} تا {to}",
   "nav_configs": "پیکربندی‌ها",
   "configs_title": "آرشیو پیکربندی",
   "configs_intro": "پیکربندی جاری هر سوئیچ پس از هر تغییر و هر شب خوانده می‌شود و هر نسخهٔ تازه با تفاوتش نگه داشته می‌شود.",

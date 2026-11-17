@@ -13,9 +13,7 @@ import { NotFoundPage } from "#/components/shared/not-found-page/not-found-page"
 import { PageHeader } from "#/components/shared/page-header/page-header";
 import { Readout, ReadoutStrip } from "#/components/shared/readout-strip/readout-strip";
 import { TrafficChart, TrafficRangePicker } from "#/components/shared/traffic-chart/traffic-chart";
-import { EventTypeLabel } from "#/components/shared/event-type/event-type";
 import { DEVICE_KIND_LABEL, DEVICE_SIDE_LABEL } from "#/lib/device-labels";
-import { eventActor, eventDetails } from "#/lib/event-text";
 import { collectorStatusQuery } from "#/lib/live-queries";
 import { formatDate, formatNumber } from "#/lib/locale";
 import { kindNeedsSetup } from "#/lib/network-constants";
@@ -25,6 +23,7 @@ import type { DeviceDetail } from "#/orpc/device/contract";
 import { m } from "#/paraglide/messages";
 import { PortPanel } from "#/routes/devices_deviceId/components/port-panel";
 import { PortsTable } from "#/routes/devices_deviceId/components/ports-table";
+import { RecentEvents } from "#/routes/devices_deviceId/components/recent-events";
 import { SetupStatus } from "#/routes/devices_deviceId/components/setup-status";
 import { deviceDetailQuery, portSeriesQuery, setupSettingsQuery } from "#/routes/devices_deviceId/queries";
 import { deviceSearchDefaults, deviceSearchSchema } from "#/routes/devices_deviceId/search-params";
@@ -249,35 +248,37 @@ function DevicePage() {
               onChange={(range) => navigate({ search: (prev) => ({ ...prev, range }), replace: true })}
             />
           </div>
-          {series.isError ? (
-            <p className="text-body-sm text-destructive">{m.traffic_load_failed()}</p>
-          ) : series.data && port ? (
-            <TrafficChart
-              label={m.device_chart_label({ device: device.name, port: port.name })}
-              times={series.data.points.map((point) => point.t)}
-              speedMbps={series.data.speedMbps}
-              series={[
-                {
-                  key: "in",
-                  label: m.device_port_in(),
-                  color: "var(--chart-series-1)",
-                  values: series.data.points.map((point) => point.in),
-                  peaks: series.data.points.map((point) => point.inMax),
-                },
-                {
-                  key: "out",
-                  label: m.device_port_out(),
-                  color: "var(--chart-series-2)",
-                  values: series.data.points.map((point) => point.out),
-                  peaks: series.data.points.map((point) => point.outMax),
-                },
-              ]}
-            />
-          ) : (
-            <div className="flex h-60 items-center justify-center">
-              <Spinner aria-label={m.common_loading()} />
-            </div>
-          )}
+          <div className="rounded-lg bg-card p-4 shadow-sm ring-1 ring-border">
+            {series.isError ? (
+              <p className="text-body-sm text-destructive">{m.traffic_load_failed()}</p>
+            ) : series.data && port ? (
+              <TrafficChart
+                label={m.device_chart_label({ device: device.name, port: port.name })}
+                times={series.data.points.map((point) => point.t)}
+                speedMbps={series.data.speedMbps}
+                series={[
+                  {
+                    key: "in",
+                    label: m.device_port_in(),
+                    color: "var(--chart-series-1)",
+                    values: series.data.points.map((point) => point.in),
+                    peaks: series.data.points.map((point) => point.inMax),
+                  },
+                  {
+                    key: "out",
+                    label: m.device_port_out(),
+                    color: "var(--chart-series-2)",
+                    values: series.data.points.map((point) => point.out),
+                    peaks: series.data.points.map((point) => point.outMax),
+                  },
+                ]}
+              />
+            ) : (
+              <div className="flex h-60 items-center justify-center">
+                <Spinner aria-label={m.common_loading()} />
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -304,24 +305,7 @@ function DevicePage() {
         {detail.events.length === 0 ? (
           <p className="text-body-sm text-muted-foreground">{m.device_events_empty()}</p>
         ) : (
-          <ol className="flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">
-            {detail.events.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b px-4 py-2 text-body-sm last:border-b-0"
-              >
-                <EventTypeLabel type={entry.type} className="text-foreground" />
-                {[eventActor(entry), eventDetails(entry)].filter(Boolean).map((text) => (
-                  <span key={text} className="text-muted-foreground">
-                    {text}
-                  </span>
-                ))}
-                <time dateTime={entry.at.toISOString()} className="ms-auto text-caption text-muted-foreground">
-                  {formatDate(entry.at, dateTime)}
-                </time>
-              </li>
-            ))}
-          </ol>
+          <RecentEvents events={detail.events} />
         )}
       </section>
 

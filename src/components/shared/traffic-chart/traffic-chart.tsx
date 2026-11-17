@@ -38,7 +38,8 @@ export type TrafficChartProps = {
 };
 
 /*===== Layout =====*/
-const MARGIN = { top: 12, right: 72, bottom: 28, left: 64 };
+// `left` holds the widest axis label, a Persian one («کیلوبیت/ث ۷۵۰»), which spilled past the chart at 64.
+const MARGIN = { top: 12, right: 72, bottom: 28, left: 92 };
 const TEHRAN_OFFSET_MS = 3.5 * 3600_000;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;

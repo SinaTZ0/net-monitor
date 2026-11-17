@@ -512,6 +512,10 @@
   "notify_attempts_count": "{count} attempts",
   "map_device_activity": "Last hour: {logins} logins, {failed} failed logins, {changes} changes",
   "device_events_all": "All of this device's events",
+  "device_events_times": [
+    { "declarations": ["input count", "local countText = count: number"], "match": { "": "{countText} times" } }
+  ],
+  "device_events_span": "{from} to {to}",
   "nav_configs": "Configs",
   "configs_title": "Config archive",
   "configs_intro": "Each switch's running configuration is read after every change and every night, and each new version is kept with its diff.",
