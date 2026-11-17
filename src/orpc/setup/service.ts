@@ -18,6 +18,7 @@ import {
   managementInterface,
   parseAccessList,
   parseCdpDetail,
+  parseSessionSource,
   parseShowVersion,
   parseSnmpUsers,
   refusalOf,
@@ -145,6 +146,7 @@ async function readSwitch({
     for (const name of vtyAccessClasses(config)) {
       vtyAccessLists.push({ name, list: parseAccessList({ output: await run(`show ip access-lists ${name}`), name }) });
     }
+    const sessionSource = parseSessionSource(await run("show users"));
     const snmpUsers = environment.snmp ? parseSnmpUsers(await run("show snmp user")) : [];
 
     const settings: SetupSettings = {
@@ -154,7 +156,7 @@ async function readSwitch({
       clock,
       snmp: environment.snmp,
     };
-    const plan = planSetup({ state: { config, accessList, vtyAccessLists, snmpUsers }, settings });
+    const plan = planSetup({ state: { config, accessList, vtyAccessLists, sessionSource, snmpUsers }, settings });
     return {
       target,
       hostKey,
@@ -236,7 +238,15 @@ function noteView(note: SetupNote): SetupPlanView["notes"][number] {
     case "vty-access-class":
       return { level: "warning", text: m.setup_note_vty_access_class({ name: note.name }) };
     case "vty-access-class-denies":
-      return { level: "warning", text: m.setup_note_vty_access_class_denies({ name: note.name }) };
+      return {
+        level: "warning",
+        text: m.setup_note_vty_access_class_denies({ name: note.name, monitor: note.monitor }),
+      };
+    case "monitor-address-mismatch":
+      return {
+        level: "warning",
+        text: m.setup_note_monitor_address_mismatch({ seen: note.seen, configured: note.configured }),
+      };
     case "vty-access-class-missing":
       return { level: "warning", text: m.setup_note_vty_access_class_missing({ name: note.name }) };
   }

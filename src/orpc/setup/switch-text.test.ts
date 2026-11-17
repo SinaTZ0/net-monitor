@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCdpDetail } from "#/orpc/setup/switch-text";
+import { parseCdpDetail, parseSessionSource } from "#/orpc/setup/switch-text";
 
 // As a 2960G on IOS 15.0 prints it: a switch with a domain, and a phone.
 const CDP_DETAIL = `-------------------------
@@ -47,5 +47,21 @@ describe("parseCdpDetail", () => {
         remotePlatform: "Cisco IP Phone 7942",
       },
     ]);
+  });
+});
+
+describe("parseSessionSource", () => {
+  it("reads the address of the line IOS marks as this session", () => {
+    const output = [
+      "    Line       User       Host(s)              Idle       Location",
+      "   1 vty 0     admin      idle                 00:12:04 192.168.94.254",
+      "*  2 vty 1     nmon       idle                 00:00:00 192.168.94.253",
+      "",
+      "  Interface    User               Mode         Idle     Peer Address",
+      "",
+    ].join("\r\n");
+
+    expect(parseSessionSource(output)).toBe("192.168.94.253");
+    expect(parseSessionSource("% Invalid input detected at '^' marker.")).toBeNull();
   });
 });

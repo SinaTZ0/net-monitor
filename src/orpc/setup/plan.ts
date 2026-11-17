@@ -55,7 +55,9 @@ export type SetupNote =
   | { code: "snmp-user-exists"; user: string }
   /** The vty list may or may not let the monitor in (a time-range, a port range…); the admin checks it. */
   | { code: "vty-access-class"; name: string }
-  | { code: "vty-access-class-denies"; name: string }
+  | { code: "vty-access-class-denies"; name: string; monitor: string }
+  /** The switch sees the monitor's session come from `seen`, not the configured `MONITOR_ADDRESS`. */
+  | { code: "monitor-address-mismatch"; seen: string; configured: string }
   | { code: "vty-access-class-missing"; name: string };
 
 export type SetupPlan = {
@@ -83,6 +85,8 @@ export type SwitchState = {
   accessList: AccessList | null;
   /** The lists the vty lines' `access-class … in` names, as `show ip access-lists` prints them; null when missing. */
   vtyAccessLists: { name: string; list: AccessList | null }[];
+  /** The address the switch sees the monitor's own SSH session come from (`show users`); null when unknown. */
+  sessionSource: string | null;
   snmpUsers: SnmpUser[];
 };
 
@@ -94,6 +98,11 @@ const HIDDEN = "••••••";
 
 export function planSetup({ state, settings }: { state: SwitchState; settings: SetupSettings }): SetupPlan {
   const plan: SetupPlan = { changes: [], present: [], notes: [] };
+  // Every line below lets in, and sends syslog to, `settings.monitor`: if the switch sees the monitor elsewhere, they'd
+  // be for the wrong host. Said first, so the admin fixes the setting before typing anything.
+  if (state.sessionSource && state.sessionSource !== settings.monitor) {
+    plan.notes.push({ code: "monitor-address-mismatch", seen: state.sessionSource, configured: settings.monitor });
+  }
   const top = topLines(state.config);
   const mgmt = managementInterface({ config: state.config, address: settings.self });
 
@@ -573,20 +582,23 @@ function planSnmp({
 /*===== The vty Lines =====*/
 /**
  * An access class on the vty lines is a second list the monitor's SSH must pass. Whichever list the lines name is read
- * and checked; nothing is added to it, because a wrong line there locks every admin out of the switch.
+ * and checked against `MONITOR_ADDRESS`. Nothing is added to it: the monitor read it over SSH, so the list already lets
+ * its session in. A list that turns `MONITOR_ADDRESS` away means the setting is wrong, not the list. When `show users`
+ * told where the session comes from, the mismatch note already says so, and only what lets the monitor in is listed.
  */
 function planVtyAccess({ plan, state, settings }: { plan: SetupPlan; state: SwitchState; settings: SetupSettings }) {
+  const sourceKnown = state.sessionSource !== null;
   for (const name of vtyAccessClasses(state.config)) {
     const list = state.vtyAccessLists.find((entry) => entry.name === name)?.list ?? null;
-    if (!list) {
-      plan.notes.push({ code: "vty-access-class-missing", name });
-      continue;
-    }
-    const verdict = vtyVerdict({ list, monitor: settings.monitor, self: settings.self });
-    if (verdict.kind === "permit") {
+    const verdict = list ? vtyVerdict({ list, monitor: settings.monitor, self: settings.self }) : null;
+    if (verdict?.kind === "permit") {
       plan.present.push({ section: "access", line: `access-class ${name} / ${verdict.seq} ${verdict.text}` });
+    } else if (sourceKnown) {
+      // The session got through: the mismatch note (or nothing, when the addresses agree) covers it.
+    } else if (!verdict) {
+      plan.notes.push({ code: "vty-access-class-missing", name });
     } else if (verdict.kind === "deny") {
-      plan.notes.push({ code: "vty-access-class-denies", name });
+      plan.notes.push({ code: "vty-access-class-denies", name, monitor: settings.monitor });
     } else {
       plan.notes.push({ code: "vty-access-class", name });
     }

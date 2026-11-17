@@ -695,7 +695,8 @@
   "setup_note_snmp_off": "The SNMP keys (SNMP_AUTH_KEY and SNMP_PRIV_KEY) aren't set, or have a character IOS can't take (? or a space). No SNMP user is made, and link traffic isn't read.",
   "setup_note_snmp_user_exists": "SNMP user “{user}” already exists. Its keys aren't checked here.",
   "setup_note_vty_access_class": "The vty lines use access list {name}, and it couldn't be told whether it lets the monitor's SSH in (a time-range or a port range). Check it by hand.",
-  "setup_note_vty_access_class_denies": "Access list {name} on the vty lines doesn't let the monitor's SSH in. Add a permit line for the monitor's address to it by hand, above any line that denies it.",
+  "setup_note_vty_access_class_denies": "Access list {name} on the vty lines turns away {monitor}, yet the monitor signed in over SSH, so the switch sees it at another address. Check MONITOR_ADDRESS in the server's settings.",
+  "setup_note_monitor_address_mismatch": "The switch sees the monitor at {seen}, but MONITOR_ADDRESS in the server's settings is {configured}. The lines below would let {configured} in and send syslog there. Fix MONITOR_ADDRESS before applying, unless this read came from a machine other than the monitor.",
   "setup_note_vty_access_class_missing": "The vty lines name access list {name}, but the switch has no such list. Check the vty lines by hand.",
   "devices_selected": [
     {

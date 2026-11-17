@@ -34,6 +34,7 @@ function stateOf({ text, extras = emptyExtras() }: { text: string; extras?: Retu
       name: vty,
       list: parseAccessList({ output: showAccessLists({ config: text, extras, name: vty }), name: vty }),
     })),
+    sessionSource: null,
     snmpUsers: parseSnmpUsers(showSnmpUsers(extras)),
   } satisfies SwitchState;
 }
@@ -173,11 +174,22 @@ describe("the vty lines' access list", () => {
 
   it("warns when the list shuts the monitor out, by a deny or by its end", () => {
     expect(vtyNotes(listed(`deny ${MONITOR}`, "permit any"))).toEqual([
-      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY" },
+      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY", monitor: MONITOR },
     ]);
     expect(vtyNotes(listed("permit 10.0.0.0, wildcard bits 0.255.255.255"))).toEqual([
-      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY" },
+      { code: "vty-access-class-denies", name: "SSH_ACCESS_POLICY", monitor: MONITOR },
     ]);
+  });
+
+  it("trusts where show users says the session comes from over the list, and warns first when it isn't the monitor", () => {
+    const state = { ...listed("permit 10.0.0.0, wildcard bits 0.255.255.255"), sessionSource: "10.1.2.3" };
+    const plan = planSetup({ state, settings });
+
+    expect(plan.notes[0]).toEqual({ code: "monitor-address-mismatch", seen: "10.1.2.3", configured: MONITOR });
+    expect(vtyNotes(state)).toEqual([]);
+    expect(planSetup({ state: { ...state, sessionSource: MONITOR }, settings }).notes).not.toContainEqual(
+      expect.objectContaining({ code: "monitor-address-mismatch" }),
+    );
   });
 
   it("warns when the named list doesn't exist", () => {

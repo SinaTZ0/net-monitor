@@ -119,6 +119,20 @@ export function parseAccessList({ output, name }: { output: string; name: string
 
 const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/*------ show users ------*/
+/**
+ * The address this session comes from, as the switch sees it: the `Location` of the line IOS marks with `*`.
+ * Null when the switch doesn't print one as an address (a name from DNS, or a switch that doesn't know the command).
+ */
+export function parseSessionSource(output: string): string | null {
+  const own = output
+    .replaceAll("\r", "")
+    .split("\n")
+    .find((line) => line.startsWith("*"));
+  const last = own?.trim().split(/\s+/).at(-1);
+  return last && /^\d+\.\d+\.\d+\.\d+$/.test(last) ? last : null;
+}
+
 /*------ show snmp user ------*/
 export type SnmpUser = { user: string; group: string | null };
 
