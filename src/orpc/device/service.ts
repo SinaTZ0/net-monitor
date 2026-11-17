@@ -161,13 +161,12 @@ async function checkPlace({
  * Stores a device an admin typed in (`source` `manual`). Without a floor it waits in the map's devices panel.
  *
  * - An access point or other device is only pinged, from the collector's next round.
- * - A switch or core added with `activate` is monitored only if the monitor's own SSH sign-in works: the device is
- *   stored waiting, the monitor signs in (backing its config up, reading its model and the template's lines it lacks),
- *   and it's activated. When the sign-in fails it is deleted again, nothing having watched it, and `not-ready` says why.
+ * - A switch or core is kept only if the monitor's own SSH sign-in works (PLAN.md 3.10): the device is stored
+ *   waiting, the monitor signs in (backing its config up, reading its model and the template's lines it lacks), and
+ *   it's activated. When the sign-in fails it is deleted again, nothing having watched it, and `not-ready` says why.
  *   The sign-in needs the row first: a simulated switch's SSH server is found by the device's ID.
- * - A switch or core added without `activate` waits for the setup page, unwatched.
- * - A switch or core added with `activate` and no name is named by its own hostname: the monitor reads its
- *   `show version` at the address first, and nothing is stored when that fails (`not-ready`).
+ * - A switch or core with no name is named by its own hostname: the monitor reads its `show version` at the address
+ *   first, and nothing is stored when that fails (`not-ready`).
  *
  * @param activate Replaces the monitor's sign-in and activation (tests).
  * @param identify Replaces the first look at the address, for a switch without a name (tests).
@@ -194,7 +193,7 @@ export async function createDevice({
 
   /*------ References ------*/
   const [fields, taken] = await Promise.all([checkPlace({ db, place: input }), findDeviceByIp({ db, mgmtIp })]);
-  if (!named && !(setup && input.activate)) fields.name = m.device_error_name_required();
+  if (!named && !setup) fields.name = m.device_error_name_required();
   if (taken) fields.mgmtIp = m.device_error_ip_taken({ name: taken.name });
   if (Object.keys(fields).length > 0) return { kind: "invalid", fields };
 
@@ -237,7 +236,6 @@ export async function createDevice({
     throw error;
   }
   if (!setup) return { kind: "added", id, name, missing: [] };
-  if (!input.activate) return { kind: "waiting", id };
 
   /*------ The Monitor's Sign-In ------*/
   const checked = await activate({ db, deviceId: id });
@@ -377,7 +375,6 @@ export async function* addDeviceRange({
             areaId: input.areaId,
             parentDeviceId: input.parentDeviceId,
             model: found.facts.model ?? "",
-            activate: true,
           },
           activate,
         }),
@@ -390,8 +387,6 @@ export async function* addDeviceRange({
         case "invalid":
           // Another request took the address meanwhile, or the hostname breaks a name rule.
           return outcome(address, { outcome: "failed", name, reason: Object.values(created.fields).join(" ") });
-        case "waiting":
-          throw new Error("a switch added with activate came back waiting");
       }
     } catch (error) {
       // One address going wrong mustn't end the others, which may still be adding.

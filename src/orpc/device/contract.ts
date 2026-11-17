@@ -82,7 +82,7 @@ export type DeviceDetail = z.infer<typeof deviceDetailSchema>;
 // meaning (an address, a free-text name) and the service checks the building, floor and parent exist and fit.
 
 const deviceCreateInputSchema = z.strictObject({
-  /** Empty for a switch or core added with `activate`: it takes the hostname its own `show version` gives. */
+  /** Empty for a switch or core: it takes the hostname its own `show version` gives. */
   name: z.string().max(200),
   mgmtIp: z.string().max(100),
   kind: z.enum(DEVICE_KINDS),
@@ -93,12 +93,6 @@ const deviceCreateInputSchema = z.strictObject({
   parentDeviceId: z.int().positive().nullable(),
   /** Empty for unknown. A switch or core's own `show version` replaces it once the monitor signs in. */
   model: z.string().max(200),
-  /**
-   * A switch or core (PLAN.md 3.10): true to monitor it now, which needs the monitor's own SSH sign-in to work first;
-   * false to keep it waiting for the setup page, unwatched. Access points and the rest are only pinged, so they're
-   * always watched at once and this is ignored.
-   */
-  activate: z.boolean(),
 });
 
 export type DeviceCreateInput = z.infer<typeof deviceCreateInputSchema>;
@@ -109,7 +103,6 @@ const deviceCreateOutputSchema = z.discriminatedUnion("kind", [
    * which the setup page lists (empty when complete).
    */
   z.object({ kind: z.literal("added"), id: z.int(), name: z.string(), missing: z.array(z.enum(SETUP_SECTIONS)) }),
-  z.object({ kind: z.literal("waiting"), id: z.int() }),
   /**
    * Nothing was stored: the monitor couldn't sign in to the switch. `off` when its account isn't set, else `reason`
    * is the SSH side's (English, never a password).
@@ -199,7 +192,7 @@ export const deviceFormOptionsContract = oc.errors(adminErrors).output(deviceFor
 
 /**
  * `INVALID_INPUT` carries the field messages: an address that isn't one or is taken, a floor of another building. A
- * switch the monitor can't sign in to is an answer (`not-ready`), not an error: the form offers to add it waiting.
+ * switch the monitor can't sign in to is an answer (`not-ready`), not an error: nothing is stored and the form says why.
  */
 export const deviceCreateContract = oc
   .errors(adminErrors)

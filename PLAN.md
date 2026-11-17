@@ -360,16 +360,16 @@ script planned in 4.1 (`scripts/switch-config/`) with a page, and moves "pushing
 one template.
 
 - **Adding a device** (map arrange mode, `/settings/topology`, `/settings/setup`, whose page and nav are titled "Add
-  device"): access points and the rest are only pinged, watched at once. A switch or core has two buttons. **Add**
-  stores it, then the monitor signs in with its own account (`SWITCH_SSH_USER`): the sign-in backs the config up, pins
-  the host key, and `show version` fills in the model, so the form has no model field for them. If the sign-in fails,
-  the device is deleted again and a dialog says why (the SSH side's reason) and offers **Back** or **Add without
-  activating**. If it works, the device is monitored, and the template's sections it still lacks (planned as below, the
-  clock left out, the account counted as there) are kept in `device.setup_missing`: the page lists it under
-  "Monitored, but not fully set up" with Check again and Set up, and SNMP is polled only when neither `snmp` nor
-  `access` is missing. **Add without activating** leaves it waiting. A switch's name may be left empty for **Add**: the
-  monitor first reads `show version` at the address with its own account and names the device by the switch's hostname
-  (nothing is stored when that fails); Add without activating still needs a name.
+  device"): access points and the rest are only pinged, watched at once. A switch or core is only added when the
+  monitor's SSH works (the user's call, 2026-11-17: "Add without activating" was dropped). **Add** stores it, then the
+  monitor signs in with its own account (`SWITCH_SSH_USER`): the sign-in backs the config up, pins the host key, and
+  `show version` fills in the model, so the form has no model field for them. If the sign-in fails, the device is
+  deleted again and a dialog says why (the SSH side's reason). If it works, the device is monitored, and the template's
+  sections it still lacks (planned as below, the clock left out, the account counted as there) are kept in
+  `device.setup_missing`: the page lists it under "Monitored, but not fully set up" with Check again and Set up, and
+  SNMP is polled only when neither `snmp` nor `access` is missing. A switch's name may be left empty: the monitor first
+  reads `show version` at the address with its own account and names the device by the switch's hostname (nothing is
+  stored when that fails).
 - **Adding a range** (built 2026-11-17, the user's request: add switches by a range of IPs, named by SSH, and none whose
   SSH doesn't work): "Add a range" on `/settings/setup` takes a first and last address (at most 256), a building, and
   optionally a floor and upstream device for all of them. `device.addRange` streams each address's outcome: an address
@@ -379,9 +379,10 @@ one template.
   Stop or closing the sheet ends the stream and starts no more addresses. On the simulated network, `SIM_UNLISTED`
   (`src/sim/ssh-target.ts`) puts three switches the database doesn't list at 192.168.0.97–99 (the last refuses the
   monitor's account).
-- **Waiting devices** (`pending`) aren't pinged, polled, fetched, counted on the campus view, shown on `/tv` or
-  `/availability`; the map draws them dashed with an hourglass. A waiting switch that has the monitor's account already
-  is activated from its row's menu, which runs the same sign-in as Add.
+- **Waiting devices** (`pending`: Add sets it only while the monitor signs in; switches added waiting before
+  2026-11-17 keep it) aren't pinged, polled, fetched, counted on the campus view, shown on `/tv` or `/availability`;
+  the map draws them dashed with an hourglass. A waiting switch that has the monitor's account already is activated
+  from its row's menu, which runs the same sign-in as Add.
 - **The admin's account**: the setup signs in with an admin's own privilege-15 account (the monitor has none on a new
   switch). The password is sent with each step and used for that step only: kept in the page's memory, never stored,
   queued or logged. The steps run in the request (the apply streams its steps, oRPC `asyncIteratorObject`), so nothing

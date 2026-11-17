@@ -17,8 +17,8 @@ const ipv4Address = () =>
     .transform((value) => toLatinDigits(value).trim())
     .pipe(z.ipv4({ error: () => m.device_error_ip_invalid() }));
 
-// The name may be empty here: a switch added with the monitor's sign-in takes its own hostname. Whoever adds without
-// a sign-in (an access point, a switch left waiting) requires it (`createDevice`, the form's check).
+// The name may be empty here: a switch, added with the monitor's sign-in, takes its own hostname. A device added
+// without one (an access point and the rest) requires it (`createDevice`, the form's check).
 export const deviceFieldsSchema = z.object({
   name: persianText().max(DEVICE_NAME_MAX_LENGTH, {
     error: () => m.device_error_name_too_long({ max: DEVICE_NAME_MAX_LENGTH }),

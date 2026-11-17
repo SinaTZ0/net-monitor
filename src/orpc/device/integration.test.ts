@@ -30,7 +30,6 @@ const fields = {
   areaId: null,
   parentDeviceId: null,
   model: "",
-  activate: true,
 };
 
 const newBuilding = async (tx: Database) => {
@@ -54,20 +53,6 @@ describe("createDevice", () => {
       if (result.kind !== "added") return;
       const [row] = await tx.select().from(device).where(eq(device.id, result.id));
       expect(row).toMatchObject({ name: "ap_901", mgmtIp: "192.0.2.20", source: "manual", pending: false });
-    });
-  });
-
-  it("keeps a switch added without activating waiting, unwatched", async () => {
-    await inRollback(async (tx) => {
-      const result = await createDevice({
-        db: tx,
-        input: { ...fields, activate: false, name: "s_902", mgmtIp: "192.0.2.21", buildingId: await newBuilding(tx) },
-      });
-
-      expect(result.kind).toBe("waiting");
-      if (result.kind !== "waiting") return;
-      const [row] = await tx.select().from(device).where(eq(device.id, result.id));
-      expect(row).toMatchObject({ pending: true, snmpEnabled: false, sshEnabled: false });
     });
   });
 

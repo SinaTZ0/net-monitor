@@ -7,7 +7,6 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -38,10 +37,9 @@ import { m } from "#/paraglide/messages";
 // CDP neighbour on `/settings/topology`, which fills in what CDP told about it. Without a floor the device waits in the
 // map's devices panel; with one it is laid out there.
 //
-// A switch or core is added one of two ways (PLAN.md 3.10): "Add" monitors it now, once the monitor's own SSH sign-in
-// works (which also reads its model); "Add without activating" leaves it waiting for the setup page. When the sign-in
-// fails nothing is stored, and a dialog offers to add it waiting instead. Left without a name, "Add" names the switch
-// by its own hostname. Access points and the rest are only pinged, so they have the one button and the model field.
+// A switch or core is added only when the monitor's own SSH sign-in works (PLAN.md 3.10), which also reads its model,
+// and is monitored at once. When the sign-in fails nothing is stored, and a dialog says why. Left without a name, the
+// switch is named by its own hostname. Access points and the rest are only pinged, so they have the model field.
 
 /** What the form opens with; the rest starts empty, as a switch. */
 export type DeviceFormInitial = Partial<DeviceFormValues>;
@@ -103,7 +101,6 @@ type NotReady = Extract<DeviceCreateOutput, { kind: "not-ready" }>;
 
 /** The toast's second line: what happens next for the device just added. */
 function addedNote({ result, setup }: { result: DeviceCreateOutput; setup: boolean }) {
-  if (result.kind === "waiting") return m.device_added_pending();
   if (result.kind !== "added" || !setup) return undefined;
   return result.missing.length > 0 ? m.device_added_missing() : m.device_added_monitored();
 }
@@ -152,9 +149,9 @@ function DeviceForm({
           ),
         );
         toast.add({
-          title: m.device_added({ name: result.kind === "added" ? result.name : input.name.trim() }),
+          title: m.device_added({ name: result.name }),
           description: addedNote({ result, setup: kindNeedsSetup(input.kind) }),
-          type: result.kind === "added" && result.missing.length > 0 ? "warning" : "success",
+          type: result.missing.length > 0 ? "warning" : "success",
         });
         onDone();
       },
@@ -162,25 +159,21 @@ function DeviceForm({
   );
   const failure = create.error ? describeApiFailure({ error: create.error, fallback: m.device_add_failed() }) : null;
 
-  const submit = (activate: boolean) =>
-    form.handleSubmit((values) =>
-      create.mutate({
-        name: values.name,
-        mgmtIp: values.mgmtIp,
-        // Hidden for a switch, but what CDP said stays until its own `show version` says better.
-        model: values.model,
-        kind: values.kind,
-        buildingId: Number(values.buildingId),
-        areaId: values.areaId === NONE ? null : Number(values.areaId),
-        parentDeviceId: values.parentDeviceId === NONE ? null : Number(values.parentDeviceId),
-        activate,
-      }),
-    );
+  const add = (values: DeviceFormValues) =>
+    create.mutate({
+      name: values.name,
+      mgmtIp: values.mgmtIp,
+      // Hidden for a switch, but what CDP said stays until its own `show version` says better.
+      model: values.model,
+      kind: values.kind,
+      buildingId: Number(values.buildingId),
+      areaId: values.areaId === NONE ? null : Number(values.areaId),
+      parentDeviceId: values.parentDeviceId === NONE ? null : Number(values.parentDeviceId),
+    });
 
   /*------ Choices ------*/
   const buildingId = useWatch({ control: form.control, name: "buildingId" });
   const setup = kindNeedsSetup(useWatch({ control: form.control, name: "kind" }));
-  const activating = create.isPending && create.variables.activate;
   const buildingItems = options.buildings.map((building) => ({ value: String(building.id), label: building.name }));
   const areaItems = [
     { value: NONE, label: m.device_form_area_none() },
@@ -268,7 +261,7 @@ function DeviceForm({
   );
 
   return (
-    <form onSubmit={(event) => void submit(true)(event)} noValidate>
+    <form onSubmit={(event) => void form.handleSubmit(add)(event)} noValidate>
       <FieldGroup>
         <FormAlert message={failure?.message ?? undefined} />
 
@@ -352,18 +345,12 @@ function DeviceForm({
 
         {/*===== Actions =====*/}
         <div className="flex flex-col gap-3">
-          {setup && <p className="text-body-sm text-muted-foreground">{m.device_add_choice_hint()}</p>}
+          {setup && <p className="text-body-sm text-muted-foreground">{m.device_add_switch_hint()}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={create.isPending}>
-              {(activating || (create.isPending && !setup)) && <Spinner data-icon="inline-start" />}
-              {activating && setup ? m.device_add_checking() : m.device_add_submit()}
+              {create.isPending && <Spinner data-icon="inline-start" />}
+              {create.isPending && setup ? m.device_add_checking() : m.device_add_submit()}
             </Button>
-            {setup && (
-              <Button type="button" variant="outline" disabled={create.isPending} onClick={() => void submit(false)()}>
-                {create.isPending && !activating && <Spinner data-icon="inline-start" />}
-                {m.device_add_waiting()}
-              </Button>
-            )}
             <Button type="button" variant="ghost" onClick={onDone}>
               {m.device_add_cancel()}
             </Button>
@@ -393,14 +380,6 @@ function DeviceForm({
           )}
           <AlertDialogFooter>
             <AlertDialogCancel>{m.device_not_ready_back()}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setNotReady(null);
-                void submit(false)();
-              }}
-            >
-              {m.device_add_waiting()}
-            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
