@@ -71,7 +71,7 @@ export function SetupStepList({ steps, running }: { steps: SetupStepEvent[]; run
               )}
               {step.lines.length > 0 && (
                 <details>
-                  <summary className="w-fit cursor-pointer rounded-sm text-caption text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring">
+                  <summary className="w-fit cursor-pointer rounded-sm text-caption text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid">
                     {m.setup_run_lines()}
                   </summary>
                   <pre

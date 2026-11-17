@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { EventTypeLabel } from "#/components/shared/event-type/event-type";
+import { dayTitle } from "#/lib/calendar-month";
 import { eventActor, eventCommands, eventDetails } from "#/lib/event-text";
 import { formatDate } from "#/lib/locale";
 import type { EventRow } from "#/orpc/event/contract";
@@ -23,7 +24,7 @@ function dayLabel(at: Date, now: number): string {
   const key = dayKey(at);
   if (key === dayKey(new Date(now))) return m.events_day_today();
   if (key === dayKey(new Date(now - DAY_MS))) return m.events_day_yesterday();
-  return formatDate(at, { dateStyle: "full" });
+  return dayTitle(at);
 }
 
 /** The events in runs of one day each, newest day first (the order they came in). */
@@ -99,7 +100,7 @@ export function EventTable({
                       <Link
                         to="/devices/$deviceId"
                         params={{ deviceId: String(row.device.id) }}
-                        className="rounded-sm text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="rounded-sm text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
                       >
                         {row.device.name}
                       </Link>
@@ -121,7 +122,7 @@ export function EventTable({
                   <td className="px-4 py-2 text-muted-foreground">
                     {commands.length > 0 ? (
                       <details>
-                        <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring">
+                        <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid">
                           {details}
                         </summary>
                         <pre
@@ -139,7 +140,7 @@ export function EventTable({
                         to="/configs/$deviceId"
                         params={{ deviceId: String(row.device.id) }}
                         search={row.type === "config_unsaved" ? { from: "startup" } : { event: row.id }}
-                        className="mt-1 block w-fit rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="mt-1 block w-fit rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
                       >
                         {m.events_view_diff()}
                       </Link>

@@ -68,7 +68,7 @@ export const Route = createFileRoute("/_site-layout/_app-layout/devices/$deviceI
 });
 
 const backLink =
-  "inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring";
+  "inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring";
 
 /*===== Page =====*/
 const dateTime = { dateStyle: "medium", timeStyle: "short" } as const;
@@ -288,7 +288,7 @@ function DevicePage() {
           <Link
             to="/events"
             search={{ device: detail.device.id }}
-            className="rounded-sm text-body-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-body-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {m.device_events_all()}
           </Link>

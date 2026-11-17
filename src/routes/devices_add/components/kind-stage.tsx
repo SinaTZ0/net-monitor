@@ -142,7 +142,7 @@ function TreePlace({ deviceId, storedKind, kind }: { deviceId: number; storedKin
             {m.add_tree_closed()}{" "}
             <Link
               to="/network-tree"
-              className="rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="rounded-sm text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
             >
               {m.device_edit_parent_tree_link()}
             </Link>

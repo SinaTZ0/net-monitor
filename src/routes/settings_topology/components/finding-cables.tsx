@@ -50,7 +50,7 @@ function CableEnd({ end }: { end: End }) {
           <Link
             to="/devices/$deviceId"
             params={{ deviceId: String(end.deviceId) }}
-            className="flex min-w-0 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-w-0 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {name}
           </Link>
@@ -64,6 +64,8 @@ function CableEnd({ end }: { end: End }) {
             )}
           >
             {end.port}
+            {/* The mark is colour and a ring: a screen reader is told in words which port this difference is about. */}
+            {end.marked && <span className="sr-only"> {m.topology_port_differs()}</span>}
           </span>
         )}
       </span>

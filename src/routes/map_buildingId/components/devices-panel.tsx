@@ -230,7 +230,7 @@ function Groups({
                     return next;
                   })
                 }
-                className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-start text-caption font-medium text-muted-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-start text-caption font-medium text-muted-foreground outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 <ChevronDownIcon
                   aria-hidden
@@ -324,7 +324,7 @@ function DeviceRow({
         {placed ? (
           <button
             type="button"
-            className="flex min-w-0 flex-1 cursor-pointer rounded-sm py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-w-0 flex-1 cursor-pointer rounded-sm py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
             aria-label={m.map_devices_show({ name: device.name })}
             onClick={() => onShow(device.id)}
           >

@@ -68,7 +68,7 @@ export function VersionList({
               params={{ deviceId: String(deviceId) }}
               search={{ to: version.id, full }}
               aria-current={version.id === selectedId ? "true" : undefined}
-              className="flex flex-col gap-1 px-4 py-3 outline-none hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=true]:bg-accent"
+              className="flex flex-col gap-1 px-4 py-3 outline-none hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-[current=true]:bg-accent"
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <time dateTime={version.fetchedAt.toISOString()} className="text-body-sm font-medium">

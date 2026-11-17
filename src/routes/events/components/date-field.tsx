@@ -4,7 +4,7 @@ import { type KeyboardEvent, type Ref, useEffect, useRef, useState } from "react
 import { Button } from "#/components/primitive/button/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/primitive/popover/popover";
 import { selectTriggerVariants } from "#/components/primitive/select/select.styles";
-import { addDays, calendarMonth, monthTitle, tehranToday } from "#/lib/calendar-month";
+import { addDays, calendarMonth, dayTitle, monthTitle, tehranToday } from "#/lib/calendar-month";
 import { formatDate, isoToDate } from "#/lib/locale";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
@@ -254,7 +254,7 @@ function Day({
         type="button"
         data-day={day}
         tabIndex={tabbable ? 0 : -1}
-        aria-label={formatDate(isoToDate(day), { dateStyle: "full" })}
+        aria-label={dayTitle(isoToDate(day))}
         aria-pressed={selected}
         aria-current={today ? "date" : undefined}
         aria-disabled={disabled || undefined}

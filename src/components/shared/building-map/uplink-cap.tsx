@@ -85,7 +85,7 @@ function UplinkCap({ uplink }: { uplink: UplinkTag }) {
             data-level={uplink.level}
             className={cn(
               className,
-              "nodrag cursor-pointer outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring",
+              "nodrag cursor-pointer outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid",
             )}
             aria-label={label}
             onClick={() => onOpenLink(uplink.link.id)}

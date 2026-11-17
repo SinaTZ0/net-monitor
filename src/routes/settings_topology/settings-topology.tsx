@@ -211,7 +211,7 @@ function TopologyPage() {
       {/*===== Ignored =====*/}
       {data.ignored.length > 0 && (
         <details className="flex flex-col gap-3">
-          <summary className="w-fit cursor-pointer rounded-sm text-body-sm text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring">
+          <summary className="w-fit cursor-pointer rounded-sm text-body-sm text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid">
             {m.topology_ignored({ count: formatNumber(data.ignored.length) })}
           </summary>
           <ul className="mt-3 flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-border">

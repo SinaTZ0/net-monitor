@@ -71,28 +71,30 @@ const ADMIN_ITEMS: NavItem[] = [
 export function SiteSidebar({ viewer }: { viewer: Viewer }) {
   return (
     <Sidebar side="start" collapsible="icon">
-      {/*===== Brand =====*/}
-      <SidebarHeader>
-        <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-          <Link
-            to="/"
-            className="flex min-w-0 items-center gap-2.5 rounded-md text-h4 text-foreground outline-none group-data-[collapsible=icon]:hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid"
-          >
-            <BrandMark />
-            <span className="truncate">{m.site_name()}</span>
-          </Link>
-          {/* Collapses the column to its icons; in the phone's sheet it closes the sheet. */}
-          <SidebarTrigger className="ms-auto group-data-[collapsible=icon]:ms-0" />
-        </div>
-      </SidebarHeader>
+      {/* One landmark for the brand link and the pages, so a screen reader's list of landmarks reaches both. A column
+          like the sidebar's own, so the links still scroll under a fixed brand. */}
+      <nav aria-label={m.nav_main()} className="flex min-h-0 flex-1 flex-col">
+        {/*===== Brand =====*/}
+        <SidebarHeader>
+          <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+            <Link
+              to="/"
+              className="flex min-w-0 items-center gap-2.5 rounded-md text-h4 text-foreground outline-none group-data-[collapsible=icon]:hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid"
+            >
+              <BrandMark />
+              <span className="truncate">{m.site_name()}</span>
+            </Link>
+            {/* Collapses the column to its icons; in the phone's sheet it closes the sheet. */}
+            <SidebarTrigger className="ms-auto group-data-[collapsible=icon]:ms-0" />
+          </div>
+        </SidebarHeader>
 
-      {/*===== Sections =====*/}
-      <SidebarContent>
-        <nav aria-label={m.nav_main()}>
+        {/*===== Sections =====*/}
+        <SidebarContent>
           <NavGroup label={m.section_monitor()} items={MONITOR_ITEMS} />
           {viewer.role === "admin" && <NavGroup label={m.section_admin()} items={ADMIN_ITEMS} />}
-        </nav>
-      </SidebarContent>
+        </SidebarContent>
+      </nav>
       <SidebarRail />
     </Sidebar>
   );

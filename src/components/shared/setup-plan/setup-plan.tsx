@@ -79,7 +79,7 @@ export function SetupPlanLines({ plan }: { plan: SetupPlanView }) {
       {/*------ Already There ------*/}
       {plan.present.length > 0 && (
         <details>
-          <summary className="w-fit cursor-pointer rounded-sm text-body-sm text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring">
+          <summary className="w-fit cursor-pointer rounded-sm text-body-sm text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid">
             {m.setup_present({ count: formatNumber(plan.present.length) })}
           </summary>
           <ul className="mt-2 flex flex-col gap-1 text-body-sm">

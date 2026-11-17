@@ -466,7 +466,7 @@ function DeviceTableRow({
             <Link
               to="/devices/$deviceId"
               params={{ deviceId: String(device.id) }}
-              className="w-fit rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="w-fit rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
             >
               <bdi dir="ltr">{device.name}</bdi>
             </Link>

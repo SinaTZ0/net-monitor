@@ -1,4 +1,4 @@
-import { APP_TIME_ZONE, formatDateParts, isoToDate } from "#/lib/locale";
+import { APP_TIME_ZONE, formatDate, formatDateParts, isoToDate } from "#/lib/locale";
 import { m } from "#/paraglide/messages";
 
 /*===== Calendar Months =====*/
@@ -66,4 +66,14 @@ export function calendarMonth({ day, locale }: { day: string; locale: string }):
 export function monthTitle(first: string): string {
   const { month, year } = formatDateParts(isoToDate(first));
   return m.calendar_month_title({ month, year });
+}
+
+/**
+ * A day in full, weekday first: «سه‌شنبه ۱۹ آبان ۱۴۰۵», "Tuesday, November 10, 2026". `Intl`'s own `dateStyle: "full"`
+ * writes Persian as «۱۴۰۵ آبان ۱۹, سه‌شنبه», year first and with a Latin comma, so the parts are put in order by a
+ * message, as `monthTitle` does.
+ */
+export function dayTitle(date: Date): string {
+  const { day, month, year } = formatDateParts(date);
+  return m.calendar_day_title({ weekday: formatDate(date, { weekday: "long" }), day, month, year });
 }

@@ -106,7 +106,7 @@ function LinkLabel({ linkId, name, traffic, downSince }: LabelProps) {
         render={
           <button
             type="button"
-            className={`${className} cursor-pointer outline-none hover:border-ring focus-visible:outline-2 focus-visible:outline-ring`}
+            className={`${className} cursor-pointer outline-none hover:border-ring focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid`}
             aria-label={
               downSince
                 ? m.map_link_open_down({ name, time: downSinceTime(downSince) })

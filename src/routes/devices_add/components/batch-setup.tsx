@@ -300,7 +300,7 @@ function badgeOf(entry: Entry, queued: boolean): { variant: ComponentProps<typeo
 }
 
 const detailsSummaryClasses =
-  "w-fit cursor-pointer rounded-sm text-body-sm text-brand-text outline-none focus-visible:outline-2 focus-visible:outline-ring";
+  "w-fit cursor-pointer rounded-sm text-body-sm text-brand-text outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring";
 
 function SetupRow({
   device,

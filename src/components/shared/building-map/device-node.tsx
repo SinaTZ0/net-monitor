@@ -168,7 +168,7 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
             type="button"
             className={cn(
               "flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-sm outline-none",
-              "focus-visible:outline-2 focus-visible:outline-ring",
+              "focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid",
             )}
             aria-label={label}
             onClick={() => onOpenDevice(device.id)}
@@ -181,7 +181,10 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
       ) : (
         <button
           type="button"
-          className={cn(classes, "outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring")}
+          className={cn(
+            classes,
+            "outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid",
+          )}
           aria-label={label}
           onClick={() => onOpenDevice(device.id)}
         >

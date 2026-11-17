@@ -47,7 +47,7 @@ export function FloorNode({ data }: NodeProps<FloorNodeType>) {
             type="button"
             className={cn(
               nameClasses,
-              "nodrag flex items-center gap-2 outline-none hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "nodrag flex items-center gap-2 outline-none hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
             )}
             aria-label={m.floor_edit_label({ name: data.name })}
             onClick={() => onEditArea(data.areaId)}

@@ -190,7 +190,7 @@ function Cell({
       type="button"
       className={cn(
         classes,
-        "cursor-pointer outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "cursor-pointer outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
       )}
       aria-label={
         cell.kind === "device"

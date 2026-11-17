@@ -363,7 +363,7 @@ export function TrafficChart({ times, series, speedMbps = null, label, height = 
       {/*===== Table View =====*/}
       {!empty && (
         <details className="text-caption text-muted-foreground">
-          <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring">
+          <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid">
             {m.traffic_show_table()}
           </summary>
           <div className="mt-2 max-h-64 overflow-y-auto rounded-md border">

@@ -209,7 +209,7 @@ function DeviceRow({ entry, days, today }: { entry: AvailabilityDevice; days: st
         <Link
           to="/devices/$deviceId"
           params={{ deviceId: String(entry.id) }}
-          className="rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           <bdi dir="ltr">{entry.name}</bdi>
         </Link>

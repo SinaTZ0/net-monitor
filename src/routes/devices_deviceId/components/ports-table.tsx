@@ -83,7 +83,7 @@ export function PortsTable({
                   <button
                     type="button"
                     dir="ltr"
-                    className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
                     aria-label={m.device_port_chart({ port: port.name })}
                     onClick={() => onSelect(port.id)}
                   >
@@ -117,7 +117,7 @@ export function PortsTable({
                         to="/devices/$deviceId"
                         params={{ deviceId: String(port.peer.deviceId) }}
                         dir="ltr"
-                        className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
                       >
                         {port.peer.name}
                         {port.peer.port && <span className="text-muted-foreground"> {port.peer.port}</span>}

@@ -152,7 +152,7 @@ function ConfigPage() {
       <div className="flex flex-col gap-3">
         <Link
           to="/configs"
-          className="inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex w-fit items-center gap-1 rounded-sm text-body-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           <ArrowRightIcon className="size-4 ltr:rotate-180" />
           {m.configs_back()}
@@ -178,7 +178,7 @@ function ConfigPage() {
           <Link
             to="/devices/$deviceId"
             params={{ deviceId: String(device.id) }}
-            className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {m.configs_device_page()}
           </Link>

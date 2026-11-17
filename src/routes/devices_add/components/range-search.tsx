@@ -395,7 +395,7 @@ function Tally({
 
 /*===== Folded Lists =====*/
 const summaryClasses =
-  "cursor-pointer rounded-lg px-4 py-3 text-body-sm outline-none focus-visible:outline-2 focus-visible:outline-ring";
+  "cursor-pointer rounded-lg px-4 py-3 text-body-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring";
 
 function FailedList({ failed, open }: { failed: RangeAddress[]; open: boolean }) {
   return (

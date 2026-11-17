@@ -26,7 +26,7 @@ export function AddChoice() {
                 from="/devices/add"
                 to="/devices/add"
                 search={(prev) => ({ ...prev, type: choice.type })}
-                className="group flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-4 outline-none hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-4 outline-none hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 <Icon aria-hidden className="size-6 shrink-0 text-brand-text" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">

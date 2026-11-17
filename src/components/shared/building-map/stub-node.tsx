@@ -27,7 +27,8 @@ export function StubNode({ data }: NodeProps<StubNodeType>) {
     "flex size-full items-center justify-center gap-1 rounded-sm border-2 px-2 text-caption whitespace-nowrap shadow-sm transition-opacity",
     data.dimmed && "opacity-35",
   );
-  const interactive = "outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring";
+  const interactive =
+    "outline-none hover:shadow-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring";
 
   if (data.kind === "label") {
     return (

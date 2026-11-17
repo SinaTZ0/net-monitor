@@ -74,7 +74,7 @@ export function PlanView({
               to="/configs/$deviceId"
               params={{ deviceId: String(deviceId) }}
               search={{ to: backup.versionId }}
-              className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="rounded-sm text-brand-text outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid"
             >
               {m.setup_backup_open()}
             </Link>
