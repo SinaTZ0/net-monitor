@@ -1,10 +1,13 @@
+import { ArrowUpIcon } from "lucide-react";
+
 import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { DEVICE_STATES } from "#/lib/network-constants";
 import { m } from "#/paraglide/messages";
 
 /*===== Map Legend =====*/
 // What the map's colours and line styles mean. The states pair each colour with its icon; a line's colour says how full
-// the link is (its label gives the numbers), its width how much it carries.
+// the link is (its label gives the numbers), its width how much it carries. A switch's link to the core is a cap on its
+// top edge, coloured the same way.
 
 const LINES = [
   { label: m.map_legend_low, className: "border-(--map-traffic-low)" },
@@ -34,6 +37,16 @@ export function MapLegend() {
           </li>
         ))}
       </ul>
+      <p className="flex items-center gap-1.5">
+        <span
+          aria-hidden
+          className="flex h-4 items-center gap-0.5 rounded-full border border-muted-foreground px-1.5 text-map-label text-foreground tabular-nums"
+        >
+          <ArrowUpIcon className="size-2.5" />
+          24
+        </span>
+        {m.map_legend_uplink()}
+      </p>
       <p>{m.map_legend_traffic()}</p>
     </div>
   );

@@ -26,6 +26,7 @@ export const cn = createCn({
             "kicker",
             "nav",
             "readout",
+            "map-label",
           ],
         },
       ],

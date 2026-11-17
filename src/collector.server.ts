@@ -8,6 +8,7 @@ import { createSnmpPoller, FAST_POLL_MS, SLOW_POLL_MS } from "#/collector/snmp-p
 import type { PollSummary, SnmpPoller } from "#/collector/snmp-poller.server";
 import { startSyslogListener } from "#/collector/syslog.server";
 import { db } from "#/db/client.server";
+import { addLinksFromCdp } from "#/orpc/topology/service";
 import { env } from "#/env.server";
 import { createLogger } from "#/lib/logger.server";
 
@@ -21,8 +22,11 @@ const log = createLogger("collector");
 
 const PING_INTERVAL_MS = 10_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
-/** CDP neighbours change only when someone re-cables (PLAN.md 3.9). */
-const CDP_INTERVAL_MS = 60 * 60_000;
+/**
+ * How often the CDP loop looks for switches due a read: each is read hourly (`readCdp`), and a switch just added within
+ * this, so its links appear on the map soon after.
+ */
+const CDP_INTERVAL_MS = 60_000;
 /** The commit the image was built from (the Dockerfile sets it); empty in development. */
 const VERSION = process.env.APP_RELEASE ?? "";
 
@@ -122,12 +126,21 @@ const snmpStats: Record<string, (PollSummary & { at: string; ms: number }) | nul
   cdp: null,
 };
 
-/** A loop's task that runs one SNMP round and keeps its summary for the heartbeat. */
-function snmpRound(name: "fast" | "slow" | "cdp", round: (poller: SnmpPoller) => Promise<PollSummary>) {
+/**
+ * A loop's task that runs one SNMP round and keeps its summary for the heartbeat. `after` runs once a round read
+ * something. A CDP round with no switch due (most of them) leaves the last summary standing.
+ */
+function snmpRound(
+  name: "fast" | "slow" | "cdp",
+  round: (poller: SnmpPoller) => Promise<PollSummary>,
+  after?: () => Promise<void>,
+) {
   return async () => {
     if (!poller) return;
     const started = performance.now();
     const summary = await round(poller);
+    if (name === "cdp" && summary.devices === 0) return;
+    if (summary.answered > 0) await after?.();
     const ms = Math.round(performance.now() - started);
     const previous = snmpStats[name];
     // A switch that stopped or started answering is worth a line; the same counts every 30 s are not.
@@ -166,7 +179,19 @@ const loops = [
     signal: stop.signal,
     task: snmpRound("slow", (p) => p.pollSlow()),
   }),
-  every({ name: "cdp", intervalMs: CDP_INTERVAL_MS, signal: stop.signal, task: snmpRound("cdp", (p) => p.readCdp()) }),
+  every({
+    name: "cdp",
+    intervalMs: CDP_INTERVAL_MS,
+    signal: stop.signal,
+    task: snmpRound(
+      "cdp",
+      (p) => p.readCdp(),
+      async () => {
+        const added = await addLinksFromCdp({ db });
+        if (added.length > 0) log.info({ links: added }, "links added from cdp");
+      },
+    ),
+  }),
   every({
     name: "heartbeat",
     intervalMs: HEARTBEAT_INTERVAL_MS,

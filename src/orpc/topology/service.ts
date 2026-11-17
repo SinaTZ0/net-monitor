@@ -1,5 +1,7 @@
 import type { Database } from "#/db/client.server";
 import { isUniqueViolation } from "#/db/unique-violation";
+import { findAutoLinks } from "#/orpc/topology/auto-link";
+import type { AutoLink } from "#/orpc/topology/auto-link";
 import { findTopologyDrift } from "#/orpc/topology/drift";
 import type { TopologyDrift } from "#/orpc/topology/contract";
 import {
@@ -11,6 +13,7 @@ import {
   findLastCdpRead,
   insertIgnore,
   insertLink,
+  setParentIfEmpty,
   updateLinkPort,
 } from "#/orpc/topology/repository";
 
@@ -87,4 +90,36 @@ export async function ignoreTopologyFinding({
 
 export function restoreTopologyFinding({ db, key }: { db: Database; key: string }): Promise<void> {
   return deleteIgnore({ db, key });
+}
+
+/*===== Links From CDP =====*/
+/**
+ * Adds the links both ends' CDP agree on (`findAutoLinks`), each with its switch's upstream device when it had none.
+ * The collector runs it after reading CDP. A link another one beat to its port (an admin accepting it meanwhile) is
+ * skipped, not an error.
+ *
+ * @returns The links it added.
+ */
+export async function addLinksFromCdp({ db, now = new Date() }: { db: Database; now?: Date }): Promise<AutoLink[]> {
+  const [devices, links, neighbors, ignored] = await Promise.all([
+    findDriftDevices({ db }),
+    findDriftLinks({ db }),
+    findCurrentNeighbors({ db, now }),
+    findIgnored({ db }),
+  ]);
+  const ignoredKeys = new Set(ignored.map((row) => row.key));
+  const added: AutoLink[] = [];
+  for (const entry of findAutoLinks({ devices, links, neighbors, ignoredKeys })) {
+    const { linkKind, setParent, ...ends } = entry;
+    try {
+      await db.transaction(async (tx) => {
+        await insertLink({ db: tx, values: { ...ends, kind: linkKind } });
+        if (setParent) await setParentIfEmpty({ db: tx, deviceId: ends.aDeviceId, parentDeviceId: ends.bDeviceId });
+      });
+      added.push(entry);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+  return added;
 }

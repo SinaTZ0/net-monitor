@@ -16,7 +16,8 @@ import { shortPortName } from "#/lib/port-names";
 //   the first time a switch is polled, after it reboots (an ifIndex can move), and hourly.
 // - the fast poll (30 s): the ports on the map's links, so the map's traffic is at most half a minute old.
 // - the slow poll (5 min): every other port, for the device page.
-// - CDP (hourly): each switch's neighbours into `cdp_neighbor`, to check the links against (PLAN.md 3.9).
+// - CDP (hourly per switch, and soon after a switch is added): each switch's neighbours into `cdp_neighbor`, to check
+//   the links against and to add the ones both ends agree on (PLAN.md 3.9).
 // A switch that fails SNMP for several fast polls in a row while it answers ping is `degraded`.
 
 /** Switches polled at once. A 2960 answers SNMP at low priority; more in parallel only queues on the switches. */
@@ -25,6 +26,8 @@ const PARALLEL = 4;
 export const DEGRADED_AFTER_FAILURES = 4;
 /** Discovery is repeated this often per switch, to catch renamed or re-described ports. */
 const DISCOVERY_EVERY_MS = 60 * 60_000;
+/** CDP is read this often per switch: neighbours change only when someone re-cables. */
+const CDP_EVERY_MS = 60 * 60_000;
 
 export const FAST_POLL_MS = 30_000;
 export const SLOW_POLL_MS = 5 * 60_000;
@@ -46,6 +49,7 @@ export type PollSummary = {
 export type SnmpPoller = {
   pollFast: () => Promise<PollSummary>;
   pollSlow: () => Promise<PollSummary>;
+  /** Reads CDP on the switches due for it: not read in the last hour, or never (just added, or the collector restarted). */
   readCdp: () => Promise<PollSummary>;
   close: () => void;
 };
@@ -93,6 +97,7 @@ export function createSnmpPoller({
   const lastUptime = new Map<number, number>();
   const readings = new Map<number, CounterReading>();
   const failures = new Map<number, number>();
+  const cdpReadAt = new Map<number, number>();
 
   /*------ Sessions ------*/
   const sessionFor = (entry: PolledDevice) => {
@@ -478,7 +483,9 @@ export function createSnmpPoller({
       }),
     readCdp: () =>
       exclusive(async () => {
-        const devices = await pollableDevices();
+        const devices = (await pollableDevices()).filter(
+          (entry) => Date.now() - (cdpReadAt.get(entry.id) ?? 0) > CDP_EVERY_MS,
+        );
         const summary = { ...emptySummary(), devices: devices.length };
         await eachLimited(devices, PARALLEL, async (entry) => {
           const session = sessionFor(entry);
@@ -486,6 +493,7 @@ export function createSnmpPoller({
             if (discoveryDue(entry.id)) await discover(entry, session);
             // Awaited first: `+=` around an await would add to a total the other switches changed meanwhile.
             const neighbors = await readCdpOf(entry, session);
+            cdpReadAt.set(entry.id, Date.now());
             summary.samples += neighbors;
             summary.answered += 1;
           } catch (error) {

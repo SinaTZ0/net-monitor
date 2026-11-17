@@ -14,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import type { DeviceNode as DeviceNodeType } from "#/components/shared/building-map/build-map-graph";
 import { useFitDevice, useMapActions } from "#/components/shared/building-map/map-actions";
 import { PortHandle } from "#/components/shared/building-map/port-handle";
+import { UplinkCaps } from "#/components/shared/building-map/uplink-cap";
 import { DEVICE_STATE_LOOK, DeviceStateIcon } from "#/components/shared/device-state/device-state";
 import { formatNumber } from "#/lib/locale";
 import type { DeviceKind } from "#/lib/network-constants";
@@ -23,7 +24,8 @@ import { m } from "#/paraglide/messages";
 /*===== Device Node =====*/
 // A switch is the diagram's box: icon, hostname, address, with its linked ports on the edges. An AP is a smaller box.
 // The border and icon carry the state: green up, red down, grey unreachable, amber degraded, dashed before any data.
-// Small chips on the top edge count the last hour's logins, failed logins and configuration changes (PLAN.md 3.7).
+// Small chips on the top edge count the last hour's logins, failed logins and configuration changes (PLAN.md 3.7); its
+// links to a core are caps at the edge's other end (`uplink-cap.tsx`).
 
 /** Each kind's icon, on its box and in the devices panel. */
 export const DEVICE_KIND_ICON: Record<DeviceKind, LucideIcon> = {
@@ -76,7 +78,7 @@ function activityText(activity: DeviceNodeType["data"]["device"]["activity"]): s
 
 export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>) {
   const { editing, onOpenDevice } = useMapActions();
-  const { device, ports, dimmed } = data;
+  const { device, ports, uplinks, dimmed } = data;
 
   /*------ Fit the Text ------*/
   // Each line truncates in the box it has; what it cuts off is how much wider the box must be. Measured again once the
@@ -165,6 +167,8 @@ export function DeviceNode({ data, width, selected }: NodeProps<DeviceNodeType>)
           {body}
         </button>
       )}
+      {/* Beside the box, not in it: a cap is a button of its own, and a button can't hold another. */}
+      <UplinkCaps uplinks={uplinks} dimmed={dimmed} />
       {ports.map((port) => (
         <PortHandle key={port.id} {...port} />
       ))}

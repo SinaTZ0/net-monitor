@@ -367,6 +367,24 @@
   stroke-dasharray: 6 4;
 }
 
+/* A switch's uplink cap (`uplink-cap.tsx`), coloured as its line would be. */
+.map-uplink {
+  --uplink: var(--muted-foreground);
+}
+.map-uplink[data-level="low"] {
+  --uplink: var(--map-traffic-low);
+}
+.map-uplink[data-level="medium"] {
+  --uplink: var(--map-traffic-medium);
+}
+.map-uplink[data-level="high"] {
+  --uplink: var(--map-traffic-high);
+}
+.map-uplink[data-level="problem"] {
+  --uplink: var(--destructive);
+  border-style: dashed;
+}
+
 /* A port's number on a node's edge, like the diagram's small port tags. */
 .react-flow__handle.map-port {
   top: var(--port-offset, 50%);

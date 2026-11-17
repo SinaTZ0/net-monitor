@@ -117,7 +117,7 @@ function TrafficLabel({ linkId, name, traffic }: LabelProps) {
 }
 
 /** The link's name, its rates and how full it is, and the last hour's shape (fetched only once hovered). */
-function LinkTooltip({ linkId, name, traffic, enabled }: LabelProps & { enabled: boolean }) {
+export function LinkTooltip({ linkId, name, traffic, enabled }: LabelProps & { enabled: boolean }) {
   const { data } = useQuery(
     orpc.traffic.link.queryOptions({ input: { linkId, range: "1h" }, enabled, staleTime: SPARKLINE_STALE_MS }),
   );

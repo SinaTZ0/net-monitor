@@ -1,4 +1,4 @@
-import { desc, eq, gt, max } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, max } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
 import { cdpNeighbor, device, link, topologyIgnore } from "#/db/schema";
@@ -17,6 +17,7 @@ export function findDriftDevices({ db }: { db: Database }) {
       kind: device.kind,
       snmpEnabled: device.snmpEnabled,
       parentDeviceId: device.parentDeviceId,
+      buildingId: device.buildingId,
     })
     .from(device);
 }
@@ -105,4 +106,20 @@ export async function insertLink({
   values: { aDeviceId: number; aPort: string; bDeviceId: number; bPort: string; kind: string };
 }): Promise<void> {
   await db.insert(link).values({ ...values, measureSide: "a" });
+}
+
+/** Sets a device's upstream device, unless an admin already picked one. */
+export async function setParentIfEmpty({
+  db,
+  deviceId,
+  parentDeviceId,
+}: {
+  db: Database;
+  deviceId: number;
+  parentDeviceId: number;
+}): Promise<void> {
+  await db
+    .update(device)
+    .set({ parentDeviceId })
+    .where(and(eq(device.id, deviceId), isNull(device.parentDeviceId)));
 }

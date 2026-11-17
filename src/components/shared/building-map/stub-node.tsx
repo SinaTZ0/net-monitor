@@ -9,8 +9,8 @@ import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
 /*===== Stub Node =====*/
-// A link end that isn't a node on this map (`build-map-graph.ts`): a core port tag like the diagram's yellow "core NN"
-// boxes, a way to the other building's map, or a label for a box nobody monitors.
+// A link end that isn't a node on this map (`build-map-graph.ts`): a way to the other building's map, or a label for a
+// box nobody monitors. A core's links are caps on the switch instead (`uplink-cap.tsx`).
 
 const BORDER = {
   up: "border-highlight",
@@ -21,7 +21,7 @@ const BORDER = {
 };
 
 export function StubNode({ data }: NodeProps<StubNodeType>) {
-  const { editing, onOpenDevice, onOpenBuilding } = useMapActions();
+  const { editing, onOpenBuilding } = useMapActions();
   const handle = <PortHandle id={data.handle} side={data.side} label="" />;
   const base = cn(
     "flex size-full items-center justify-center gap-1 rounded-sm border-2 px-2 text-caption whitespace-nowrap shadow-sm transition-opacity",
@@ -39,25 +39,6 @@ export function StubNode({ data }: NodeProps<StubNodeType>) {
   }
 
   const state = DEVICE_STATE_LOOK[data.device.state].label();
-  if (data.kind === "core") {
-    return (
-      <>
-        <button
-          type="button"
-          disabled={editing}
-          className={cn(base, interactive, "bg-highlight/15 text-foreground", BORDER[data.device.state])}
-          aria-label={m.map_core_port_label({ name: data.device.name, port: data.port, state })}
-          title={data.device.name}
-          onClick={() => onOpenDevice(data.device.id)}
-        >
-          <span className="text-muted-foreground">{m.map_core_short()}</span>
-          <span className="font-semibold tabular-nums">{data.port}</span>
-        </button>
-        {handle}
-      </>
-    );
-  }
-
   // The arrow points away from the map, toward the other building.
   const Arrow = data.side === "left" ? ArrowRightIcon : ArrowLeftIcon;
   return (
