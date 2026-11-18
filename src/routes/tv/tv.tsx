@@ -20,19 +20,23 @@ import { pageMeta } from "#/lib/seo";
 import { orpc } from "#/orpc/client";
 import type { MapSnapshot } from "#/orpc/map/contract";
 import { m } from "#/paraglide/messages";
-import { MAP_VIEWS } from "#/routes/map_buildingId/search-params";
+import { CommandCenter } from "#/routes/tv/components/command-center";
 
 /*===== Route =====*/
 // The wall screen (PLAN.md 3.7): every building, dark, full screen, no chrome, signed in by the read-only key in its
-// link (`TV_TOKEN`) instead of an account. It shows the map's compact view, every device a cell and problems first,
-// which reads from across a room where the diagram shrinks to unreadable; `?view=map` shows the diagrams instead.
+// link (`TV_TOKEN`) instead of an account. It opens on the command center (`live`): the whole network as one living
+// drawing, with its health, traffic, problems and latest events around it. `?view=compact` shows the map's compact
+// view instead, every device a cell and problems first; `?view=map` the diagrams. With either of those,
 // `?rotate=<seconds>` shows one building at a time, in turn.
 
-const tvSearchDefaults = { view: "compact", rotate: 0 } as const;
+const TV_VIEWS = ["live", "compact", "map"] as const;
+type TvViewName = (typeof TV_VIEWS)[number];
+
+const tvSearchDefaults = { view: "live", rotate: 0 } as const;
 
 const tvSearchSchema = z.object({
   token: z.string().max(200).optional().catch(undefined),
-  view: z.enum(MAP_VIEWS).default(tvSearchDefaults.view).catch(tvSearchDefaults.view),
+  view: z.enum(TV_VIEWS).default(tvSearchDefaults.view).catch(tvSearchDefaults.view),
   rotate: z.number().int().min(0).max(3600).default(tvSearchDefaults.rotate).catch(tvSearchDefaults.rotate),
 });
 
@@ -77,7 +81,7 @@ function TvPage() {
   );
 }
 
-function TvScreen({ token, view, rotate }: { token: string; view: (typeof MAP_VIEWS)[number]; rotate: number }) {
+function TvScreen({ token, view, rotate }: { token: string; view: TvViewName; rotate: number }) {
   // Not the loader's snapshot: the query keeps polling, and the screen follows it. A failed poll keeps the last data.
   const { data, dataUpdatedAt, isError } = useSuspenseQuery(tvViewQuery(token));
   const count = data.buildings.length;
@@ -85,16 +89,18 @@ function TvScreen({ token, view, rotate }: { token: string; view: (typeof MAP_VI
   /*------ Rotation ------*/
   const [shown, setShown] = useState(0);
   useEffect(() => {
-    if (rotate === 0 || count < 2) return;
+    if (rotate === 0 || count < 2 || view === "live") return;
     const timer = setInterval(() => setShown((index) => (index + 1) % count), rotate * 1000);
     return () => clearInterval(timer);
-  }, [rotate, count]);
+  }, [rotate, count, view]);
   const buildings = rotate > 0 ? data.buildings.slice(shown % count, (shown % count) + 1) : data.buildings;
 
   /*------ Alarm ------*/
   // Every building counts, not only the one rotated in, and so does data the screen can't trust: a silent collector or
   // a server it can't reach would otherwise show a calm screen over a fault.
   const alarm = isBroken(buildWall(data.buildings)) || isError || data.collector.stale;
+
+  if (view === "live") return <CommandCenter data={data} now={dataUpdatedAt} offline={isError} alarm={alarm} />;
 
   return (
     <>

@@ -20,7 +20,7 @@ import { m } from "#/paraglide/messages";
 type Size = "page" | "wall";
 
 /** How each problem looks: its icon, its word for the counts, and its cell's fill and ink. */
-const PROBLEM_LOOK: Record<Problem, { icon: LucideIcon; count: () => string; cell: string; ink: string }> = {
+export const PROBLEM_LOOK: Record<Problem, { icon: LucideIcon; count: () => string; cell: string; ink: string }> = {
   // Solid fills: something is down. The text takes the page's background, which reads on every one of them.
   down: {
     icon: DEVICE_STATE_LOOK.down.icon,
@@ -147,6 +147,52 @@ export function StatusWall({ snapshots, now, size = "page", onOpenDevice, onOpen
   );
 }
 
+/*===== Cell Text =====*/
+
+/** What a problem cell says: what is wrong, why, and a link's ports. The wall screen's problem list says the same. */
+export function cellMessage(cell: WallCell): { title: string; reason: string | null; ports: string | null } {
+  if (cell.kind === "link") {
+    const down = cell.problem === "link-down";
+    return {
+      title: down
+        ? m.status_wall_link_down()
+        : m.map_link_utilisation({ percent: formatNumber(cell.share, { style: "percent" }) }),
+      reason: down ? null : formatBitRate(cell.bps),
+      ports: cell.ports,
+    };
+  }
+  const { device, problem } = cell;
+  return {
+    title:
+      problem === "logins"
+        ? m.status_wall_logins({ count: device.activity.failedLogins })
+        : DEVICE_STATE_LOOK[device.state].label(),
+    reason:
+      problem === "down"
+        ? m.status_wall_reason_down()
+        : problem === "unreachable"
+          ? cell.parent
+            ? m.status_wall_reason_unreachable({ name: cell.parent.name })
+            : m.status_wall_reason_unreachable_plain()
+          : problem === "degraded"
+            ? m.status_wall_reason_degraded()
+            : null,
+    ports: null,
+  };
+}
+
+/** How long a problem has lasted, counted to `now`; null when that isn't known or doesn't apply (failed logins). */
+export function cellDuration(cell: WallCell, now: number): string | null {
+  if (cell.kind === "link") {
+    return cell.problem === "link-down" && cell.link.downSince
+      ? formatDuration(now - cell.link.downSince.getTime())
+      : null;
+  }
+  return isAlert(cell.problem) && cell.problem !== "logins" && cell.device.since
+    ? formatDuration(now - cell.device.since.getTime())
+    : null;
+}
+
 /*===== Cell =====*/
 
 function Cell({
@@ -222,34 +268,13 @@ function DeviceBody({ cell, size, several, now }: { cell: DeviceCell; size: Size
       </span>
 
       {/*------ What Is Wrong ------*/}
-      {alert && (
-        <Message
-          problem={problem}
-          size={size}
-          title={
-            problem === "logins"
-              ? m.status_wall_logins({ count: device.activity.failedLogins })
-              : DEVICE_STATE_LOOK[device.state].label()
-          }
-          reason={
-            problem === "down"
-              ? m.status_wall_reason_down()
-              : problem === "unreachable"
-                ? cell.parent
-                  ? m.status_wall_reason_unreachable({ name: cell.parent.name })
-                  : m.status_wall_reason_unreachable_plain()
-                : problem === "degraded"
-                  ? m.status_wall_reason_degraded()
-                  : null
-          }
-        />
-      )}
+      {alert && <Message problem={problem} size={size} {...cellMessage(cell)} />}
 
       <Footer
         where={where}
         quiet={!alert}
         size={size}
-        duration={alert && problem !== "logins" && device.since ? formatDuration(now - device.since.getTime()) : null}
+        duration={cellDuration(cell, now)}
         note={problem === "unknown" ? m.status_wall_reason_unknown() : null}
       />
     </>
@@ -258,7 +283,6 @@ function DeviceBody({ cell, size, several, now }: { cell: DeviceCell; size: Size
 
 /** A link's cell: its two ends, then down or how full, then its ports, where and for how long. */
 function LinkBody({ cell, size, several, now }: { cell: LinkCell; size: Size; several: boolean; now: number }) {
-  const down = cell.problem === "link-down";
   return (
     <>
       <span className="flex items-center gap-1.5">
@@ -266,22 +290,12 @@ function LinkBody({ cell, size, several, now }: { cell: LinkCell; size: Size; se
           {cell.name}
         </Name>
       </span>
-      <Message
-        problem={cell.problem}
-        size={size}
-        title={
-          down
-            ? m.status_wall_link_down()
-            : m.map_link_utilisation({ percent: formatNumber(cell.share, { style: "percent" }) })
-        }
-        reason={down ? null : formatBitRate(cell.bps)}
-        ports={cell.ports}
-      />
+      <Message problem={cell.problem} size={size} {...cellMessage(cell)} />
       <Footer
         where={[several ? cell.building : null]}
         quiet={false}
         size={size}
-        duration={down && cell.link.downSince ? formatDuration(now - cell.link.downSince.getTime()) : null}
+        duration={cellDuration(cell, now)}
         note={null}
       />
     </>

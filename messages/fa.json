@@ -179,6 +179,48 @@
   "tv_denied_title": "پیوند نمایشگر معتبر نیست",
   "tv_denied_details": "کلید این پیوند اشتباه است یا باطل شده است. پیوند تازه را از مدیر سامانه بگیرید.",
   "tv_offline": "ارتباط با سرور برقرار نیست؛ آخرین داده‌های دریافت‌شده نمایش داده می‌شوند.",
+  "tv_live": "زنده",
+  "tv_network_map": "نقشهٔ زندهٔ شبکه: هسته در میان، هر ساختمان یک بخش از دایره",
+  "tv_health_title": "سلامت شبکه",
+  "tv_kind_switches": "سوئیچ‌ها",
+  "tv_kind_aps": "اکسس‌پوینت‌ها",
+  "tv_kind_other": "دستگاه‌های دیگر",
+  "tv_traffic_title": "ترافیک هسته",
+  "tv_traffic_down": "دور از هسته",
+  "tv_traffic_up": "به سمت هسته",
+  "tv_traffic_hour": "یک ساعت گذشته",
+  "tv_traffic_empty": "هنوز ترافیکی اندازه گرفته نشده است.",
+  "tv_problems_title": "مشکلات جاری",
+  "tv_all_clear_title": "همه‌چیز برقرار است",
+  "tv_last_outage": "آخرین قطعی {duration} پیش",
+  "tv_no_outage": "تاکنون قطعی ثبت نشده است",
+  "tv_busiest_title": "پرترافیک‌ترین لینک‌ها",
+  "tv_feed_title": "رویدادهای اخیر",
+  "tv_feed_empty": "هنوز رویدادی ثبت نشده است.",
+  "tv_health_of": [
+    {
+      "declarations": ["input total", "local totalText = total: number"],
+      "match": {
+        "": "از {totalText} دستگاه برقرار"
+      }
+    }
+  ],
+  "tv_more_problems": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "و {countText} مشکل دیگر"
+      }
+    }
+  ],
+  "tv_sector_up": [
+    {
+      "declarations": ["input up", "local upText = up: number", "input total", "local totalText = total: number"],
+      "match": {
+        "": "{upText} از {totalText} برقرار"
+      }
+    }
+  ],
   "status_wall_up_of": [
     {
       "declarations": ["input total", "local totalText = total: number"],

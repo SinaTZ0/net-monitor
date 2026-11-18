@@ -179,6 +179,48 @@
   "tv_denied_title": "This screen's link doesn't work",
   "tv_denied_details": "Its key is wrong or has been revoked. Ask the system's administrator for a new link.",
   "tv_offline": "Can't reach the server; showing the last data received.",
+  "tv_live": "Live",
+  "tv_network_map": "Live network map: the core in the middle, each building a sector of the circle",
+  "tv_health_title": "Network health",
+  "tv_kind_switches": "Switches",
+  "tv_kind_aps": "Access points",
+  "tv_kind_other": "Other devices",
+  "tv_traffic_title": "Core traffic",
+  "tv_traffic_down": "From the core",
+  "tv_traffic_up": "To the core",
+  "tv_traffic_hour": "Last hour",
+  "tv_traffic_empty": "No traffic measured yet.",
+  "tv_problems_title": "Open problems",
+  "tv_all_clear_title": "All systems up",
+  "tv_last_outage": "Last outage {duration} ago",
+  "tv_no_outage": "No outage on record",
+  "tv_busiest_title": "Busiest links",
+  "tv_feed_title": "Recent events",
+  "tv_feed_empty": "No events yet.",
+  "tv_health_of": [
+    {
+      "declarations": ["input total", "local totalText = total: number"],
+      "match": {
+        "": "of {totalText} devices up"
+      }
+    }
+  ],
+  "tv_more_problems": [
+    {
+      "declarations": ["input count", "local countText = count: number"],
+      "match": {
+        "": "and {countText} more"
+      }
+    }
+  ],
+  "tv_sector_up": [
+    {
+      "declarations": ["input up", "local upText = up: number", "input total", "local totalText = total: number"],
+      "match": {
+        "": "{upText} of {totalText} up"
+      }
+    }
+  ],
   "status_wall_up_of": [
     {
       "declarations": ["input total", "local totalText = total: number"],

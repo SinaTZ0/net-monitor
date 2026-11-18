@@ -276,6 +276,208 @@
   }
 }
 
+/*===== Wall Screen: Command Center =====*/
+
+/* The wall screen's live view (`/tv`): three columns, the network drawing in the middle taking what the side panels
+   leave. The side panels grow with the screen, so the drawing keeps about half of it on a small screen and on a large. */
+@utility grid-cols-tv {
+  grid-template-columns: minmax(16rem, 22vw) minmax(0, 1fr) minmax(17rem, 24vw);
+}
+
+/* The drawing's stage and the largest square that fits in it: the drawing is laid out in a square, and its callouts
+   are placed by their share of that square, so it must be one whatever the panel's shape. */
+@utility tv-stage {
+  container-type: size;
+}
+
+@utility tv-square {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+
+/* A point placed over the drawing by its share of the drawing's square (`--x`, `--y` in %): the problem callouts. */
+@utility tv-at {
+  position: absolute;
+  /* Physical, not logical: the drawing is the same way round in both languages. */
+  left: var(--x);
+  top: var(--y);
+}
+
+/* A link drawing itself out from the core when the screen opens (`pathLength="1"` on the path), ring by ring
+   (`--delay`). */
+@utility tv-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tv-draw 1.1s cubic-bezier(0.3, 0, 0.2, 1) var(--delay, 0s) forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Fades in after `--delay`: dashed links (their dashes can't draw), labels and the flowing traffic. */
+@utility tv-fade {
+  animation: tv-fade 0.8s ease-out var(--delay, 0s) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A device popping onto its ring as its link reaches it. */
+@utility tv-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tv-pop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) var(--delay, 0s) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A healthy device's halo, slowly breathing, each at its own moment (`--delay`), so the network looks alive. */
+@utility tv-breathe {
+  animation: tv-breathe 4.5s ease-in-out var(--delay, 0s) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Rings spreading out from a device that is down, like a sonar ping. One faint ring stays with reduced motion. */
+@utility tv-shockwave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tv-shockwave 2.4s cubic-bezier(0.1, 0.6, 0.3, 1) var(--delay, 0s) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.3;
+  }
+}
+
+/* The core's orbit ring, turning slowly. */
+@utility tv-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tv-spin 40s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The health ring filling up to its value when the screen opens (`pathLength="100"`); later changes slide. */
+@utility tv-ring-fill {
+  transition: stroke-dashoffset 1s ease-out;
+  animation: tv-ring-fill 1.8s cubic-bezier(0.3, 0, 0.2, 1) 0.3s backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* A new line in the event feed sliding in from the reading start; on first paint, one after another (`--delay`). */
+@utility tv-feed-in {
+  --tv-feed-from: -1.5rem;
+  animation: tv-feed-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay, 0s) backwards;
+  [dir="rtl"] & {
+    --tv-feed-from: 1.5rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The "live" dot: a mint dot with a ring spreading from it. */
+@utility tv-live-dot {
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 70%, transparent);
+  animation: tv-live-dot 2s ease-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The command center's alarm: the screen's edges glow red and breathe, leaving the middle readable. Laid over
+   everything and click-through. With reduced motion the glow stays, still. */
+@utility tv-alarm {
+  box-shadow: inset 0 0 14rem 1rem color-mix(in oklab, var(--destructive) 55%, transparent);
+  opacity: 0.35;
+  animation: tv-alarm 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* A soft mint light pooled behind a panel's headline number. */
+@utility tv-glow-text {
+  text-shadow: 0 0 1.5rem color-mix(in oklab, currentColor 45%, transparent);
+}
+
+@keyframes tv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tv-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tv-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+@keyframes tv-breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes tv-shockwave {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(5);
+  }
+}
+
+@keyframes tv-ring-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes tv-feed-in {
+  from {
+    opacity: 0;
+    translate: var(--tv-feed-from) 0;
+  }
+}
+
+@keyframes tv-live-dot {
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.6rem transparent;
+  }
+}
+
+@keyframes tv-alarm {
+  50% {
+    opacity: 1;
+  }
+}
+
 /*===== Light Theme =====*/
 
 /* The instrument panel by day: cool paper-grey ground, white panels, recessed wells for inputs and trays, and the same
