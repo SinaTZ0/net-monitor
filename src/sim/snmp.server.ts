@@ -266,20 +266,20 @@ function startAgent({
   mib.addTableRow("entPhysicalTable", [1, sw.device.model ?? ""]);
 
   /*------ Port-Channel Membership ------*/
-  // Every port has a row, 0 for one in no channel, as a 2960's PAgP table does.
+  // LACP's table, as the real 2960s and 4500 serve it: a row per physical port, 0 for one in no channel.
   mib.registerProvider({
-    name: "pagpEtherChannelTable",
+    name: "dot3adAggPortTable",
     type: snmp.MibProviderType.Table,
-    oid: OID.pagpGroupIfIndex.split(".").slice(0, -1).join("."),
+    oid: OID.dot3adAggPortAttachedAggID.split(".").slice(0, -1).join("."),
     maxAccess: NA,
     tableColumns: [
-      { number: 1, name: "pagpIfIndex", type: snmp.ObjectType.Integer, maxAccess: NA },
-      { number: 8, name: "pagpGroupIfIndex", type: snmp.ObjectType.Integer, maxAccess: RO },
+      { number: 1, name: "dot3adAggPortIndex", type: snmp.ObjectType.Integer, maxAccess: NA },
+      { number: 13, name: "dot3adAggPortAttachedAggID", type: snmp.ObjectType.Integer, maxAccess: RO },
     ],
-    tableIndex: [{ columnName: "pagpIfIndex" }],
+    tableIndex: [{ columnName: "dot3adAggPortIndex" }],
   });
   for (const port of sw.ports) {
-    if (!port.name.startsWith("Po")) mib.addTableRow("pagpEtherChannelTable", [port.ifIndex, port.channelIfIndex ?? 0]);
+    if (!port.name.startsWith("Po")) mib.addTableRow("dot3adAggPortTable", [port.ifIndex, port.channelIfIndex ?? 0]);
   }
 
   /*------ CDP ------*/

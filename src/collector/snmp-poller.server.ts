@@ -67,16 +67,26 @@ async function eachLimited<T>(items: T[], limit: number, task: (item: T) => Prom
 }
 
 /**
- * Each physical port's Port-channel ifIndex, by the port's ifIndex: the PAgP column, or the LAG one when a switch
- * doesn't serve that. Never fails discovery: a switch that answers neither has no channels as far as the app knows.
+ * Each physical port's Port-channel ifIndex, by the port's ifIndex: the LACP table, then the interface stack for a
+ * channel that isn't in it. Never fails discovery: a switch that answers neither has no channels as far as the app knows.
  */
-async function readChannelGroups(session: SnmpSession): Promise<Map<string, SnmpValue>> {
-  try {
-    const pagp = await session.walk(OID.pagpGroupIfIndex);
-    return pagp.size > 0 ? pagp : await session.walk(OID.dot3adAggPortAttachedAggID);
-  } catch {
-    return new Map();
+async function readChannelGroups(session: SnmpSession, names: Map<string, SnmpValue>): Promise<Map<string, number>> {
+  const [lag, stack] = await Promise.all([
+    session.walk(OID.dot3adAggPortAttachedAggID).catch(() => new Map<string, SnmpValue>()),
+    session.walk(OID.ifStackStatus).catch(() => new Map<string, SnmpValue>()),
+  ]);
+  const groups = new Map<string, number>();
+  for (const [index, value] of lag) {
+    const group = asNumber(value);
+    if (group && String(group) !== index) groups.set(index, group);
   }
+  // `<higher>.<lower>` = 1 (active): the higher layer is a Port-channel only when its name says so.
+  for (const [index, value] of stack) {
+    const [higher, lower] = index.split(".");
+    if (asNumber(value) !== 1 || groups.has(lower) || !/^Po\d/.test(asText(names.get(higher)) ?? "")) continue;
+    groups.set(lower, Number(higher));
+  }
+  return groups;
 }
 
 /** `Cisco IOS Software, C2960 Software (...), Version 15.0(2)SE2, RELEASE SOFTWARE (fc1)` → `15.0(2)SE2`. */
@@ -146,13 +156,13 @@ export function createSnmpPoller({
   /*------ Discovery ------*/
   async function discover(entry: PolledDevice, session: SnmpSession): Promise<void> {
     const system = await session.get([OID.sysDescr, OID.sysUpTime, OID.entPhysicalModelName]);
-    const [names, aliases, speeds, statuses, groups] = await Promise.all([
+    const [names, aliases, speeds, statuses] = await Promise.all([
       session.walk(OID.ifName),
       session.walk(OID.ifAlias),
       session.walk(OID.ifHighSpeed),
       session.walk(OID.ifOperStatus),
-      readChannelGroups(session),
     ]);
+    const groups = await readChannelGroups(session, names);
 
     const now = new Date();
     const rows = [...names].flatMap(([index, name]) => {
@@ -160,7 +170,7 @@ export function createSnmpPoller({
       if (!ifName) return [];
       const status = asNumber(statuses.get(index));
       const operStatus = status === null ? null : (OPER_STATUS[status] ?? String(status));
-      const group = asNumber(groups.get(index));
+      const group = groups.get(index);
       return [
         {
           deviceId: entry.id,
@@ -170,8 +180,7 @@ export function createSnmpPoller({
           speedMbps: asNumber(speeds.get(index)),
           operStatus,
           lastUpAt: operStatus === "up" ? now : null,
-          // 0 or the port's own ifIndex: not in a channel.
-          channel: group && group !== Number(index) ? (asText(names.get(String(group))) ?? null) : null,
+          channel: group ? (asText(names.get(String(group))) ?? null) : null,
           lastSeenAt: now,
         },
       ];

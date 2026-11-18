@@ -61,7 +61,7 @@ export type SimPort = {
   errorRate: number;
   /** Output errors per second: some of those also have a duplex mismatch (late collisions on the way out). */
   outErrorRate: number;
-  /** A port-channel member's channel (`pagpGroupIfIndex`); absent for a port in none. */
+  /** A port-channel member's channel (`dot3adAggPortAttachedAggID`); absent for a port in none. */
   channelIfIndex?: number;
 };
 

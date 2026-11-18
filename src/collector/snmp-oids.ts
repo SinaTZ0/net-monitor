@@ -42,12 +42,17 @@ export const OID = {
   cdpCachePlatform: "1.3.6.1.4.1.9.9.23.1.2.1.1.8",
 
   /*------ Port-Channel Membership ------*/
-  // Both are indexed by a physical port's ifIndex and give the ifIndex of the Port-channel it is bundled in (0, or the
-  // port's own ifIndex, when it isn't). IOS fills the PAgP one for LACP channels too; the LAG one is the fallback.
-  /** CISCO-PAGP-MIB `pagpGroupIfIndex`. */
-  pagpGroupIfIndex: "1.3.6.1.4.1.9.9.98.1.1.1.1.8",
-  /** IEEE8023-LAG-MIB `dot3adAggPortAttachedAggID` (LACP only). */
+  /**
+   * IEEE8023-LAG-MIB `dot3adAggPortAttachedAggID`, indexed by a physical port's ifIndex: the ifIndex of the LACP
+   * Port-channel it is bundled in, 0 when it isn't. Read from the real s_212 and core_4500_1. (CISCO-PAGP-MIB lists the
+   * same ports but with 0 there for an LACP channel, so it isn't read.)
+   */
   dot3adAggPortAttachedAggID: "1.2.840.10006.300.43.1.2.1.1.13",
+  /**
+   * IF-MIB `ifStackStatus`, indexed by `<higher ifIndex>.<lower ifIndex>`: a Port-channel over each of its members, for a
+   * channel the LAG table doesn't list (PAgP). It also stacks other interfaces, so only rows over a `Po` count.
+   */
+  ifStackStatus: "1.3.6.1.2.1.31.1.2.1.3",
 } as const;
 
 /** `ifOperStatus` values (RFC 2863), by number. */
