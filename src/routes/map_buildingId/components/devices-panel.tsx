@@ -41,8 +41,9 @@ import { allDevicesQuery } from "#/routes/map_buildingId/queries";
 // Beside the canvas in arrange mode, every device that can come onto this map, grouped by where it is: those in no
 // building yet, then this building's devices not on the map, both open; then the ones already on it, and each other
 // building's, closed until opened or searched. A row is dragged onto a floor to place it there; another building's
-// device moves to this one as it lands. Cores aren't listed: they're the caps on their switches' links, and the ones
-// of this building without a box are their own group, to drag onto a floor as one. Dragging takes a pointer, so each
+// device moves to this one as it lands. This building's cores without a box are the caps on their switches' links,
+// their own group, to drag onto a floor as one. A core in no building is listed like any device: without a building
+// it can't be drawn anywhere, so the panel is the only way to give it one. Dragging takes a pointer, so each
 // row's menu places it too (on a floor, laid out there), takes it off the map, and links an other device to its switch
 // (WCAG 2.5.7).
 
@@ -150,9 +151,7 @@ function Groups({
     .map((device) => ({ ...device, ...placements.get(device.id) }));
   // Not this building's, by the devices list; one that just came here waits for the snapshot to say so.
   const ownIds = new Set(own.map((device) => device.id));
-  const elsewhere = everyDevice.filter(
-    (device) => device.buildingId !== buildingId && !ownIds.has(device.id) && device.kind !== "core",
-  );
+  const elsewhere = everyDevice.filter((device) => device.buildingId !== buildingId && !ownIds.has(device.id));
 
   const needle = toLatinDigits(normalizePersianText(query)).toLowerCase();
   const matches = <T extends PanelDevice>(devices: T[]) =>
@@ -287,6 +286,9 @@ function DeviceRow({
   const elsewhere = where === "elsewhere";
   // An other device of this building is linked to its switch here; another building's comes here first.
   const linkable = device.kind === "other" && !elsewhere;
+  // A core placed on a floor without a position is still drawn as port tags, not a box: one brought from elsewhere by
+  // the menu joins the tags group, and dragging it onto a floor gives it its box.
+  const floorChoices = elsewhere && device.kind === "core" ? [] : floors.filter((floor) => floor.id !== device.areaId);
 
   const onDragStart = (event: DragEvent) => {
     event.dataTransfer.setData(DEVICE_DRAG_TYPE, String(device.id));
@@ -347,17 +349,15 @@ function DeviceRow({
             <DropdownMenuContent align="end" className="min-w-48">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{elsewhere ? m.map_devices_bring_to() : m.map_devices_place_on()}</DropdownMenuLabel>
-                {floors
-                  .filter((floor) => floor.id !== device.areaId)
-                  .map((floor) => (
-                    // Laid out on the floor, below what is there: no position to pick without a pointer.
-                    <DropdownMenuItem
-                      key={floor.id}
-                      onClick={() => onPlace(device.id, { areaId: floor.id, side: null, position: null })}
-                    >
-                      {floor.name}
-                    </DropdownMenuItem>
-                  ))}
+                {floorChoices.map((floor) => (
+                  // Laid out on the floor, below what is there: no position to pick without a pointer.
+                  <DropdownMenuItem
+                    key={floor.id}
+                    onClick={() => onPlace(device.id, { areaId: floor.id, side: null, position: null })}
+                  >
+                    {floor.name}
+                  </DropdownMenuItem>
+                ))}
                 {/* Into this building with no floor yet: it waits in "Not on the map". */}
                 {elsewhere && (
                   <DropdownMenuItem onClick={() => onPlace(device.id, { areaId: null, side: null, position: null })}>
