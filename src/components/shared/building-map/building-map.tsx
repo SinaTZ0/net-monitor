@@ -17,6 +17,8 @@ import {
   canTakeLink,
   deviceNodeId,
   deviceSize,
+  MAP_GRID,
+  snapToMapGrid,
   SWITCH_SIZE,
 } from "#/components/shared/building-map/build-map-graph";
 import type { DeviceWidths, MapFilters, MapNode, SlotNode } from "#/components/shared/building-map/build-map-graph";
@@ -40,6 +42,7 @@ const SLOT_NODE_ID = "drop-slot";
 const REFLOW_MS = 180;
 const EDGE_TYPES = { traffic: TrafficEdge };
 const FIT_VIEW = { padding: 0.05 };
+const SNAP_GRID: [number, number] = [MAP_GRID, MAP_GRID];
 
 /** Where an admin left the floors and devices, in the shape `map.savePositions` takes. */
 export type MapLayout = Omit<SavePositionsInput, "buildingId">;
@@ -284,10 +287,11 @@ export function BuildingMapCanvas({
     // Another building's device (or one in none) comes here first; until the snapshot has it, it has a switch's size.
     if (!device && !onBringHere) return;
     event.preventDefault();
-    // The box lands centred under the pointer.
+    // The box lands centred under the pointer, on the grid like a dragged one.
     const size = device ? deviceSize(device, widths) : SWITCH_SIZE;
     const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const placement = placementAt({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, size);
+    const topLeft = snapToMapGrid({ x: point.x - size.width / 2, y: point.y - size.height / 2 });
+    const placement = placementAt(topLeft, size);
     placeMoved([[id, placement]]);
     if (!device) onBringHere?.(id, placement);
   };
@@ -441,6 +445,9 @@ export function BuildingMapCanvas({
             // Only other devices' link handles connect (`DeviceNode`); the port tags never do.
             nodesConnectable={editing && onDrawLink !== undefined}
             nodesDraggable={editing}
+            // Dragged and resized boxes move a grid cell at a time, so what the admin places lines up.
+            snapToGrid={editing}
+            snapGrid={SNAP_GRID}
             elementsSelectable={editing}
             // The nodes hold their own buttons; a second tab stop on each wrapper would only repeat them.
             nodesFocusable={false}
@@ -458,7 +465,7 @@ export function BuildingMapCanvas({
               "controls.fitView.ariaLabel": m.map_fit_view(),
             }}
           >
-            <Background variant={BackgroundVariant.Lines} gap={24} />
+            <Background variant={BackgroundVariant.Lines} gap={MAP_GRID} />
             {!kiosk && <Controls showInteractive={false} />}
           </ReactFlow>
         </div>

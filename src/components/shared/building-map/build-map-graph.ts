@@ -9,14 +9,21 @@ import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contra
 // Turns `map.snapshot` into React Flow nodes and edges (PLAN.md 3.7): one group node per floor, a node per device
 // inside it, and a small "stub" for each link end that isn't drawn as a node. A link to a core is no line at all: it's
 // an uplink cap on its switch's top edge (`UplinkTag`), since every switch has one and the core may be in another
-// building. A link to a device nobody has placed isn't drawn until it is. Saved positions are used as they are, so
-// the main building looks like its draw.io diagram; what has a floor but no position (the second building, a switch
-// placed from the devices panel's menu) is laid out here: south column on the left, north on the right, each chain from
-// the core down, APs beside their switch. A device with neither a floor nor a position isn't drawn (`isPlaced`).
+// building. A link to a device nobody has placed isn't drawn until it is. Saved positions are used, put on the grid
+// (`MAP_GRID`), so the main building looks like its draw.io diagram; what has a floor but no position (the second
+// building, a switch placed from the devices panel's menu) is laid out here: south column on the left, north on the
+// right, each chain from the core down, APs beside their switch. A device with neither a floor nor a position isn't
+// drawn (`isPlaced`).
 //
 // The canvas is always left to right (`dir="ltr"`), like the diagram, whatever the page's language.
 
 /*------ Geometry ------*/
+/**
+ * The canvas's grid: the background's lines, and the step arrange mode snaps to. Areas sit on it and are whole cells, so
+ * a floor stacked under another stays on it too; a device the admin put somewhere by hand (outside the floors' columns)
+ * sits on it as well.
+ */
+export const MAP_GRID = 24;
 // The draw.io diagram's sizes, so its saved coordinates fit these nodes.
 export const SWITCH_SIZE = { width: 264, height: 58 };
 export const AP_SIZE = { width: 150, height: 44 };
@@ -142,6 +149,14 @@ export const hasTraffic = (level: LinkLevel) => level !== "down" && level !== "u
 
 type Box = Point & { width: number; height: number };
 
+/** The nearest point on the grid. */
+export const snapToMapGrid = ({ x, y }: Point): Point => ({
+  x: Math.round(x / MAP_GRID) * MAP_GRID,
+  y: Math.round(y / MAP_GRID) * MAP_GRID,
+});
+/** A length grown to whole grid cells. */
+const wholeCells = (length: number) => Math.ceil(length / MAP_GRID) * MAP_GRID;
+
 export const deviceNodeId = (id: number) => `device-${id}`;
 const floorNodeId = (id: number) => `area-${id}`;
 
@@ -233,7 +248,14 @@ function layOut({
   const positions = new Map<number, Point>();
   const depth = depths(devices);
   const byId = new Map(devices.map((device) => [device.id, device]));
-  for (const device of devices) if (device.position) positions.set(device.id, device.position);
+  // Positions saved before the grid snap onto it, except on a floor, where a saved position is only a place in line
+  // (`stackFloor`) and snapping could swap two close ones.
+  const floorIds = new Set(areas.filter((area) => area.kind === "floor").map((area) => area.id));
+  for (const device of devices) {
+    if (!device.position) continue;
+    const inLine = device.areaId !== null && floorIds.has(device.areaId);
+    positions.set(device.id, inLine ? device.position : snapToMapGrid(device.position));
+  }
 
   /*------ Within Each Area ------*/
   const sizes = new Map<number, { width: number; height: number }>();
@@ -254,8 +276,14 @@ function layOut({
   }
 
   /*------ Area Boxes ------*/
+  // On the grid and whole cells, even when saved before it: the floors stack edge to edge, so one off it would put
+  // every floor below it off too.
   const saved = new Map<number, Box>();
-  for (const area of areas) if (area.box) saved.set(area.id, area.box);
+  for (const area of areas) {
+    if (!area.box) continue;
+    const { width, height } = area.box;
+    saved.set(area.id, { ...snapToMapGrid(area.box), width: wholeCells(width), height: wholeCells(height) });
+  }
   const savedList = [...saved.values()];
   const left = savedList.length > 0 ? Math.min(...savedList.map((box) => box.x)) : 0;
   let top = savedList.length > 0 ? Math.max(...savedList.map((box) => box.y + box.height)) : 0;
@@ -265,14 +293,18 @@ function layOut({
     .toSorted((a, b) => Number(a.kind === "outside") - Number(b.kind === "outside") || b.sort - a.sort);
   for (const area of unboxed) {
     const { width, height } = sizes.get(area.id)!;
-    saved.set(area.id, { x: left, y: top, width, height });
-    top += height;
+    saved.set(area.id, { x: left, y: top, width: wholeCells(width), height: wholeCells(height) });
+    top += wholeCells(height);
   }
   // A floor is as wide as its columns need and as tall as they are; an outside area keeps the size it was given.
   const sized = new Map<number, Box>();
   for (const area of areas) {
     const box = saved.get(area.id)!;
-    sized.set(area.id, area.kind === "floor" ? { ...box, ...sizes.get(area.id)! } : box);
+    const size = sizes.get(area.id)!;
+    sized.set(
+      area.id,
+      area.kind === "floor" ? { ...box, width: wholeCells(size.width), height: wholeCells(size.height) } : box,
+    );
   }
 
   return { boxes: settleBoxes({ areas, saved, sized }), positions };
@@ -303,7 +335,8 @@ function stackFloor({
     if (parent) besideCount.set(parent.id, (besideCount.get(parent.id) ?? 0) + 1);
   }
   const widest = Math.max(0, ...stacked.map((device) => deviceSize(device, widths).width));
-  const width = Math.max(savedWidth, 2 * (SOUTH_X + NORTH_X_FROM_MIDDLE + widest));
+  // Whole grid cells before the columns are placed, so the north one is from the middle of the floor as drawn.
+  const width = wholeCells(Math.max(savedWidth, 2 * (SOUTH_X + NORTH_X_FROM_MIDDLE + widest)));
   const columnX: Record<DeviceSide, number> = { south: SOUTH_X, north: width / 2 + NORTH_X_FROM_MIDDLE };
 
   /** The room a device takes in its column: its box (taller with many ports), or the APs beside it. */
