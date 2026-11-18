@@ -7,13 +7,11 @@ import { TRAFFIC_RANGES } from "#/lib/traffic";
 
 export const MAP_VIEWS = ["map", "compact"] as const;
 
-export const mapSearchDefaults = { view: "map", aps: true, problems: false, range: "1h" } as const;
+export const mapSearchDefaults = { view: "map", problems: false, range: "1h" } as const;
 
 export const mapSearchSchema = z.object({
   /** The diagram, or the compact status wall (also the wall screen's view). */
   view: z.enum(MAP_VIEWS).default(mapSearchDefaults.view).catch(mapSearchDefaults.view),
-  /** Draw the access points. */
-  aps: z.boolean().default(mapSearchDefaults.aps).catch(mapSearchDefaults.aps),
   /** Fade what is up, so problems stand out. */
   problems: z.boolean().default(mapSearchDefaults.problems).catch(mapSearchDefaults.problems),
   /** The device whose sheet is open. */

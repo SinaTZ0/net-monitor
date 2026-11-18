@@ -94,14 +94,20 @@ function acceptLabel(finding: TopologyFinding): string | null {
 
 /**
  * The add page's start for an unknown neighbour: its address, and for an access point (its model starts with `AIR-`)
- * the name the topology check matches devices by, so the new one settles this difference. A switch's name is its own.
+ * the Wi-Fi icon and the name the topology check matches devices by, so the new one settles this difference. A
+ * switch's name is its own.
  */
 function newDeviceFrom(finding: TopologyFinding) {
   const neighbor = finding.neighbor;
   const platform = neighbor?.platform?.replace(/^cisco\s+/i, "") ?? "";
   const address = neighbor?.ip ?? undefined;
   return /^AIR-/i.test(platform)
-    ? { type: "ap" as const, address, name: neighbor ? cdpHostname(neighbor.name) : undefined }
+    ? {
+        type: "other" as const,
+        icon: "wifi" as const,
+        address,
+        name: neighbor ? cdpHostname(neighbor.name) : undefined,
+      }
     : { type: "switch" as const, address };
 }
 

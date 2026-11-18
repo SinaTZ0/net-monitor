@@ -1,3 +1,4 @@
+import type { LinkKind } from "#/lib/network-constants";
 import { cdpHostname, shortPortName } from "#/lib/port-names";
 
 /*===== Topology Drift =====*/
@@ -45,8 +46,6 @@ export type DriftNeighbor = {
 export type DriftChannel = { deviceId: number; port: string; channel: string };
 
 type Ref = { id: number; name: string };
-
-type LinkKind = "uplink" | "chain" | "ap";
 
 /** What accepting a difference would change. */
 export type DriftChange =
@@ -166,8 +165,9 @@ export function findTopologyDrift({
   /** A new link's `a` end is the one away from the core (the topology file's convention). */
   const firstIsA = (first: DriftDevice, second: DriftDevice) =>
     first.parentDeviceId === second.id || second.parentDeviceId !== first.id;
+  // An other device's link is `uplink`, as when it is drawn on the map (`replaceDrawnLink`).
   const linkKindOf = (a: DriftDevice, b: DriftDevice): LinkKind =>
-    [a, b].some((end) => end.kind === "ap") ? "ap" : [a, b].some((end) => end.kind === "core") ? "uplink" : "chain";
+    [a, b].some((end) => end.kind === "core" || end.kind === "other") ? "uplink" : "chain";
   const channelOf = channelLookup(channels);
 
   const findings = new Map<string, DriftFinding>();

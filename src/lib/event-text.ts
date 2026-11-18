@@ -46,7 +46,6 @@ const EDIT_FIELD_LABEL: Record<string, (inputs: Record<string, never>, options: 
 
 const KIND_LABEL: Record<DeviceKind, (inputs: Record<string, never>, options: { locale?: Locale }) => string> = {
   switch: m.device_kind_switch,
-  ap: m.device_kind_ap,
   core: m.device_kind_core,
   other: m.device_kind_other,
 };
@@ -63,6 +62,7 @@ const ICON_LABEL: Record<DeviceIcon, (inputs: Record<string, never>, options: { 
   shield: m.device_icon_shield,
   router: m.device_icon_router,
   network: m.device_icon_network,
+  wifi: m.device_icon_wifi,
   "door-closed": m.device_icon_door_closed,
   clock: m.device_icon_clock,
 };
@@ -82,6 +82,8 @@ export function deviceEditChanges(data: Record<string, unknown>, locale?: Locale
     const value = (raw: unknown) => {
       if (typeof raw !== "string" || raw === "") return m.device_edit_value_none({}, o);
       if (field === "kind" && DEVICE_KINDS.includes(raw as DeviceKind)) return KIND_LABEL[raw as DeviceKind]({}, o);
+      // Edits made while access points were a kind of their own.
+      if (field === "kind" && raw === "ap") return ICON_LABEL.wifi({}, o);
       if (field === "icon" && DEVICE_ICONS.includes(raw as DeviceIcon)) return ICON_LABEL[raw as DeviceIcon]({}, o);
       return raw;
     };

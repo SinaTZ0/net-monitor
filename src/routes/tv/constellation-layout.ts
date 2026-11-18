@@ -6,7 +6,8 @@ import type { MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contract";
 // The wall screen's network at a glance: the whole campus as one ring of switches around its core. The main core sits
 // in the middle; a building's own core on an inner ring, in the middle of its building's arc. Every switch has a place
 // on the outer ring, its name pointing outward, in the order of the tree, so a switch behind another sits beside it and
-// their link is a short arch inside the ring. Access points are small points flanking their switch. Each building is a
+// their link is a short arch inside the ring. Other devices (access points, printers) are small points flanking their
+// switch or hub. Each building is a
 // sector of the circle. Pure, so the layout is the same on the server and in the browser, and from one refresh to the
 // next: angles come from the tree's shape and names, never from time.
 
@@ -36,7 +37,7 @@ export type ConstellationNode = {
   place: NodePlace;
   /** Links from the hub: when it pops on as the screen opens. */
   depth: number;
-  /** Its name, or null when it goes without (access points, a crowded circle). */
+  /** Its name, or null when it goes without (points flanking their switch, a crowded circle). */
   label: Label | null;
 };
 
@@ -141,14 +142,18 @@ export function layoutConstellation(snapshots: MapSnapshot[]): Constellation {
   const hubNode = tops.length === 1 ? tops[0] : null;
 
   /*------ Places ------*/
-  // A core is a hub of its own on the inner ring; an access point hanging from a switch flanks it; everything else
-  // takes a place on the ring.
+  // A core is a hub of its own on the inner ring; an other device with nothing behind it, hanging from a switch or a
+  // hub, flanks it; everything else takes a place on the ring.
   const placeOf = (node: TreeNode): NodePlace => {
     if (node === hubNode) return "hub";
     if (node.device.kind === "core") return "core";
     const parent = parentOf.get(node.device.id);
     const parentKind = parent === undefined ? null : nodes.get(parent)!.device.kind;
-    return node.device.kind === "ap" && (parentKind === "switch" || parentKind === "other") ? "satellite" : "ring";
+    return node.device.kind === "other" &&
+      node.children.length === 0 &&
+      (parentKind === "switch" || parentKind === "other")
+      ? "satellite"
+      : "ring";
   };
 
   /*------ Order on the Ring ------*/
@@ -164,7 +169,7 @@ export function layoutConstellation(snapshots: MapSnapshot[]): Constellation {
       if (lastBuilding !== null && lastBuilding !== node.building) cursor += GAP;
       lastBuilding = node.building;
       sequence.push({ node, depth, at: cursor + 0.5 });
-      cursor += node.device.kind === "ap" ? 0.6 : 1;
+      cursor += 1;
     } else if (place !== "hub") {
       sequence.push({ node, depth, at: -1 });
     }
@@ -190,11 +195,11 @@ export function layoutConstellation(snapshots: MapSnapshot[]): Constellation {
       angle,
       place: "ring",
       depth,
-      label: ringLabel({ device: node.device, angle, size: labelSize }),
+      label: ringLabel({ angle, size: labelSize }),
     });
   }
 
-  // A core in the middle of the places below it; an access point beside its switch, alternately either side, a step
+  // A core in the middle of the places below it; an other device beside its switch, alternately either side, a step
   // further out each pair.
   const below = (node: TreeNode): number[] =>
     node.children.flatMap((child) => [
@@ -312,10 +317,9 @@ export function layoutConstellation(snapshots: MapSnapshot[]): Constellation {
 
 /**
  * A switch's name, pointing outward from the ring and turned so it reads left to right on both halves of the circle.
- * An access point on the ring goes without: they are many, and their switch names the place.
  */
-function ringLabel({ device, angle, size }: { device: MapDevice; angle: number; size: number }): Label | null {
-  if (device.kind === "ap" || size < LABEL_MIN) return null;
+function ringLabel({ angle, size }: { angle: number; size: number }): Label | null {
+  if (size < LABEL_MIN) return null;
   const point = polar(OUTER + 13, angle);
   const degrees = (angle * 180) / Math.PI - 90;
   const left = Math.sin(angle) < 0;

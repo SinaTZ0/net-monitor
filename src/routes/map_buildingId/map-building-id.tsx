@@ -193,7 +193,7 @@ function BuildingMapPage() {
                   >
                     <BuildingMapCanvas
                       snapshot={snapshot}
-                      filters={{ aps: search.aps, problems: search.problems }}
+                      filters={{ problems: search.problems }}
                       editing={editing}
                       onOpenDevice={openDevice}
                       onOpenBuilding={openBuilding}

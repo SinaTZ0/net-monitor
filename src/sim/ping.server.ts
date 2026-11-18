@@ -4,6 +4,7 @@ import type { PingResults } from "#/collector/ping.server";
 import type { Database } from "#/db/client.server";
 import { device } from "#/db/schema";
 import { createLogger } from "#/lib/logger.server";
+import { isApIcon } from "#/lib/network-constants";
 import { reachableDevices } from "#/sim/network";
 import { readSimState, writeSimOutages } from "#/sim/state.server";
 
@@ -35,6 +36,7 @@ export function createSimulatedPing({ db }: { db: Database }): (addresses: strin
         name: device.name,
         address: device.mgmtIp,
         kind: device.kind,
+        icon: device.icon,
         parentId: device.parentDeviceId,
       })
       .from(device);
@@ -67,7 +69,7 @@ export function createSimulatedPing({ db }: { db: Database }): (addresses: strin
     const hopsByAddress = new Map(
       devices.flatMap((entry) => {
         const hops = reachable.get(entry.id);
-        return hops === undefined ? [] : [[entry.address, { hops, ap: entry.kind === "ap" }] as const];
+        return hops === undefined ? [] : [[entry.address, { hops, ap: isApIcon(entry.icon) }] as const];
       }),
     );
 

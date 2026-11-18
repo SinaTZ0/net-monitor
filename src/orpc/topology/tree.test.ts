@@ -145,7 +145,7 @@ describe("buildNetworkTree", () => {
     const devices = [
       device(1, "core", { kind: "core" }),
       device(2, "s_a"),
-      device(3, "ap_1", { kind: "ap" }),
+      device(3, "ap_1", { kind: "other" }),
       device(4, "hub", { kind: "other" }),
       device(5, "printer", { kind: "other", parentDeviceId: 2 }),
       device(6, "loose", { kind: "other", parentDeviceId: 2 }),

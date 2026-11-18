@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DEVICE_ICONS } from "#/lib/network-constants";
 import { GROUP_MAX } from "#/orpc/device/contract";
 
 /*===== Add Search =====*/
@@ -7,7 +8,7 @@ import { GROUP_MAX } from "#/orpc/device/contract";
 // (or switches) being continued, and what the page was opened with (an address from the topology check, a building's
 // map).
 
-export const ADD_TYPES = ["switch", "ap", "other"] as const;
+export const ADD_TYPES = ["switch", "other"] as const;
 export type AddType = (typeof ADD_TYPES)[number];
 
 export const devicesAddSearchSchema = z.object({
@@ -24,6 +25,8 @@ export const devicesAddSearchSchema = z.object({
   address: z.string().trim().max(100).optional().catch(undefined),
   /** The name to start from (an access point the topology check found). */
   name: z.string().trim().max(200).optional().catch(undefined),
+  /** The other device's icon to start from (`wifi` for an access point the topology check found). */
+  icon: z.enum(DEVICE_ICONS).optional().catch(undefined),
   /** The building it goes in: the map it was added from. */
   building: z.int().positive().optional().catch(undefined),
 });

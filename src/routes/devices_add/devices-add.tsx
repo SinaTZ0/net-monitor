@@ -78,11 +78,10 @@ function DevicesAddPage() {
           initialAddress={search.address ?? ""}
           range={search.range ?? false}
         />
-      ) : search.type === "ap" || search.type === "other" ? (
+      ) : search.type === "other" ? (
         <OtherForm
-          kind={search.type}
           place={place}
-          initial={{ name: search.name ?? "", mgmtIp: search.address ?? "" }}
+          initial={{ name: search.name ?? "", mgmtIp: search.address ?? "", icon: search.icon ?? null }}
         />
       ) : (
         <AddChoice />

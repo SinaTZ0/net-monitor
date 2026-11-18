@@ -11,8 +11,8 @@ import { m } from "#/paraglide/messages";
 // `/tools/hub-finder` (PLAN.md 3.12, item 2): access ports with more than one MAC address, most often an unmanaged
 // switch or hub under a desk. Every 30 minutes the monitor reads each switch's `show mac address-table dynamic` over
 // SSH with its own account and keeps, per port, what it holds now and the most it held. Uplinks, trunks and switch
-// neighbours are left out; the usual false alarms (an IP phone with a PC behind it, a PC with virtual machines, an
-// access point) are labelled rather than hidden.
+// neighbours are left out, and so are the ports of access points and of hubs an admin added (`portRoles`); the other
+// usual false alarms (an IP phone with a PC behind it, a PC with virtual machines) are labelled rather than hidden.
 
 /** How often every switch's MAC table is read. A MAC ages out of it after 5 minutes idle. */
 export const HUB_READ_EVERY_MINUTES = 30;

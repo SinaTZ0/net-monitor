@@ -25,13 +25,12 @@ import type { DeviceIcon, DeviceKind } from "#/lib/network-constants";
 
 /*===== Device Icons =====*/
 // What a device is drawn with: its kind's icon, or for an other device the icon an admin picked (a printer, a camera,
-// a hub). One place, so the map, the lists and the tree draw the same device the same way.
+// a hub, an access point). One place, so the map, the lists and the tree draw the same device the same way.
 
 /** Each kind's icon, on its box and in the lists. An other device's own icon replaces `other`'s (`deviceIcon`). */
 export const DEVICE_KIND_ICON: Record<DeviceKind, LucideIcon> = {
   switch: ArrowLeftRightIcon,
   core: ServerIcon,
-  ap: WifiIcon,
   other: BoxIcon,
 };
 
@@ -47,6 +46,7 @@ export const DEVICE_ICON: Record<DeviceIcon, LucideIcon> = {
   shield: ShieldIcon,
   router: RouterIcon,
   network: NetworkIcon,
+  wifi: WifiIcon,
   "door-closed": DoorClosedIcon,
   clock: ClockIcon,
 };

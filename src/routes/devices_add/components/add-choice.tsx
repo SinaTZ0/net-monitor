@@ -6,11 +6,11 @@ import { m } from "#/paraglide/messages";
 import type { AddType } from "#/routes/devices_add/search-params";
 
 /*===== Choice =====*/
-// What is being added: a switch goes through the staged flow, an access point or another device takes one short form.
+// What is being added: a switch goes through the staged flow, any other device (an access point among them) takes one
+// short form.
 
 const CHOICES: Array<{ type: AddType; title: () => string; description: () => string }> = [
   { type: "switch", title: m.add_choice_switch, description: m.add_choice_switch_hint },
-  { type: "ap", title: m.add_choice_ap, description: m.add_choice_ap_hint },
   { type: "other", title: m.add_choice_other, description: m.add_choice_other_hint },
 ];
 

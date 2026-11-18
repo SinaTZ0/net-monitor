@@ -46,12 +46,14 @@ export async function readCampus({ db }: { db: Database }): Promise<Campus> {
   ]);
   const traffic = await readLatestLinkTraffic({ db, linkIds: links.map((row) => row.id) });
 
-  const summaries = new Map(buildings.map((row) => [row.id, { ...row, switches: emptyCounts(), aps: emptyCounts() }]));
+  const summaries = new Map(
+    buildings.map((row) => [row.id, { ...row, switches: emptyCounts(), others: emptyCounts() }]),
+  );
   for (const row of counts) {
     if (row.buildingId === null) continue;
     const summary = summaries.get(row.buildingId);
     if (!summary) continue;
-    const group = row.kind === "ap" ? summary.aps : summary.switches;
+    const group = row.kind === "other" ? summary.others : summary.switches;
     group[(row.state ?? "unknown") as DeviceState] += row.count;
   }
 

@@ -51,7 +51,6 @@ export function HealthPanel({ snapshots }: { snapshots: MapSnapshot[] }) {
       label: m.tv_kind_switches(),
       devices: devices.filter((d) => d.kind === "switch" || d.kind === "core"),
     },
-    { key: "aps", label: m.tv_kind_aps(), devices: devices.filter((d) => d.kind === "ap") },
     { key: "other", label: m.tv_kind_other(), devices: devices.filter((d) => d.kind === "other") },
   ].filter((kind) => kind.devices.length > 0);
 

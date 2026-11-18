@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { DEVICE_ICONS, DEVICE_KINDS, DEVICE_STATES } from "#/lib/network-constants";
+import { DEVICE_ICONS, DEVICE_KINDS, DEVICE_STATES, LINK_KINDS } from "#/lib/network-constants";
 import { commonErrors, errorDataSchema } from "#/orpc/errors";
 import { authErrors, roleErrors } from "#/orpc/middleware/auth/auth.errors";
 
@@ -25,7 +25,7 @@ const changeSchema = z.discriminatedUnion("kind", [
     aPort: z.string(),
     bDeviceId: z.int(),
     bPort: z.string(),
-    linkKind: z.enum(["uplink", "chain", "ap"]),
+    linkKind: z.enum(LINK_KINDS),
   }),
   z.object({
     kind: z.literal("make_bundle"),
@@ -35,7 +35,7 @@ const changeSchema = z.discriminatedUnion("kind", [
     bDeviceId: z.int(),
     bPort: z.string(),
     members: z.object({ a: z.array(z.string()), b: z.array(z.string()) }),
-    linkKind: z.enum(["uplink", "chain", "ap"]),
+    linkKind: z.enum(LINK_KINDS),
   }),
 ]);
 

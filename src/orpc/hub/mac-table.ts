@@ -50,10 +50,10 @@ export const isVirtualMac = (mac: string) => VIRTUAL_OUIS.some((prefix) => mac.s
  * What a port with more than one MAC most likely has behind it:
  * - `hub`: an unmanaged switch or hub under a desk, the thing the tool looks for;
  * - `phone`: an IP phone with a PC plugged into it (one MAC in the voice VLAN, at most one in the data VLAN);
- * - `vms`: one PC running virtual machines (every MAC but one is a hypervisor's);
- * - `ap`: a wireless access point, whose clients' MACs show on its port (from the map's AP links and CDP).
+ * - `vms`: one PC running virtual machines (every MAC but one is a hypervisor's).
+ * An access point's port and a hub's an admin added aren't judged: the finder leaves them out (`portRoles`).
  */
-export const HUB_KINDS = ["hub", "phone", "vms", "ap"] as const;
+export const HUB_KINDS = ["hub", "phone", "vms"] as const;
 export type HubKind = (typeof HUB_KINDS)[number];
 
 /**
@@ -67,14 +67,11 @@ export function judgePort({
   macs,
   accessVlan,
   voiceVlan,
-  isAp,
 }: {
   macs: { vlan: number; mac: string }[];
   accessVlan: number | undefined;
   voiceVlan: number | undefined;
-  isAp: boolean;
 }): HubKind {
-  if (isAp) return "ap";
   const vlans = new Set(macs.map((entry) => entry.vlan));
   let voice = voiceVlan;
   if (voice === undefined && vlans.size === 2 && accessVlan !== undefined && vlans.has(accessVlan)) {

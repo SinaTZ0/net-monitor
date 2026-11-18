@@ -540,7 +540,8 @@
     },
     {
       "name": "Floor5-Site-Girls",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.50",
       "building": "ساختمان اصلی",
       "area": "طبقه چهارم",
@@ -553,7 +554,8 @@
     },
     {
       "name": "Amphi Floor3",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.49.171",
       "building": "ساختمان اصلی",
       "area": "طبقه چهارم",
@@ -566,7 +568,8 @@
     },
     {
       "name": "s-Floor4-temp",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.31",
       "building": "ساختمان اصلی",
       "area": "طبقه چهارم",
@@ -579,7 +582,8 @@
     },
     {
       "name": "N-Floor4(Manager)",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.154",
       "building": "ساختمان اصلی",
       "area": "بیرون",
@@ -592,7 +596,8 @@
     },
     {
       "name": "N-Floor3",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.236",
       "building": "ساختمان اصلی",
       "area": "بیرون",
@@ -605,7 +610,8 @@
     },
     {
       "name": "Session Room Floor3",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.234",
       "building": "ساختمان اصلی",
       "area": "بیرون",
@@ -618,7 +624,8 @@
     },
     {
       "name": "Library",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "192.168.48.32",
       "building": "ساختمان اصلی",
       "area": "همکف",
@@ -674,7 +681,8 @@
     },
     {
       "name": "b2-AP-4S",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.10",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه چهارم",
@@ -699,7 +707,8 @@
     },
     {
       "name": "b2-AP-4N",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.11",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه چهارم",
@@ -724,7 +733,8 @@
     },
     {
       "name": "b2-AP-3S",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.12",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه سوم",
@@ -764,7 +774,8 @@
     },
     {
       "name": "b2-AP-3N",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.13",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه سوم",
@@ -804,7 +815,8 @@
     },
     {
       "name": "b2-AP-2S",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.14",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه دوم",
@@ -829,7 +841,8 @@
     },
     {
       "name": "b2-AP-2N",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.15",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه دوم",
@@ -854,7 +867,8 @@
     },
     {
       "name": "b2-AP-1S",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.16",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه اول",
@@ -894,7 +908,8 @@
     },
     {
       "name": "b2-AP-1N",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.17",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "طبقه اول",
@@ -934,7 +949,8 @@
     },
     {
       "name": "b2-AP-0S",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.18",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "همکف",
@@ -959,7 +975,8 @@
     },
     {
       "name": "b2-AP-0N",
-      "kind": "ap",
+      "kind": "other",
+      "icon": "wifi",
       "mgmtIp": "10.20.48.19",
       "building": "ساختمان دوم (شبیه‌سازی)",
       "area": "همکف",
@@ -996,7 +1013,7 @@
       "aPort": "eth0",
       "b": "s_413_2960g",
       "bPort": "Gi0/16",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1004,7 +1021,7 @@
       "aPort": "eth0",
       "b": "s_413_2960g",
       "bPort": "Gi0/21",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1012,7 +1029,7 @@
       "aPort": "eth0",
       "b": "s_413_2960g",
       "bPort": "Gi0/21",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1038,7 +1055,7 @@
       "aPort": "eth0",
       "b": "n_412_2960g",
       "bPort": "Gi0/24",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1093,7 +1110,7 @@
       "aPort": "eth0",
       "b": "n_313_2960g",
       "bPort": null,
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1101,7 +1118,7 @@
       "aPort": "eth0",
       "b": "n_313_2960g",
       "bPort": null,
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1177,7 +1194,7 @@
       "aPort": "eth0",
       "b": "s_021_2960g",
       "bPort": "Gi0/11",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1240,7 +1257,7 @@
       "aPort": "eth0",
       "b": "b2_s_412_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1255,7 +1272,7 @@
       "aPort": "eth0",
       "b": "b2_n_411_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1270,7 +1287,7 @@
       "aPort": "eth0",
       "b": "b2_s_311_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1292,7 +1309,7 @@
       "aPort": "eth0",
       "b": "b2_n_312_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1314,7 +1331,7 @@
       "aPort": "eth0",
       "b": "b2_s_212_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1329,7 +1346,7 @@
       "aPort": "eth0",
       "b": "b2_n_211_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1344,7 +1361,7 @@
       "aPort": "eth0",
       "b": "b2_s_111_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1366,7 +1383,7 @@
       "aPort": "eth0",
       "b": "b2_n_112_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1388,7 +1405,7 @@
       "aPort": "eth0",
       "b": "b2_s_012_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     },
     {
@@ -1403,7 +1420,7 @@
       "aPort": "eth0",
       "b": "b2_n_011_2960x",
       "bPort": "Gi1/0/1",
-      "kind": "ap",
+      "kind": "uplink",
       "measureSide": "b"
     }
   ]

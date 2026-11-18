@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { isApIcon } from "#/lib/network-constants";
 import { shortPortName } from "#/lib/port-names";
 
 /*===== Simulated SNMP: the Model =====*/
@@ -17,6 +18,8 @@ export type ModelDevice = {
   id: number;
   name: string;
   kind: string;
+  /** An other device's icon: `wifi` is an access point, whose wireless clients make the traffic on its port. */
+  icon?: string | null;
   address: string;
   model: string | null;
   parentId: number | null;
@@ -367,12 +370,11 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
     if (cached) return cached;
     if (seen.has(entry.id)) return [];
     seen.add(entry.id);
-    const own: Flow[] =
-      entry.kind === "ap"
-        ? [apUser(entry)]
-        : isSwitch(entry)
-          ? [...accessPorts(entry).flatMap((port) => userOf(entry, port) ?? []), { kind: "burst", device: entry.name }]
-          : [];
+    const own: Flow[] = isApIcon(entry.icon ?? null)
+      ? [apUser(entry)]
+      : isSwitch(entry)
+        ? [...accessPorts(entry).flatMap((port) => userOf(entry, port) ?? []), { kind: "burst", device: entry.name }]
+        : [];
     const flows = [...own, ...(children.get(entry.id) ?? []).flatMap((child) => subtree(child, seen))];
     subtreeCache.set(entry.id, flows);
     return flows;
@@ -420,7 +422,7 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
           ? { down: [], up: subtree(entry), share: 1 }
           : null;
       const alias = peer
-        ? `${peer.kind === "ap" ? "Accesspoint" : "Uplink"}_${peer.name}_port${(end.peerPort ?? "").split("/").at(-1)}`
+        ? `${isApIcon(peer.icon ?? null) ? "Accesspoint" : "Uplink"}_${peer.name}_port${(end.peerPort ?? "").split("/").at(-1)}`
         : `To_${end.label ?? "?"}`;
       const physical = end.members.length > 0 ? end.members : [end.port];
 

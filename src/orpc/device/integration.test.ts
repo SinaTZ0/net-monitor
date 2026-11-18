@@ -82,7 +82,6 @@ describe("addOtherDevice", () => {
   it("stores a printer with its icon and no building, and refuses a taken address", async () => {
     await inRollback(async (tx) => {
       const input = {
-        kind: "other",
         name: " printer_1 ",
         mgmtIp: "192.0.2.40",
         icon: "printer",

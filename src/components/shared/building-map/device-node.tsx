@@ -114,23 +114,19 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [device.id, device.name, device.mgmtIp, width, fitDevice]);
 
-  const isAp = device.kind === "ap";
   const hasMenu = deviceMenu === true && kindHasTerminal(device.kind);
 
   const body = (
     <>
       <span
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-sm bg-primary/15 text-brand-text ring-1 ring-primary/30",
-          isAp ? "size-6" : "size-9",
+          "flex size-9 shrink-0 items-center justify-center rounded-sm bg-primary/15 text-brand-text ring-1 ring-primary/30",
         )}
       >
-        <DeviceGlyph device={device} className={isAp ? "size-3.5" : "size-5"} />
+        <DeviceGlyph device={device} className="size-5" />
       </span>
       <span ref={textRef} className="flex min-w-0 flex-1 flex-col text-start">
-        <span className={cn("truncate font-medium text-foreground", isAp ? "text-caption" : "text-body-sm")}>
-          {device.name}
-        </span>
+        <span className="truncate text-body-sm font-medium text-foreground">{device.name}</span>
         <span className="truncate font-mono text-caption text-muted-foreground tabular-nums">{device.mgmtIp}</span>
       </span>
       <DeviceStateIcon state={device.state} />
@@ -139,7 +135,7 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
   );
   const classes = cn(
     "relative flex size-full items-center rounded-md border-2 bg-card shadow-sm transition-opacity",
-    isAp ? "gap-1.5 px-1.5" : "gap-2.5 ps-2 pe-3",
+    "gap-2.5 ps-2 pe-3",
     BORDER[device.state],
     dimmed && "opacity-35",
     // Picked in arrange mode, or pointed at from the devices panel.

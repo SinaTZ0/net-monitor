@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   AREA_KINDS,
+  DEVICE_ICONS,
   DEVICE_KINDS,
   DEVICE_SIDES,
   DEVICE_SOURCES,
@@ -42,6 +43,8 @@ const deviceSchema = z.object({
   /** The switch's hostname, or a name given by hand. Unique in the file: links and parents refer to it. */
   name,
   kind: z.enum(DEVICE_KINDS),
+  /** An other device's icon (`wifi` for an access point); null draws the default box. */
+  icon: z.enum(DEVICE_ICONS).nullable().default(null),
   mgmtIp: z.string().refine((value) => isIP(value) !== 0, { error: "not an IP address" }),
   building: name,
   area: name.nullable().default(null),

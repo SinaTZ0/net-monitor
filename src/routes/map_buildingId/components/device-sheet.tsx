@@ -99,25 +99,21 @@ function DeviceDetails({
         <SheetDescription>{DEVICE_KIND_LABEL[device.kind]()}</SheetDescription>
       </SheetHeader>
 
-      {(device.kind !== "ap" || onEdit) && (
-        <div className="flex flex-wrap gap-2 px-6">
-          {device.kind !== "ap" && (
-            <Link
-              to="/devices/$deviceId"
-              params={{ deviceId: String(device.id) }}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              {m.device_open_page()}
-            </Link>
-          )}
-          {onEdit && (
-            <Button variant="outline" size="sm" onClick={() => onEdit(device.id)}>
-              <PencilIcon data-icon="inline-start" />
-              {m.device_edit_open()}
-            </Button>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2 px-6">
+        <Link
+          to="/devices/$deviceId"
+          params={{ deviceId: String(device.id) }}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          {m.device_open_page()}
+        </Link>
+        {onEdit && (
+          <Button variant="outline" size="sm" onClick={() => onEdit(device.id)}>
+            <PencilIcon data-icon="inline-start" />
+            {m.device_edit_open()}
+          </Button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-6 px-6 pb-6">
         {/*===== State =====*/}

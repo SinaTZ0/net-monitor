@@ -24,7 +24,7 @@ export function likelyCauses({
   outErrors: number;
   /** A duplex set by hand in the running-config; null when it negotiates (or no config is archived). */
   duplex: "half" | "full" | null;
-  /** The port's link on the map: `uplink` or `chain` toward a switch, `ap` to an access point. */
+  /** The port's link on the map: `uplink` toward the core or an other device, `chain` toward a switch. */
   link: LinkKind | null;
 }): ErrorCause[] {
   const causes: ErrorCause[] = [];

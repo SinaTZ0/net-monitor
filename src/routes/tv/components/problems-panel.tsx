@@ -1,6 +1,7 @@
-import { CircleCheckBigIcon, ClockIcon, WifiIcon } from "lucide-react";
+import { CircleCheckBigIcon, ClockIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { cellDuration, cellMessage, PROBLEM_LOOK } from "#/components/shared/status-wall/status-wall";
 import { buildWall, isAlert } from "#/components/shared/status-wall/status-wall-model";
 import type { WallCell } from "#/components/shared/status-wall/status-wall-model";
@@ -103,8 +104,8 @@ function ProblemCard({ cell, now, several, index }: { cell: WallCell; now: numbe
       style={{ "--delay": `${(0.4 + index * 0.12).toFixed(2)}s` } as CSSProperties}
     >
       <span className="flex items-center gap-2">
-        {cell.kind === "device" && cell.device.kind === "ap" && (
-          <WifiIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        {cell.kind === "device" && cell.device.kind === "other" && (
+          <DeviceGlyph device={cell.device} aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         )}
         <span dir="ltr" className="min-w-0 truncate font-mono text-h4">
           {name}

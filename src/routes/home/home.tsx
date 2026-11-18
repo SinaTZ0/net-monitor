@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowLeftRightIcon,
+  BoxIcon,
   Building2Icon,
   CircleCheckIcon,
   EllipsisVerticalIcon,
@@ -11,7 +12,6 @@ import {
   PlusIcon,
   Trash2Icon,
   TriangleAlertIcon,
-  WifiIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -101,7 +101,7 @@ function CampusPage() {
           setRemoving({
             buildingId: building.id,
             name: building.name,
-            devices: total(building.switches) + total(building.aps),
+            devices: total(building.switches) + total(building.others),
           }),
       }
     : undefined;
@@ -170,7 +170,7 @@ function CampusPage() {
 /** The whole campus in one strip, like a transport bar: buildings, devices up, devices in trouble, the last check. */
 function CampusReadouts({ campus, status }: { campus: Campus; status: CollectorStatus }) {
   const sum = (state: DeviceState) =>
-    campus.buildings.reduce((count, building) => count + building.switches[state] + building.aps[state], 0);
+    campus.buildings.reduce((count, building) => count + building.switches[state] + building.others[state], 0);
   const devices = DEVICE_STATES.reduce((count, state) => count + sum(state), 0);
   const problems = PROBLEMS.reduce((count, state) => count + sum(state), 0);
 
@@ -203,10 +203,10 @@ function CampusReadouts({ campus, status }: { campus: Campus; status: CollectorS
 
 /*===== Building Card =====*/
 function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
-  const empty = total(building.switches) + total(building.aps) === 0;
+  const empty = total(building.switches) + total(building.others) === 0;
   const state = empty
     ? "unknown"
-    : worst([...DEVICE_STATES].filter((entry) => building.switches[entry] + building.aps[entry] > 0));
+    : worst([...DEVICE_STATES].filter((entry) => building.switches[entry] + building.others[entry] > 0));
 
   return (
     <Card
@@ -228,7 +228,7 @@ function BuildingCard({ building }: { building: Campus["buildings"][number] }) {
       <CardContent>
         <div className="flex flex-col gap-2">
           <CountsRow icon={ArrowLeftRightIcon} label={m.campus_switches()} counts={building.switches} />
-          <CountsRow icon={WifiIcon} label={m.campus_aps()} counts={building.aps} />
+          <CountsRow icon={BoxIcon} label={m.campus_others()} counts={building.others} />
         </div>
       </CardContent>
     </Card>

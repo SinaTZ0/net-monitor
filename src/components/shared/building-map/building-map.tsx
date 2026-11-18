@@ -188,10 +188,10 @@ export function BuildingMapCanvas({
     () =>
       buildMapGraph({
         snapshot: arranged,
-        filters: { aps: editing || filters.aps, problems: !editing && filters.problems },
+        filters: { problems: !editing && filters.problems },
         widths,
       }),
-    [arranged, editing, filters.aps, filters.problems, widths],
+    [arranged, editing, filters.problems, widths],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>(graph.nodes);
 

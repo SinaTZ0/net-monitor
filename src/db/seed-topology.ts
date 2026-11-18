@@ -77,6 +77,7 @@ const counts = await db.transaction(async (tx) => {
     const values = {
       name: entry.name,
       kind: entry.kind,
+      icon: entry.icon,
       mgmtIp: entry.mgmtIp,
       buildingId: buildingIds.get(entry.building)!,
       areaId: entry.area === null ? null : areaIds.get(`${entry.building}\n${entry.area}`)!,

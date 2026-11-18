@@ -35,9 +35,7 @@ function NetworkTreePage() {
 
   const cores = data.nodes.filter((node) => node.kind === "core");
   const lost = data.nodes.filter((node) => node.noRoute);
-  const loose = data.nodes.filter(
-    (node) => (node.kind === "ap" || node.kind === "other") && node.treeParentId === null,
-  );
+  const loose = data.nodes.filter((node) => node.kind === "other" && node.treeParentId === null);
   const folds = data.nodes.filter((node) => index.children.has(node.id)).map((node) => node.id);
 
   const toggle = (id: number) =>

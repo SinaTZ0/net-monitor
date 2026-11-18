@@ -12,8 +12,7 @@ import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contra
 // building. A link to a device nobody has placed isn't drawn until it is. Saved positions are used, put on the grid
 // (`MAP_GRID`), so the main building looks like its draw.io diagram; what has a floor but no position (the second
 // building, a switch placed from the devices panel's menu) is laid out here: south column on the left, north on the
-// right, each chain from the core down, APs beside their switch. A device with neither a floor nor a position isn't
-// drawn (`isPlaced`).
+// right, each chain from the core down. A device with neither a floor nor a position isn't drawn (`isPlaced`).
 //
 // The canvas is always left to right (`dir="ltr"`), like the diagram, whatever the page's language.
 
@@ -26,7 +25,6 @@ import type { MapArea, MapDevice, MapLink, MapSnapshot } from "#/orpc/map/contra
 export const MAP_GRID = 24;
 // The draw.io diagram's sizes, so its saved coordinates fit these nodes.
 export const SWITCH_SIZE = { width: 264, height: 58 };
-export const AP_SIZE = { width: 150, height: 44 };
 /** A tag carries a building's or a box's name. */
 export const STUB_SIZE = { width: 200, height: 26 };
 const FLOOR_WIDTH = 820;
@@ -42,10 +40,6 @@ const FLOOR_BOTTOM = 40;
 const ROW = 135;
 /** Between two devices stacked in a floor's column. */
 const STACK_GAP = ROW - SWITCH_SIZE.height;
-/** Between two APs beside the same switch. */
-const AP_SPACING = 12;
-/** Between an AP and its switch: room for the switch's port tag and the line's turn. */
-const AP_GAP = 96;
 const STUB_GAP = 46;
 /** Room per port tag on a node's side. */
 const PORT_SPACING = 22;
@@ -112,8 +106,6 @@ export type TrafficEdge = Edge<LinkEdgeData, "traffic">;
 export type MapEdge = TrafficEdge;
 
 export type MapFilters = {
-  /** Draw access points and their links. */
-  aps: boolean;
   /** Fade everything that is up, so problems stand out. */
   problems: boolean;
 };
@@ -168,8 +160,7 @@ export function deviceSize(
   device: Pick<MapDevice, "id" | "kind">,
   widths?: DeviceWidths,
 ): { width: number; height: number } {
-  const size = device.kind === "ap" ? AP_SIZE : SWITCH_SIZE;
-  return { ...size, width: Math.max(size.width, widths?.get(device.id) ?? 0) };
+  return { ...SWITCH_SIZE, width: Math.max(SWITCH_SIZE.width, widths?.get(device.id) ?? 0) };
 }
 
 /** `Gi0/23` → `23`, `Gi1/0/19` → `19`; a port-channel by its members (`23-24`), as the diagram labels them. */
@@ -247,7 +238,6 @@ function layOut({
 }): Layout {
   const positions = new Map<number, Point>();
   const depth = depths(devices);
-  const byId = new Map(devices.map((device) => [device.id, device]));
   // Positions saved before the grid snap onto it, except on a floor, where a saved position is only a place in line
   // (`stackFloor`) and snapping could swap two close ones.
   const floorIds = new Set(areas.filter((area) => area.kind === "floor").map((area) => area.id));
@@ -261,12 +251,7 @@ function layOut({
   const sizes = new Map<number, { width: number; height: number }>();
   for (const area of areas) {
     const members = devices.filter((device) => device.areaId === area.id);
-    // An AP drawn beside its switch, when they share the area, takes no place of its own.
-    const parentOf = (device: MapDevice) =>
-      device.kind === "ap" && device.parentDeviceId !== null && byId.get(device.parentDeviceId)?.areaId === area.id
-        ? byId.get(device.parentDeviceId)
-        : undefined;
-    const context = { members, positions, widths, depth, parentOf };
+    const context = { members, positions, widths, depth };
     sizes.set(
       area.id,
       area.kind === "floor"
@@ -315,7 +300,7 @@ function layOut({
  * on top of each other, so a switch dropped anywhere on a floor snaps into place. A device's column is its `side`, else
  * the half its saved position is in; its place in the column is the order of the saved heights (`y`), so dragging a
  * switch above another one puts it before it. Devices with no position yet go at the bottom, nearest the core first,
- * and without a side into the shorter column. An AP sharing the floor with its switch sits beside it, on the outer side.
+ * and without a side into the shorter column.
  *
  * Writes the positions and returns the floor's size: wide enough for its widest device, as tall as its longer column.
  */
@@ -324,33 +309,23 @@ function stackFloor({
   positions,
   widths,
   depth,
-  parentOf,
   width: savedWidth,
   linkCounts,
 }: AreaContext & { width: number; linkCounts: ReadonlyMap<number, number> }): { width: number; height: number } {
-  const stacked = members.filter((device) => !parentOf(device));
-  const besideCount = new Map<number, number>();
-  for (const device of members) {
-    const parent = parentOf(device);
-    if (parent) besideCount.set(parent.id, (besideCount.get(parent.id) ?? 0) + 1);
-  }
-  const widest = Math.max(0, ...stacked.map((device) => deviceSize(device, widths).width));
+  const widest = Math.max(0, ...members.map((device) => deviceSize(device, widths).width));
   // Whole grid cells before the columns are placed, so the north one is from the middle of the floor as drawn.
   const width = wholeCells(Math.max(savedWidth, 2 * (SOUTH_X + NORTH_X_FROM_MIDDLE + widest)));
   const columnX: Record<DeviceSide, number> = { south: SOUTH_X, north: width / 2 + NORTH_X_FROM_MIDDLE };
 
-  /** The room a device takes in its column: its box (taller with many ports), or the APs beside it. */
-  const slotHeight = (device: MapDevice) => {
-    const box = Math.max(deviceSize(device, widths).height, ((linkCounts.get(device.id) ?? 0) + 1) * PORT_SPACING);
-    const aps = (besideCount.get(device.id) ?? 0) * (AP_SIZE.height + AP_SPACING);
-    return Math.max(box, aps);
-  };
+  /** The room a device takes in its column: its box, taller with many ports. */
+  const slotHeight = (device: MapDevice) =>
+    Math.max(deviceSize(device, widths).height, ((linkCounts.get(device.id) ?? 0) + 1) * PORT_SPACING);
 
   /*------ Columns ------*/
   const columns: Record<DeviceSide, MapDevice[]> = { south: [], north: [] };
   const columnHeight = (side: DeviceSide) =>
     columns[side].reduce((sum, device) => sum + slotHeight(device) + STACK_GAP, 0);
-  const savedPositions = stacked
+  const savedPositions = members
     .filter((device) => positions.has(device.id))
     .toSorted((a, b) => positions.get(a.id)!.y - positions.get(b.id)!.y || a.name.localeCompare(b.name));
   for (const device of savedPositions) {
@@ -358,7 +333,7 @@ function stackFloor({
     const half = position.x + deviceSize(device, widths).width / 2 < savedWidth / 2 ? "south" : "north";
     columns[device.side ?? half].push(device);
   }
-  const newcomers = stacked
+  const newcomers = members
     .filter((device) => !positions.has(device.id))
     .toSorted((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.name.localeCompare(b.name));
   for (const device of newcomers) {
@@ -375,22 +350,19 @@ function stackFloor({
       y += slotHeight(device) + STACK_GAP;
     }
   }
-
-  /*------ APs Beside Their Switch ------*/
-  bottom = Math.max(bottom, placeBeside({ members, positions, widths, parentOf, floorWidth: width }));
   return { width, height: Math.max(FLOOR_MIN_HEIGHT, bottom + FLOOR_BOTTOM) };
 }
 
 /**
  * An outside area: devices stay where they were saved. What has no position goes below the column's saved ones (the
- * shorter column when it has no side), nearest the core first; an AP beside its switch. Returns the size the area would
- * need, used when it has no box yet.
+ * shorter column when it has no side), nearest the core first. Returns the size the area would need, used when it has
+ * no box yet.
  */
-function placeFree({ members, positions, widths, depth, parentOf }: AreaContext): { width: number; height: number } {
+function placeFree({ members, positions, depth }: AreaContext): { width: number; height: number } {
   const columnBottom: Record<DeviceSide, number> = { south: FLOOR_TOP, north: FLOOR_TOP };
   for (const device of members) {
     const position = positions.get(device.id);
-    if (!position || device.kind === "ap") continue;
+    if (!position) continue;
     const column = position.x + SWITCH_SIZE.width / 2 < FLOOR_WIDTH / 2 ? "south" : "north";
     columnBottom[column] = Math.max(columnBottom[column], position.y + ROW);
   }
@@ -398,22 +370,13 @@ function placeFree({ members, positions, widths, depth, parentOf }: AreaContext)
   const unplaced = members
     .filter((device) => !positions.has(device.id))
     .toSorted((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.name.localeCompare(b.name));
-  for (const device of unplaced.filter((entry) => !parentOf(entry))) {
+  for (const device of unplaced) {
     const column = device.side ?? (columnBottom.south <= columnBottom.north ? "south" : "north");
     positions.set(device.id, { x: COLUMN_X[column], y: columnBottom[column] });
     columnBottom[column] += ROW;
   }
 
-  const bottom = Math.max(
-    Math.max(columnBottom.south, columnBottom.north) - ROW + SWITCH_SIZE.height,
-    placeBeside({
-      members: unplaced,
-      positions,
-      widths,
-      parentOf,
-      floorWidth: FLOOR_WIDTH,
-    }),
-  );
+  const bottom = Math.max(columnBottom.south, columnBottom.north) - ROW + SWITCH_SIZE.height;
   return { width: FLOOR_WIDTH, height: Math.max(FLOOR_MIN_HEIGHT, bottom + FLOOR_BOTTOM) };
 }
 
@@ -422,40 +385,7 @@ type AreaContext = {
   positions: Map<number, Point>;
   widths: DeviceWidths;
   depth: ReadonlyMap<number, number>;
-  /** The switch an AP is drawn beside: its parent, when they share the area. */
-  parentOf: (device: MapDevice) => MapDevice | undefined;
 };
-
-/**
- * Puts each AP of `members` that has a parent in the area beside it, on the floor's outer side, one under another.
- * Returns the bottom of the lowest one (0 when there are none).
- */
-function placeBeside({
-  members,
-  positions,
-  widths,
-  parentOf,
-  floorWidth,
-}: Pick<AreaContext, "members" | "positions" | "widths" | "parentOf"> & { floorWidth: number }): number {
-  const besideParent = new Map<number, number>();
-  let bottom = 0;
-  for (const device of members) {
-    const parent = parentOf(device);
-    const parentPosition = parent && positions.get(parent.id);
-    if (!parent || !parentPosition) continue;
-    const index = besideParent.get(parent.id) ?? 0;
-    besideParent.set(parent.id, index + 1);
-    const outerLeft = parentPosition.x + SWITCH_SIZE.width / 2 < floorWidth / 2;
-    const y = parentPosition.y + (SWITCH_SIZE.height - AP_SIZE.height) / 2 + index * (AP_SIZE.height + AP_SPACING);
-    // On the left it grows leftwards, so a long name keeps its distance from the switch.
-    const x = outerLeft
-      ? parentPosition.x - AP_GAP - deviceSize(device, widths).width
-      : parentPosition.x + deviceSize(parent, widths).width + AP_GAP;
-    positions.set(device.id, { x, y });
-    bottom = Math.max(bottom, y + AP_SIZE.height);
-  }
-  return bottom;
-}
 
 /**
  * Stacks the floors like the building: a floor sits right on the floor above it (the nearest one higher up that shares
@@ -517,8 +447,7 @@ export function buildMapGraph({
   const own = snapshot.devices.filter((device) => device.buildingId === building.id);
 
   /*------ What Is Drawn ------*/
-  const hidden = (device: MapDevice) => !filters.aps && device.kind === "ap";
-  const drawn = own.filter((device) => isPlaced(device) && !isStubCore(device) && !hidden(device));
+  const drawn = own.filter((device) => isPlaced(device) && !isStubCore(device));
   const drawnIds = new Set(drawn.map((device) => device.id));
   const deviceOf = (id: number | null) => (id === null ? undefined : devicesById.get(id));
   /** Lines on each device's sides, which make its slot taller: a link to a core is a cap on its top edge instead. */
@@ -578,7 +507,6 @@ export function buildMapGraph({
 
   for (const link of snapshot.links) {
     const devices = { a: deviceOf(link.aDeviceId), b: deviceOf(link.bDeviceId) };
-    if ([devices.a, devices.b].some((device) => device && hidden(device))) continue;
     const level = linkLevel(
       link,
       [devices.a, devices.b].some((device) => device && isProblem(device.state)),
@@ -622,7 +550,7 @@ export function buildMapGraph({
         ports.push({
           nodeId: nodeIds[end],
           handle: handle(end),
-          label: self.device.kind === "ap" ? "" : portLabel(self.port, self.members),
+          label: portLabel(self.port, self.members),
           side: sideToward(self.device, other.device),
           sortY: absolute(other.device).y,
         });
@@ -637,7 +565,7 @@ export function buildMapGraph({
       ports.push({
         nodeId: nodeIds[nodeKey],
         handle: handle(nodeKey),
-        label: nodeEnd.device.kind === "ap" ? "" : portLabel(nodeEnd.port, nodeEnd.members),
+        label: portLabel(nodeEnd.port, nodeEnd.members),
         side,
         // Above whatever else leaves this side: the tag sits right beside the port.
         sortY: absolute(nodeEnd.device).y - 1,

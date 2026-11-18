@@ -4,9 +4,8 @@ import type { DriftNeighbor } from "#/orpc/topology/drift";
 /*===== Network Tree =====*/
 // Pure: each device's upstream device, worked out from CDP instead of picked by hand (PLAN.md 3.3). Every core is a
 // root and never has an upstream device. A switch hangs from its next hop toward the nearest core, counting a pair of
-// switches as neighbours when either side's CDP reports the other. An access point hangs from the switch whose CDP
-// sees it, or the switch end of its link; another device from the far end of its link (a switch, or a hub that is
-// itself another device, linked on toward a switch).
+// switches as neighbours when either side's CDP reports the other. Another device (an access point among them) hangs
+// from the far end of its link on the map: a switch, or a hub that is itself another device, linked on toward a switch.
 //
 // The tree is applied only when it is complete (the gate): there is a core, every switch has a route to one, and no
 // switch reports a neighbour that looks like a switch the monitor doesn't know. Until then every upstream device stays
@@ -111,8 +110,6 @@ export function buildNetworkTree({
     peers.set(to, side);
     return side;
   };
-  /** The switches that see each access point, with the cable. */
-  const apSeenBy = new Map<number, Array<{ switchId: number; ports: TreePorts }>>();
 
   for (const entry of neighbors) {
     const device = byId.get(entry.deviceId);
@@ -134,14 +131,7 @@ export function buildNetworkTree({
       }
       continue;
     }
-    if (peer.id === device.id) continue;
-    if (peer.kind === "ap") {
-      const seen = apSeenBy.get(peer.id) ?? [];
-      seen.push({ switchId: device.id, ports: { local: remotePort, remote: entry.localPort } });
-      apSeenBy.set(peer.id, seen);
-      continue;
-    }
-    if (!isSwitchKind(peer.kind)) continue;
+    if (peer.id === device.id || !isSwitchKind(peer.kind)) continue;
     sideOf(device.id, peer.id).own.set(entry.localPort, { local: entry.localPort, remote: remotePort });
     const theirs = sideOf(peer.id, device.id).theirs;
     theirs.set(remotePort ?? `?${entry.localPort}`, { local: remotePort, remote: entry.localPort });
@@ -227,7 +217,7 @@ export function buildNetworkTree({
     });
   }
 
-  /*------ Access Points ------*/
+  /*------ Links ------*/
   const linkedTo = (deviceId: number) =>
     links.flatMap((link): Array<{ peerId: number; ports: TreePorts }> => {
       if (link.bDeviceId === null) return [];
@@ -239,19 +229,6 @@ export function buildNetworkTree({
       }
       return [];
     });
-  const nearer = (one: number, other: number) =>
-    (hops.get(one) ?? Number.POSITIVE_INFINITY) - (hops.get(other) ?? Number.POSITIVE_INFINITY) ||
-    byId.get(one)!.name.localeCompare(byId.get(other)!.name);
-
-  for (const device of devices) {
-    if (device.kind !== "ap") continue;
-    const seen = (apSeenBy.get(device.id) ?? []).toSorted((one, other) => nearer(one.switchId, other.switchId));
-    const cabled = linkedTo(device.id)
-      .filter(({ peerId }) => isSwitchKind(byId.get(peerId)?.kind ?? ""))
-      .toSorted((one, other) => nearer(one.peerId, other.peerId));
-    const from = seen[0] ? { peerId: seen[0].switchId, ports: seen[0].ports } : cabled[0];
-    place(device.id, from ? { parentDeviceId: from.peerId, ports: [from.ports] } : {});
-  }
 
   /*------ Other Devices ------*/
   // Along their links, outward from the switches: one linked to a hub hangs from the hub, the hub from its switch.

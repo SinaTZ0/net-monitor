@@ -153,9 +153,9 @@ export const device = pgTable(
   "device",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    /** The switch's hostname (`s_111_2960g`), or a name given by hand for an AP. */
+    /** The switch's hostname (`s_111_2960g`), or a name given by hand for an other device. */
     name: text("name").notNull(),
-    /** `switch`, `ap`, `core` or `other` (`DEVICE_KINDS`). */
+    /** `switch`, `core` or `other` (`DEVICE_KINDS`); an access point is an other device with the `wifi` icon. */
     kind: text("kind").notNull(),
     /** Syslog is matched to a device by this address (PLAN.md 3.2), so one device per address. */
     mgmtIp: inet("mgmt_ip").notNull().unique(),
@@ -277,7 +277,7 @@ export const link = pgTable(
     bDeviceId: integer("b_device_id").references(() => device.id, { onDelete: "cascade" }),
     bLabel: text("b_label"),
     bPort: text("b_port"),
-    /** `uplink`, `chain` or `ap` (`LINK_KINDS`). */
+    /** `uplink` or `chain` (`LINK_KINDS`). */
     kind: text("kind").notNull(),
     /** `a` or `b` (`LINK_SIDES`): the end whose counters give the link's traffic. */
     measureSide: text("measure_side").notNull().default("a"),

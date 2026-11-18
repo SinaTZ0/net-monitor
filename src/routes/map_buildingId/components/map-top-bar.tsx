@@ -9,7 +9,6 @@ import {
   MoveIcon,
   NetworkIcon,
   TriangleAlertIcon,
-  WifiIcon,
 } from "lucide-react";
 import { useAtom, useSetAtom, useStore } from "jotai";
 import type { ReactElement, ReactNode } from "react";
@@ -53,7 +52,7 @@ export function MapTopBar(): ReactNode {
   const [editing, setEditing] = useAtom(mapEditingAtom);
   const setFloorSheet = useSetAtom(mapFloorSheetAtom);
 
-  const setFilter = (filter: "aps" | "problems", value: boolean) =>
+  const setFilter = (filter: "problems", value: boolean) =>
     navigate({ search: (prev) => ({ ...prev, [filter]: value }), replace: true });
 
   /*------ Arrange Mode ------*/
@@ -182,12 +181,6 @@ export function MapTopBar(): ReactNode {
         ) : search.view === "compact" ? null : (
           <>
             {/* Filters are toggles: pressed lights the edge and label mint. */}
-            <ToolButton
-              label={m.map_filter_aps()}
-              icon={<WifiIcon data-icon="inline-start" />}
-              button={<Button variant="outline" size="sm" aria-pressed={search.aps} />}
-              onClick={() => setFilter("aps", !search.aps)}
-            />
             <ToolButton
               label={m.map_filter_problems()}
               icon={<EyeOffIcon data-icon="inline-start" />}

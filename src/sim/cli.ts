@@ -270,7 +270,8 @@ async function neighboursLog({ names, state, off }: { names: string[]; state: "u
             ? [row.aDeviceId, row.aPort]
             : [null, null];
       const other = otherId === null ? undefined : byId.get(otherId);
-      if (!other || !otherPort || off.has(other.name) || other.kind === "ap") continue;
+      // Only a switch logs its port going down; an other device on the far end logs nothing.
+      if (!other || !otherPort || off.has(other.name) || other.kind === "other") continue;
       await sendSimSyslog({ address: other.address, lines: portLines({ port: otherPort, state }) });
     }
   }

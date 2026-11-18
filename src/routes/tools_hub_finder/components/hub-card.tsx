@@ -1,4 +1,4 @@
-import { CircleCheckIcon, LayersIcon, PhoneIcon, TagIcon, TriangleAlertIcon, WifiIcon } from "lucide-react";
+import { CircleCheckIcon, LayersIcon, PhoneIcon, TagIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -27,21 +27,18 @@ const KIND_LABEL: Record<HubKind, () => string> = {
   hub: m.hub_kind_hub,
   phone: m.hub_kind_phone,
   vms: m.hub_kind_vms,
-  ap: m.hub_kind_ap,
 };
 
 const KIND_WHY: Record<HubKind, () => string> = {
   hub: m.hub_why_hub,
   phone: m.hub_why_phone,
   vms: m.hub_why_vms,
-  ap: m.hub_why_ap,
 };
 
 const KIND_ICON: Record<HubKind, ReactNode> = {
   hub: <TriangleAlertIcon aria-hidden />,
   phone: <PhoneIcon aria-hidden />,
   vms: <LayersIcon aria-hidden />,
-  ap: <WifiIcon aria-hidden />,
 };
 
 /** "Tue 14:20": the weekday and time tell an afternoon-only hub apart. */

@@ -1,5 +1,6 @@
 import type { Database } from "#/db/client.server";
 import type { PortMac } from "#/db/schema";
+import { isApIcon, isHubIcon } from "#/lib/network-constants";
 import { findFetchStatus } from "#/orpc/config/repository";
 import { archiveAccount, targetOf } from "#/orpc/config/service";
 import { ConfigFetchError, execOnce } from "#/orpc/config/ssh.server";
@@ -39,8 +40,14 @@ const AP_PLATFORM = /\bAIR-|\bC91\d\dAX|access point/i;
 const portKey = (deviceId: number, port: string) => `${deviceId}:${port}`;
 
 /**
- * Which ports of these devices are left out (uplinks and chains on the map, switches and routers CDP sees) and which
- * are an access point's (an AP link on the map, or an AP that CDP sees).
+ * What each port of these devices has behind it, from the map's links and CDP:
+ * - `skipped`: a switch, core or router (a link toward one, or one CDP sees), or a link out of what is monitored. No
+ *   host sits on such a port, so both tools leave it out.
+ * - `aps`: an access point (an other device with the `wifi` icon linked there, or one CDP sees). Its wireless clients
+ *   show on the port.
+ * - `hubs`: a hub an admin added (an other device with the `network` icon linked there). The devices behind it show on
+ *   the port.
+ * A port with another kind of other device on it (a printer) is a plain access port.
  */
 export async function portRoles({ db, deviceIds, now }: { db: Database; deviceIds: number[]; now: Date }) {
   const [links, cdp] = await Promise.all([
@@ -49,13 +56,19 @@ export async function portRoles({ db, deviceIds, now }: { db: Database; deviceId
   ]);
   const skipped = new Set<string>();
   const aps = new Set<string>();
-  for (const entry of links) (entry.kind === "ap" ? aps : skipped).add(portKey(entry.deviceId, entry.port));
+  const hubs = new Set<string>();
+  for (const entry of links) {
+    const key = portKey(entry.deviceId, entry.port);
+    if (entry.far === null || entry.far.kind !== "other") skipped.add(key);
+    else if (isApIcon(entry.far.icon)) aps.add(key);
+    else if (isHubIcon(entry.far.icon)) hubs.add(key);
+  }
   for (const entry of cdp) {
     const key = portKey(entry.deviceId, entry.port);
     if (AP_PLATFORM.test(entry.platform ?? "")) aps.add(key);
     else if (!PHONE_PLATFORM.test(entry.platform ?? "")) skipped.add(key);
   }
-  return { skipped, aps };
+  return { skipped, aps, hubs };
 }
 
 /*===== Reading a Switch =====*/
@@ -173,8 +186,10 @@ export async function listHubs({ db, now = new Date() }: { db: Database; now?: D
   const [configs, roles] = await Promise.all([findLatestConfigs({ db, deviceIds }), portRoles({ db, deviceIds, now })]);
   const portConfigs = new Map(configs.map((entry) => [entry.deviceId, readPortConfig(entry.content)]));
 
+  // An access point's or an added hub's port holds many MACs by design: not a hub to find.
+  const left = [roles.skipped, roles.aps, roles.hubs];
   const ports = rows
-    .filter((row) => !roles.skipped.has(portKey(row.deviceId, row.port)))
+    .filter((row) => !left.some((set) => set.has(portKey(row.deviceId, row.port))))
     .map((row): HubPort => {
       const settings = portConfigs.get(row.deviceId);
       const accessVlan = settings?.vlans[row.port];
@@ -182,12 +197,7 @@ export async function listHubs({ db, now = new Date() }: { db: Database; now?: D
       return {
         deviceId: row.deviceId,
         port: row.port,
-        kind: judgePort({
-          macs: row.peakMacs,
-          accessVlan,
-          voiceVlan,
-          isAp: roles.aps.has(portKey(row.deviceId, row.port)),
-        }),
+        kind: judgePort({ macs: row.peakMacs, accessVlan, voiceVlan }),
         macs: withVirtual(row.macs),
         readAt: row.readAt,
         peakMacs: withVirtual(row.peakMacs),

@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "#/db/client.server";
 import {
@@ -96,9 +97,15 @@ export async function findMacPorts({ db, since }: { db: Database; since: Date })
 
 /*===== What a Port Is =====*/
 
-/** Every link end on these devices: `kind` says whether it is an access point's (labelled) or a switch's (left out). */
+/**
+ * Every link end on these devices, with the link's kind and the device at its far end (`far`: null for a link that
+ * leaves what is monitored). The far end says what the port has behind it: a switch, or an other device such as a hub
+ * or an access point.
+ */
 export async function findLinkPorts({ db, deviceIds }: { db: Database; deviceIds: number[] }) {
   if (deviceIds.length === 0) return [];
+  const aEnd = alias(device, "a_end");
+  const bEnd = alias(device, "b_end");
   const rows = await db
     .select({
       aDeviceId: link.aDeviceId,
@@ -107,17 +114,32 @@ export async function findLinkPorts({ db, deviceIds }: { db: Database; deviceIds
       bPort: link.bPort,
       kind: link.kind,
       members: link.members,
+      aKind: aEnd.kind,
+      aIcon: aEnd.icon,
+      bKind: bEnd.kind,
+      bIcon: bEnd.icon,
     })
     .from(link)
+    .innerJoin(aEnd, eq(aEnd.id, link.aDeviceId))
+    .leftJoin(bEnd, eq(bEnd.id, link.bDeviceId))
     .where(or(inArray(link.aDeviceId, deviceIds), inArray(link.bDeviceId, deviceIds)));
-  return rows.flatMap((row) => [
-    ...[row.aPort, ...(row.members?.a ?? [])].map((port) => ({ deviceId: row.aDeviceId, port, kind: row.kind })),
-    ...(row.bDeviceId === null
-      ? []
-      : [row.bPort, ...(row.members?.b ?? [])].flatMap((port) =>
-          port ? [{ deviceId: row.bDeviceId!, port, kind: row.kind }] : [],
-        )),
-  ]);
+  return rows.flatMap((row) => {
+    const atA = { kind: row.aKind, icon: row.aIcon };
+    const atB = row.bKind === null ? null : { kind: row.bKind, icon: row.bIcon };
+    return [
+      ...[row.aPort, ...(row.members?.a ?? [])].map((port) => ({
+        deviceId: row.aDeviceId,
+        port,
+        kind: row.kind,
+        far: atB,
+      })),
+      ...(row.bDeviceId === null
+        ? []
+        : [row.bPort, ...(row.members?.b ?? [])].flatMap((port) =>
+            port ? [{ deviceId: row.bDeviceId!, port, kind: row.kind, far: atA }] : [],
+          )),
+    ];
+  });
 }
 
 /** What CDP reported on each port of these devices in the last month (switches, phones, access points). */

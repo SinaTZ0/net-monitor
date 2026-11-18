@@ -145,13 +145,11 @@ export type DeviceAddSwitchOutput = z.infer<typeof deviceAddSwitchOutputSchema>;
 export const SWITCH_KINDS = ["switch", "core"] as const;
 
 /*===== Adding Another Device =====*/
-// An access point or another device: a name, an address and (not for an access point) an icon. Only pinged.
+// A printer, camera, access point, hub and the like: a name, an address and an icon. Only pinged.
 
 const deviceAddOtherInputSchema = z.strictObject({
-  kind: z.enum(["ap", "other"]),
   name: z.string().max(200),
   mgmtIp: z.string().max(100),
-  /** Ignored for an access point. */
   icon: z.enum(DEVICE_ICONS).nullable(),
   buildingId: addedInSchema,
 });

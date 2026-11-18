@@ -47,9 +47,10 @@ export type LinkTraffic = z.infer<typeof linkTrafficSchema>;
 const campusBuildingSchema = z.object({
   id: z.int(),
   name: z.string(),
-  /** Switches, cores and other boxes: what carries traffic. */
+  /** Switches and cores. */
   switches: stateCountsSchema,
-  aps: stateCountsSchema,
+  /** Other devices: access points, printers, cameras, hubs and the like. */
+  others: stateCountsSchema,
 });
 
 /** One end of a link between two buildings. */

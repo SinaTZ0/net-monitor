@@ -161,7 +161,7 @@ function BuildingPanel({ snapshot }: { snapshot: MapSnapshot }) {
         <ClientOnly>
           <BuildingMap
             snapshot={snapshot}
-            filters={{ aps: true, problems: false }}
+            filters={{ problems: false }}
             editing={false}
             onOpenDevice={() => {}}
             onOpenBuilding={() => {}}

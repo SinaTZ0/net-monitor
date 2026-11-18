@@ -299,7 +299,7 @@ const NODE_LOOK = {
 } as const;
 
 const nodeRadius = (node: ConstellationNode) =>
-  node.device.kind === "core" ? 11 : node.device.kind === "switch" ? 6.5 : node.device.kind === "ap" ? 3.5 : 5;
+  node.device.kind === "core" ? 11 : node.device.kind === "switch" ? 6.5 : node.place === "satellite" ? 3.5 : 5;
 
 function Node({ node, index }: { node: ConstellationNode; index: number }) {
   const look = NODE_LOOK[node.device.state];

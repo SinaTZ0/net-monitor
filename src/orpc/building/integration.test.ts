@@ -84,7 +84,7 @@ describe("buildings and floors", () => {
       const { buildingId, areaId } = await buildingWithFloor(tx);
       const [kept] = await tx
         .insert(device)
-        .values({ name: "test-kept", kind: "ap", source: "manual", mgmtIp: "192.0.2.21", buildingId })
+        .values({ name: "test-kept", kind: "other", source: "manual", mgmtIp: "192.0.2.21", buildingId })
         .returning({ id: device.id });
 
       expect(await removeBuilding({ db: tx, buildingId })).toEqual({ kind: "in-use", devices: 1 });

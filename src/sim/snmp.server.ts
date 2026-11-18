@@ -339,6 +339,7 @@ export async function startSimulatedSnmp({
       id: device.id,
       name: device.name,
       kind: device.kind,
+      icon: device.icon,
       address: device.mgmtIp,
       model: device.model,
       parentId: device.parentDeviceId,

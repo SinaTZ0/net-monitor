@@ -12,12 +12,13 @@ export const DEVICE_SIDES = ["south", "north"] as const;
 export type DeviceSide = (typeof DEVICE_SIDES)[number];
 
 /*------ Devices ------*/
-export const DEVICE_KINDS = ["switch", "ap", "core", "other"] as const;
+/** Access points are other devices with the `wifi` icon: they're only pinged, and the map links them like the rest. */
+export const DEVICE_KINDS = ["switch", "core", "other"] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
 /**
- * Switches and cores are watched over SSH and SNMP, so they need the monitor's lines (PLAN.md 3.10, 4.1); access points
- * and the rest are only pinged.
+ * Switches and cores are watched over SSH and SNMP, so they need the monitor's lines (PLAN.md 3.10, 4.1); other devices
+ * are only pinged.
  */
 export const kindNeedsSetup = (kind: DeviceKind) => kind === "switch" || kind === "core";
 
@@ -33,7 +34,8 @@ export type SetupStage = (typeof SETUP_STAGES)[number];
 
 /**
  * The icons an other device can have, by lucide name. `network` is a hub or unmanaged switch: other devices link to it
- * the way they link to a switch. `box` is the default.
+ * the way they link to a switch. `wifi` is an access point. The hub finder leaves out the ports of both, since many
+ * MACs behind them is expected (`portRoles`). `box` is the default.
  */
 export const DEVICE_ICONS = [
   "box",
@@ -47,10 +49,16 @@ export const DEVICE_ICONS = [
   "shield",
   "router",
   "network",
+  "wifi",
   "door-closed",
   "clock",
 ] as const;
 export type DeviceIcon = (typeof DEVICE_ICONS)[number];
+
+/** An other device that is a hub or unmanaged switch: other devices link to it as to a switch. */
+export const isHubIcon = (icon: string | null) => icon === "network";
+/** An other device that is an access point: its wireless clients' MACs show on its switch port. */
+export const isApIcon = (icon: string | null) => icon === "wifi";
 
 /** A stored icon the app knows; anything else (or none) draws the default. */
 export const knownIcon = (icon: string | null): DeviceIcon | null =>
@@ -68,8 +76,8 @@ export const DEVICE_STATES = ["unknown", "up", "down", "unreachable", "degraded"
 export type DeviceState = (typeof DEVICE_STATES)[number];
 
 /*------ Links ------*/
-/** `uplink`: toward the core. `chain`: switch to switch on the same path. `ap`: to an access point. */
-export const LINK_KINDS = ["uplink", "chain", "ap"] as const;
+/** `uplink`: toward the core, or from an other device to its switch or hub. `chain`: switch to switch on one path. */
+export const LINK_KINDS = ["uplink", "chain"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
 /**

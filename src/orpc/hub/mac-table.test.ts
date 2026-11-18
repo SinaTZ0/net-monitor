@@ -31,35 +31,23 @@ const vm = (vlan: number, n: number) => ({ vlan, mac: `0050.56a1.000${n}` });
 
 describe("judgePort", () => {
   it("takes several PCs in one VLAN for a hub", () => {
-    expect(judgePort({ macs: [pc(2, 1), pc(2, 2), pc(2, 3)], accessVlan: 2, voiceVlan: undefined, isAp: false })).toBe(
-      "hub",
-    );
+    expect(judgePort({ macs: [pc(2, 1), pc(2, 2), pc(2, 3)], accessVlan: 2, voiceVlan: undefined })).toBe("hub");
   });
 
   it("takes a phone with a PC behind it for a phone, with or without the voice VLAN known", () => {
     const macs = [pc(2, 1), pc(300, 2)];
-    expect(judgePort({ macs, accessVlan: 2, voiceVlan: 300, isAp: false })).toBe("phone");
-    expect(judgePort({ macs, accessVlan: 2, voiceVlan: undefined, isAp: false })).toBe("phone");
-    expect(judgePort({ macs, accessVlan: undefined, voiceVlan: undefined, isAp: false })).toBe("phone");
+    expect(judgePort({ macs, accessVlan: 2, voiceVlan: 300 })).toBe("phone");
+    expect(judgePort({ macs, accessVlan: 2, voiceVlan: undefined })).toBe("phone");
+    expect(judgePort({ macs, accessVlan: undefined, voiceVlan: undefined })).toBe("phone");
   });
 
   it("still finds a hub behind a phone", () => {
     const macs = [pc(2, 1), pc(2, 2), pc(300, 3)];
-    expect(judgePort({ macs, accessVlan: 2, voiceVlan: 300, isAp: false })).toBe("hub");
+    expect(judgePort({ macs, accessVlan: 2, voiceVlan: 300 })).toBe("hub");
   });
 
   it("takes a PC beside its virtual machines for VMs, but not two PCs with one", () => {
-    expect(judgePort({ macs: [pc(2, 1), vm(2, 1), vm(2, 2)], accessVlan: 2, voiceVlan: undefined, isAp: false })).toBe(
-      "vms",
-    );
-    expect(judgePort({ macs: [pc(2, 1), pc(2, 2), vm(2, 1)], accessVlan: 2, voiceVlan: undefined, isAp: false })).toBe(
-      "hub",
-    );
-  });
-
-  it("takes an access point's port for an AP whatever its MACs", () => {
-    expect(judgePort({ macs: [pc(2, 1), pc(2, 2), pc(2, 3)], accessVlan: 2, voiceVlan: undefined, isAp: true })).toBe(
-      "ap",
-    );
+    expect(judgePort({ macs: [pc(2, 1), vm(2, 1), vm(2, 2)], accessVlan: 2, voiceVlan: undefined })).toBe("vms");
+    expect(judgePort({ macs: [pc(2, 1), pc(2, 2), vm(2, 1)], accessVlan: 2, voiceVlan: undefined })).toBe("hub");
   });
 });

@@ -8,7 +8,6 @@ import { m } from "#/paraglide/messages";
 
 export const DEVICE_KIND_LABEL: Record<DeviceKind, () => string> = {
   switch: m.device_kind_switch,
-  ap: m.device_kind_ap,
   core: m.device_kind_core,
   other: m.device_kind_other,
 };
@@ -25,6 +24,7 @@ export const DEVICE_ICON_LABEL: Record<DeviceIcon, () => string> = {
   shield: m.device_icon_shield,
   router: m.device_icon_router,
   network: m.device_icon_network,
+  wifi: m.device_icon_wifi,
   "door-closed": m.device_icon_door_closed,
   clock: m.device_icon_clock,
 };

@@ -31,7 +31,6 @@ const CAUSE_TEXT: Record<ErrorCause, () => string> = {
 const LINK_TEXT: Record<LinkKind, () => string> = {
   uplink: m.errport_link_uplink,
   chain: m.errport_link_chain,
-  ap: m.errport_link_ap,
 };
 
 /** Below this the port barely carried anything, and errors per gigabyte would be a meaningless huge number. */

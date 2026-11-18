@@ -1,7 +1,8 @@
-import { CableIcon, CircleCheckBigIcon, ClockIcon, GaugeIcon, ShieldAlertIcon, WifiIcon } from "lucide-react";
+import { CableIcon, CircleCheckBigIcon, ClockIcon, GaugeIcon, ShieldAlertIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DeviceGlyph } from "#/components/shared/device-icon/device-icon";
 import { DEVICE_STATE_LOOK } from "#/components/shared/device-state/device-state";
 import { buildWall, isAlert } from "#/components/shared/status-wall/status-wall-model";
 import type { DeviceCell, LinkCell, Problem, WallCell } from "#/components/shared/status-wall/status-wall-model";
@@ -258,7 +259,9 @@ function DeviceBody({ cell, size, several, now }: { cell: DeviceCell; size: Size
   return (
     <>
       <span className="flex items-center gap-1.5">
-        {device.kind === "ap" && <WifiIcon aria-hidden className="size-3.5 shrink-0 opacity-70" />}
+        {device.kind === "other" && (
+          <DeviceGlyph device={device} aria-hidden className="size-3.5 shrink-0 opacity-70" />
+        )}
         <Name alert={alert} size={size}>
           {device.name}
         </Name>

@@ -333,7 +333,7 @@ export async function setSetupStage({
 
 /*===== The Add Flow: Another Device =====*/
 /**
- * Stores an access point or other device an admin typed in (`device.addOther`, `source` `manual`), only pinged, from
+ * Stores an other device an admin typed in (`device.addOther`, `source` `manual`), only pinged, from
  * the collector's next round. It hangs from nothing until it is linked to a switch.
  *
  * @returns `invalid` with per-field messages: a missing or long name, an address that isn't one or is another
@@ -364,15 +364,15 @@ export async function addOtherDevice({
       values: {
         name,
         mgmtIp,
-        kind: input.kind,
-        icon: input.kind === "other" ? input.icon : null,
+        kind: "other",
+        icon: input.icon,
         buildingId: input.buildingId,
         snmpEnabled: false,
         sshEnabled: false,
         source: "manual",
       },
     });
-    log.info({ deviceId: row.id, name, mgmtIp, kind: input.kind }, "device added");
+    log.info({ deviceId: row.id, name, mgmtIp, icon: input.icon }, "device added");
     return { kind: "added", deviceId: row.id, name };
   } catch (error) {
     if (isUniqueViolation(error)) return { kind: "invalid", fields: { mgmtIp: m.device_error_ip_in_use() } };

@@ -26,22 +26,20 @@ import { PlaceNote } from "#/routes/devices_add/components/place-note";
 import type { AddPlace } from "#/routes/devices_add/components/place-note";
 
 /*===== Another Device =====*/
-// An access point or another device in one short form: a name, an address and, for another device, its icon. It is
-// only pinged, from the collector's next round; it hangs from the switch it is linked to on the map.
+// Any device that isn't a switch, an access point among them, in one short form: a name, an address and its icon. It
+// is only pinged, from the collector's next round; it hangs from the switch or hub it is linked to on the map.
 
 export function OtherForm({
-  kind,
   place,
   initial,
 }: {
-  kind: "ap" | "other";
   place: AddPlace;
-  initial: { name: string; mgmtIp: string };
+  initial: { name: string; mgmtIp: string; icon: DeviceIcon | null };
 }) {
   const id = useId();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [values, setValues] = useState({ ...initial, icon: null as DeviceIcon | null });
+  const [values, setValues] = useState(initial);
   const set = (patch: Partial<typeof values>) => setValues((current) => ({ ...current, ...patch }));
 
   const add = useMutation(
@@ -88,15 +86,15 @@ export function OtherForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{kind === "ap" ? m.add_choice_ap() : m.add_choice_other()}</CardTitle>
-        <CardDescription>{kind === "ap" ? m.add_ap_intro() : m.add_other_intro()}</CardDescription>
+        <CardTitle>{m.add_choice_other()}</CardTitle>
+        <CardDescription>{m.add_other_intro()}</CardDescription>
       </CardHeader>
       <CardContent>
         <form
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            add.mutate({ kind, ...values, buildingId: place.buildingId });
+            add.mutate({ ...values, buildingId: place.buildingId });
           }}
         >
           <FieldGroup>
@@ -134,18 +132,16 @@ export function OtherForm({
                 />
               ),
             })}
-            {kind === "other" && (
-              <Field>
-                <FieldTitle id={`${id}-icon-label`}>{m.device_edit_field_icon()}</FieldTitle>
-                <DeviceIconPicker
-                  id={`${id}-icon`}
-                  aria-labelledby={`${id}-icon-label`}
-                  value={values.icon}
-                  disabled={add.isPending}
-                  onChange={(icon) => set({ icon })}
-                />
-              </Field>
-            )}
+            <Field>
+              <FieldTitle id={`${id}-icon-label`}>{m.device_edit_field_icon()}</FieldTitle>
+              <DeviceIconPicker
+                id={`${id}-icon`}
+                aria-labelledby={`${id}-icon-label`}
+                value={values.icon}
+                disabled={add.isPending}
+                onChange={(icon) => set({ icon })}
+              />
+            </Field>
 
             <PlaceNote place={place} />
 
