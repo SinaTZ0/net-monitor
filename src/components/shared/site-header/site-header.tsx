@@ -1,6 +1,6 @@
 import { Link, useMatches } from "@tanstack/react-router";
-import { LogOutIcon, UserIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { KeyRoundIcon, LogOutIcon, UserIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "#/components/primitive/button/button";
 import { buttonVariants } from "#/components/primitive/button/button.styles";
@@ -16,9 +16,11 @@ import {
 import { SidebarTrigger } from "#/components/primitive/sidebar/sidebar";
 import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
 import { LocaleSwitcher } from "#/components/shared/locale-switcher/locale-switcher";
+import { ChangePasswordSheet } from "#/components/shared/site-header/change-password-sheet";
 import { ThemeToggle } from "#/components/shared/theme-toggle/theme-toggle";
 import { useLocaleLinks } from "#/hooks/use-locale-links";
 import { useSignOut } from "#/hooks/use-sign-out";
+import { PASSWORD_CHANGE_ROLES } from "#/lib/auth-constants";
 import { cn } from "#/lib/utils";
 import type { Viewer } from "#/orpc/session/contract";
 import { m } from "#/paraglide/messages";
@@ -27,28 +29,42 @@ import { m } from "#/paraglide/messages";
 
 function AccountMenu({ viewer }: { viewer: Viewer }) {
   const signOut = useSignOut();
+  const [changingPassword, setChangingPassword] = useState(false);
+  const mayChangePassword = PASSWORD_CHANGE_ROLES.some((role) => role === viewer.role);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={m.nav_account()} />}>
-        <UserIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            <span className="block text-foreground">{viewer.name}</span>
-            <span dir="ltr" className="block text-start">
-              {viewer.email}
-            </span>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-          <LogOutIcon />
-          {m.nav_sign_out()}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={m.nav_account()} />}>
+          <UserIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-56">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              <span className="block text-foreground">{viewer.name}</span>
+              <span dir="ltr" className="block text-start">
+                {viewer.email}
+              </span>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          {mayChangePassword && (
+            <DropdownMenuItem onClick={() => setChangingPassword(true)}>
+              <KeyRoundIcon />
+              {m.password_menu()}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+            <LogOutIcon />
+            {m.nav_sign_out()}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {/* Beside the menu, not in it: the menu closes as the item is chosen, and would take the sheet with it. */}
+      {mayChangePassword && (
+        <ChangePasswordSheet open={changingPassword} email={viewer.email} onOpenChange={setChangingPassword} />
+      )}
+    </>
   );
 }
 

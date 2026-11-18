@@ -2602,5 +2602,44 @@
         "": "MAC آن تا حالا {count} بار عوض شده است."
       }
     }
-  ]
+  ],
+  "password_menu": "تغییر رمز عبور",
+  "password_title": "تغییر رمز عبور",
+  "password_description": "رمز عبور فعلی را وارد کنید، سپس رمز جدید را دو بار. دستگاه‌های دیگری که با این حساب وارد شده‌اند خارج می‌شوند.",
+  "password_current_label": "رمز عبور فعلی",
+  "password_new_label": "رمز عبور جدید",
+  "password_confirm_label": "تکرار رمز عبور جدید",
+  "password_new_hint": [
+    {
+      "declarations": ["input min", "local minText = min: number"],
+      "match": {
+        "": "دست‌کم {minText} نویسه."
+      }
+    }
+  ],
+  "password_submit": "تغییر رمز عبور",
+  "password_cancel": "انصراف",
+  "password_saved": "رمز عبور تغییر کرد. دستگاه‌های دیگر خارج شدند.",
+  "password_form_current_required": "رمز عبور فعلی را وارد کنید.",
+  "password_form_too_short": [
+    {
+      "declarations": ["input min", "local minText = min: number"],
+      "match": {
+        "": "رمز عبور جدید باید دست‌کم {minText} نویسه باشد."
+      }
+    }
+  ],
+  "password_form_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "رمز عبور جدید حداکثر می‌تواند {maxText} نویسه باشد."
+      }
+    }
+  ],
+  "password_form_mismatch": "دو رمز عبور جدید یکی نیستند.",
+  "password_form_same": "رمز عبور جدید با رمز فعلی یکی است.",
+  "password_error_current_wrong": "رمز عبور فعلی درست نیست.",
+  "password_error_forbidden": "این حساب نمی‌تواند رمز عبورش را تغییر دهد. از مدیر شبکه بخواهید.",
+  "password_error_signed_out": "از حساب خارج شده‌اید. دوباره وارد شوید و سپس رمز را تغییر دهید."
 }

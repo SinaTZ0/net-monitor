@@ -2602,5 +2602,44 @@
         "": "Its MAC has changed {count} times so far."
       }
     }
-  ]
+  ],
+  "password_menu": "Change password",
+  "password_title": "Change password",
+  "password_description": "Enter your current password, then the new one twice. Other devices signed in to this account are signed out.",
+  "password_current_label": "Current password",
+  "password_new_label": "New password",
+  "password_confirm_label": "New password again",
+  "password_new_hint": [
+    {
+      "declarations": ["input min", "local minText = min: number"],
+      "match": {
+        "": "At least {minText} characters."
+      }
+    }
+  ],
+  "password_submit": "Change password",
+  "password_cancel": "Cancel",
+  "password_saved": "Password changed. Other devices were signed out.",
+  "password_form_current_required": "Enter your current password.",
+  "password_form_too_short": [
+    {
+      "declarations": ["input min", "local minText = min: number"],
+      "match": {
+        "": "The new password needs at least {minText} characters."
+      }
+    }
+  ],
+  "password_form_too_long": [
+    {
+      "declarations": ["input max", "local maxText = max: number"],
+      "match": {
+        "": "The new password can be at most {maxText} characters."
+      }
+    }
+  ],
+  "password_form_mismatch": "The two new passwords don't match.",
+  "password_form_same": "The new password is the same as the current one.",
+  "password_error_current_wrong": "The current password is incorrect.",
+  "password_error_forbidden": "This account can't change its password. Ask the network admin.",
+  "password_error_signed_out": "You're signed out. Sign in again, then change the password."
 }

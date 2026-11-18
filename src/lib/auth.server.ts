@@ -1,12 +1,21 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 
 import { db } from "#/db/client.server";
 import * as schema from "#/db/schema";
 import { env } from "#/env.server";
-import { ACCOUNT_BLOCKED_CODE, NAME_MAX_LENGTH, NAME_REQUIRED_CODE, NAME_TOO_LONG_CODE } from "#/lib/auth-constants";
+import {
+  ACCOUNT_BLOCKED_CODE,
+  NAME_MAX_LENGTH,
+  NAME_REQUIRED_CODE,
+  NAME_TOO_LONG_CODE,
+  PASSWORD_CHANGE_FORBIDDEN_CODE,
+  PASSWORD_CHANGE_ROLES,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from "#/lib/auth-constants";
 import { createLogger } from "#/lib/logger.server";
 import { normalizePersianText } from "#/lib/persian-text";
 import { CLIENT_ADDRESS_HEADER } from "#/lib/rate-limit.server";
@@ -48,6 +57,9 @@ export const auth = betterAuth({
     disableSignUp: true,
     // No mail provider: accounts work as soon as an admin creates them.
     requireEmailVerification: false,
+    // Shared with the change-password form, which checks the same bounds before sending.
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    maxPasswordLength: PASSWORD_MAX_LENGTH,
   },
 
   user: {
@@ -89,6 +101,21 @@ export const auth = betterAuth({
           if (length > NAME_MAX_LENGTH) {
             throw new APIError("BAD_REQUEST", { code: NAME_TOO_LONG_CODE, message: "Name is too long." });
           }
+        }
+      }
+
+      /*------ Password Change ------*/
+      // Only the roles in `PASSWORD_CHANGE_ROLES` change their own password (admins, for now): a viewer account may be
+      // one login shared by several people, and one of them changing it would lock the rest out. Better-Auth itself
+      // still checks the session and the current password.
+      if (ctx.path === "/change-password") {
+        const session = await getSessionFromCtx(ctx);
+        const role: unknown = session?.user.role;
+        if (session && !PASSWORD_CHANGE_ROLES.some((allowed) => allowed === role)) {
+          throw new APIError("FORBIDDEN", {
+            code: PASSWORD_CHANGE_FORBIDDEN_CODE,
+            message: "This account can't change its password.",
+          });
         }
       }
 
