@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findTopologyDrift } from "#/orpc/topology/drift";
-import type { DriftDevice, DriftLink, DriftNeighbor } from "#/orpc/topology/drift";
+import type { DriftChannel, DriftDevice, DriftLink, DriftNeighbor } from "#/orpc/topology/drift";
 
 const device = (id: number, name: string, extra: Partial<DriftDevice> = {}): DriftDevice => ({
   id,
@@ -46,6 +46,7 @@ describe("findTopologyDrift", () => {
     const findings = findTopologyDrift({
       devices,
       links,
+      channels: [],
       neighbors: [
         cdp(2, "Gi0/24", "core.univ.local", "GigabitEthernet1/0/16"),
         cdp(1, "Gi1/0/16", "s_111", "GigabitEthernet0/24"),
@@ -70,6 +71,7 @@ describe("findTopologyDrift", () => {
     const findings = findTopologyDrift({
       devices,
       links,
+      channels: [],
       neighbors: [cdp(3, "Gi0/23", "core", "GigabitEthernet1/0/3"), cdp(1, "Gi1/0/4", "s_013", "GigabitEthernet0/24")],
     });
     expect(findings).toEqual([]);
@@ -79,6 +81,7 @@ describe("findTopologyDrift", () => {
     const findings = findTopologyDrift({
       devices,
       links,
+      channels: [],
       neighbors: [
         cdp(2, "Gi0/10", "SEP0023AB12CD34", "Port 1"),
         cdp(2, "Gi0/20", "s_412", "GigabitEthernet0/23"),
@@ -95,5 +98,62 @@ describe("findTopologyDrift", () => {
       // s_111 and the core both report CDP, and neither confirms their link.
       ["silent", null],
     ]);
+  });
+
+  /*------ Port-Channels ------*/
+  // s_212's uplink as found on the server: two cables in Po1 to the core's Po10, which the map had as one plain link
+  // with one end from each cable. Judged cable by cable, the two cards it gave never settled.
+  const crossed: DriftLink = { id: 35, aDeviceId: 2, aPort: "Gi0/23", bDeviceId: 1, bPort: "Te1/12", members: null };
+  const twoCables = [
+    cdp(1, "Te1/11", "s_111.4.2.2.4", "GigabitEthernet0/23"),
+    cdp(1, "Te1/12", "s_111.4.2.2.4", "GigabitEthernet0/24"),
+    cdp(2, "Gi0/23", "core", "TenGigabitEthernet1/11"),
+    cdp(2, "Gi0/24", "core", "TenGigabitEthernet1/12"),
+  ];
+  const inChannels: DriftChannel[] = [
+    { deviceId: 2, port: "Gi0/23", channel: "Po1" },
+    { deviceId: 2, port: "Gi0/24", channel: "Po1" },
+    { deviceId: 1, port: "Te1/11", channel: "Po10" },
+    { deviceId: 1, port: "Te1/12", channel: "Po10" },
+  ];
+
+  it("turns a link over a port-channel's cables into the bundle, in one finding", () => {
+    const findings = findTopologyDrift({ devices, links: [crossed], neighbors: twoCables, channels: inChannels });
+    expect(findings).toEqual([
+      expect.objectContaining({
+        kind: "bundle",
+        linkId: 35,
+        change: {
+          kind: "make_bundle",
+          linkId: 35,
+          aDeviceId: 2,
+          aPort: "Po1",
+          bDeviceId: 1,
+          bPort: "Po10",
+          members: { a: ["Gi0/23", "Gi0/24"], b: ["Te1/11", "Te1/12"] },
+          linkKind: "uplink",
+        },
+      }),
+    ]);
+  });
+
+  it("finds nothing once the link is that bundle", () => {
+    const bundle: DriftLink = {
+      ...crossed,
+      aPort: "Po1",
+      bPort: "Po10",
+      members: { a: ["Gi0/23", "Gi0/24"], b: ["Te1/11", "Te1/12"] },
+    };
+    expect(findTopologyDrift({ devices, links: [bundle], neighbors: twoCables, channels: inChannels })).toEqual([]);
+  });
+
+  it("offers nothing to accept when one end's cables aren't in one channel", () => {
+    const findings = findTopologyDrift({
+      devices,
+      links: [crossed],
+      neighbors: twoCables,
+      channels: inChannels.filter((row) => row.deviceId === 2),
+    });
+    expect(findings.map((finding) => [finding.kind, finding.change])).toEqual([["bundle", null]]);
   });
 });

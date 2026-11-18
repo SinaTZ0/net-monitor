@@ -45,6 +45,7 @@ const KIND: Record<TopologyFinding["kind"], { icon: LucideIcon; title: () => str
   missing_link: { icon: CableIcon, title: m.topology_kind_missing_link },
   unknown: { icon: HelpCircleIcon, title: m.topology_kind_unknown },
   silent: { icon: UnplugIcon, title: m.topology_kind_silent },
+  bundle: { icon: CableIcon, title: m.topology_kind_bundle },
 };
 
 /** One sentence on what CDP says and what the database says: the summary an ignored one is listed by. */
@@ -72,12 +73,22 @@ function describe(finding: TopologyFinding): string {
       });
     case "silent":
       return m.topology_describe_silent({ device, peer: finding.peer?.name ?? "?" });
+    case "bundle":
+      return m.topology_describe_bundle({
+        device: finding.device.name,
+        peer: finding.peer?.name ?? "?",
+        count: formatNumber(finding.bundle?.cables.length ?? 0),
+      });
   }
 }
 
 function acceptLabel(finding: TopologyFinding): string | null {
   if (finding.change?.kind === "move_port") return m.topology_accept_port({ port: finding.change.to });
   if (finding.change?.kind === "add_link") return m.topology_accept_link();
+  if (finding.change?.kind === "make_bundle") {
+    // A left-to-right isolate: in a Persian sentence `Po1 ↔ Po11` would otherwise read in the other order.
+    return m.topology_accept_bundle({ channels: `⁦${finding.change.aPort} ↔ ${finding.change.bPort}⁩` });
+  }
   return null;
 }
 

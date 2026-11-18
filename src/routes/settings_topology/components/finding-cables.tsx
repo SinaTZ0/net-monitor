@@ -110,6 +110,11 @@ function NoCable({ children }: { children: ReactNode }) {
   return <p className="rounded-md border border-dashed px-3 py-2 text-body-sm text-muted-foreground">{children}</p>;
 }
 
+/** Several cables, one under the other: a port-channel's members. */
+function Cables({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-2">{children}</div>;
+}
+
 /*------ The Two Rows ------*/
 function rows(finding: TopologyFinding): { cdp: ReactNode; map: ReactNode } {
   const device: End = { name: finding.device.name, deviceId: finding.device.id, port: finding.localPort };
@@ -169,6 +174,43 @@ function rows(finding: TopologyFinding): { cdp: ReactNode; map: ReactNode } {
       return {
         cdp: <NoCable>{m.topology_cdp_silent()}</NoCable>,
         map: <Cable wire="map" a={{ ...device, port: null }} b={{ ...(peer ?? { name: "?" }), port: null }} />,
+      };
+    }
+    case "bundle": {
+      // CDP's cables, each end under its port-channel's name when SNMP gives one; over the links the map has now.
+      const change = finding.change?.kind === "make_bundle" ? finding.change : null;
+      const theirs = { name: finding.peer?.name ?? "?", deviceId: finding.peer?.id };
+      const mine = { name: finding.device.name, deviceId: finding.device.id };
+      const links = finding.bundle?.links ?? [];
+      return {
+        cdp: (
+          <Cables>
+            {finding.bundle?.cables.map((cable) => (
+              <Cable
+                key={`${cable.local}|${cable.remote}`}
+                wire="cdp"
+                a={{ ...mine, port: cable.local, marked: "now", detail: change?.aPort }}
+                b={{ ...theirs, port: cable.remote, marked: "now", detail: change?.bPort }}
+              />
+            ))}
+            {!change && <p className="text-caption text-muted-foreground">{m.topology_bundle_no_channel()}</p>}
+          </Cables>
+        ),
+        map:
+          links.length === 0 ? (
+            <NoCable>{m.topology_map_no_link()}</NoCable>
+          ) : (
+            <Cables>
+              {links.map((link) => (
+                <Cable
+                  key={`${link.local}|${link.remote}`}
+                  wire="map"
+                  a={{ ...mine, port: link.local, marked: "was" }}
+                  b={{ ...theirs, port: link.remote, marked: "was" }}
+                />
+              ))}
+            </Cables>
+          ),
       };
     }
   }

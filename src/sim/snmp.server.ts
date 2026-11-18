@@ -265,6 +265,23 @@ function startAgent({
   });
   mib.addTableRow("entPhysicalTable", [1, sw.device.model ?? ""]);
 
+  /*------ Port-Channel Membership ------*/
+  // Every port has a row, 0 for one in no channel, as a 2960's PAgP table does.
+  mib.registerProvider({
+    name: "pagpEtherChannelTable",
+    type: snmp.MibProviderType.Table,
+    oid: OID.pagpGroupIfIndex.split(".").slice(0, -1).join("."),
+    maxAccess: NA,
+    tableColumns: [
+      { number: 1, name: "pagpIfIndex", type: snmp.ObjectType.Integer, maxAccess: NA },
+      { number: 8, name: "pagpGroupIfIndex", type: snmp.ObjectType.Integer, maxAccess: RO },
+    ],
+    tableIndex: [{ columnName: "pagpIfIndex" }],
+  });
+  for (const port of sw.ports) {
+    if (!port.name.startsWith("Po")) mib.addTableRow("pagpEtherChannelTable", [port.ifIndex, port.channelIfIndex ?? 0]);
+  }
+
   /*------ CDP ------*/
   mib.registerProvider({
     name: "cdpCacheTable",

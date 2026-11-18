@@ -66,6 +66,19 @@ async function eachLimited<T>(items: T[], limit: number, task: (item: T) => Prom
   );
 }
 
+/**
+ * Each physical port's Port-channel ifIndex, by the port's ifIndex: the PAgP column, or the LAG one when a switch
+ * doesn't serve that. Never fails discovery: a switch that answers neither has no channels as far as the app knows.
+ */
+async function readChannelGroups(session: SnmpSession): Promise<Map<string, SnmpValue>> {
+  try {
+    const pagp = await session.walk(OID.pagpGroupIfIndex);
+    return pagp.size > 0 ? pagp : await session.walk(OID.dot3adAggPortAttachedAggID);
+  } catch {
+    return new Map();
+  }
+}
+
 /** `Cisco IOS Software, C2960 Software (...), Version 15.0(2)SE2, RELEASE SOFTWARE (fc1)` → `15.0(2)SE2`. */
 export function iosVersion(sysDescr: string): string | null {
   return /Version ([^,\s]+)/.exec(sysDescr)?.[1] ?? null;
@@ -133,11 +146,12 @@ export function createSnmpPoller({
   /*------ Discovery ------*/
   async function discover(entry: PolledDevice, session: SnmpSession): Promise<void> {
     const system = await session.get([OID.sysDescr, OID.sysUpTime, OID.entPhysicalModelName]);
-    const [names, aliases, speeds, statuses] = await Promise.all([
+    const [names, aliases, speeds, statuses, groups] = await Promise.all([
       session.walk(OID.ifName),
       session.walk(OID.ifAlias),
       session.walk(OID.ifHighSpeed),
       session.walk(OID.ifOperStatus),
+      readChannelGroups(session),
     ]);
 
     const now = new Date();
@@ -146,6 +160,7 @@ export function createSnmpPoller({
       if (!ifName) return [];
       const status = asNumber(statuses.get(index));
       const operStatus = status === null ? null : (OPER_STATUS[status] ?? String(status));
+      const group = asNumber(groups.get(index));
       return [
         {
           deviceId: entry.id,
@@ -155,6 +170,8 @@ export function createSnmpPoller({
           speedMbps: asNumber(speeds.get(index)),
           operStatus,
           lastUpAt: operStatus === "up" ? now : null,
+          // 0 or the port's own ifIndex: not in a channel.
+          channel: group && group !== Number(index) ? (asText(names.get(String(group))) ?? null) : null,
           lastSeenAt: now,
         },
       ];
@@ -185,6 +202,7 @@ export function createSnmpPoller({
             operStatus: sql`excluded.oper_status`,
             // A port that isn't up now keeps the time it last was.
             lastUpAt: sql`coalesce(excluded.last_up_at, ${networkInterface.lastUpAt})`,
+            channel: sql`excluded.channel`,
             lastSeenAt: sql`excluded.last_seen_at`,
           },
         })

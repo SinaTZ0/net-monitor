@@ -9,6 +9,7 @@ import { findTopologyDrift } from "#/orpc/topology/drift";
 import type { NetworkTreeView, TopologyDrift } from "#/orpc/topology/contract";
 import {
   deleteIgnore,
+  findChannels,
   findCurrentNeighbors,
   findDriftDevices,
   findDriftLinks,
@@ -20,6 +21,7 @@ import {
   insertLink,
   lockNetworkTree,
   moveParent,
+  updateLinkEnds,
   updateLinkPort,
 } from "#/orpc/topology/repository";
 import { buildNetworkTree } from "#/orpc/topology/tree";
@@ -27,12 +29,13 @@ import type { TreeChange } from "#/orpc/topology/tree";
 
 /*===== Read =====*/
 async function currentFindings({ db, now }: { db: Database; now: Date }) {
-  const [devices, links, neighbors] = await Promise.all([
+  const [devices, links, neighbors, channels] = await Promise.all([
     findDriftDevices({ db }),
     findDriftLinks({ db }),
     findCurrentNeighbors({ db, now }),
+    findChannels({ db }),
   ]);
-  return findTopologyDrift({ devices, links, neighbors });
+  return findTopologyDrift({ devices, links, neighbors, channels });
 }
 
 /** The differences between CDP and the links, without the ignored ones, which are listed apart. */
@@ -66,9 +69,27 @@ export async function acceptTopologyChange({ db, key }: { db: Database; key: str
   try {
     if (change.kind === "move_port") {
       await updateLinkPort({ db, linkId: change.linkId, side: change.side, port: change.to });
+    } else if (change.kind === "make_bundle" && change.linkId !== null) {
+      await updateLinkEnds({
+        db,
+        linkId: change.linkId,
+        aPort: change.aPort,
+        bPort: change.bPort,
+        members: change.members,
+      });
     } else {
-      const { linkKind, ...ends } = change;
-      await insertLink({ db, values: { ...ends, kind: linkKind } });
+      // A new link: one cable (`add_link`), or a port-channel no link joins yet (`make_bundle`).
+      await insertLink({
+        db,
+        values: {
+          aDeviceId: change.aDeviceId,
+          aPort: change.aPort,
+          bDeviceId: change.bDeviceId,
+          bPort: change.bPort,
+          kind: change.linkKind,
+          ...(change.kind === "make_bundle" && { members: change.members }),
+        },
+      });
     }
   } catch (error) {
     if (isUniqueViolation(error)) return { kind: "conflict" };
@@ -108,15 +129,16 @@ export function restoreTopologyFinding({ db, key }: { db: Database; key: string 
  * @returns The links it added.
  */
 export async function addLinksFromCdp({ db, now = new Date() }: { db: Database; now?: Date }): Promise<AutoLink[]> {
-  const [devices, links, neighbors, ignored] = await Promise.all([
+  const [devices, links, neighbors, channels, ignored] = await Promise.all([
     findDriftDevices({ db }),
     findDriftLinks({ db }),
     findCurrentNeighbors({ db, now }),
+    findChannels({ db }),
     findIgnored({ db }),
   ]);
   const ignoredKeys = new Set(ignored.map((row) => row.key));
   const added: AutoLink[] = [];
-  for (const entry of findAutoLinks({ devices, links, neighbors, ignoredKeys })) {
+  for (const entry of findAutoLinks({ devices, links, neighbors, channels, ignoredKeys })) {
     const { linkKind, ...ends } = entry;
     try {
       await insertLink({ db, values: { ...ends, kind: linkKind } });

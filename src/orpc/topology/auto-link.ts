@@ -1,13 +1,15 @@
 import { cdpHostname, shortPortName } from "#/lib/port-names";
-import type { DriftDevice, DriftLink, DriftNeighbor } from "#/orpc/topology/drift";
+import { bundleOf, channelLookup, comparePorts } from "#/orpc/topology/drift";
+import type { DriftChannel, DriftDevice, DriftLink, DriftNeighbor } from "#/orpc/topology/drift";
 
 /*===== Links From CDP =====*/
 // Pure: the links the collector adds by itself after reading CDP, without an admin accepting them on
 // `/settings/topology` (PLAN.md 3.9). Only the safe case: two switches (or a switch and a core) that both see each other
 // over CDP, on the same pair of ports, with no link between them yet and neither port taken by another link. And only
 // within a building, or up to a core or the switch's upstream device, which may be in another one. Everything else
-// stays a finding for an admin: one-sided entries (stale, or a box that doesn't poll), a pair seen on several ports (a
-// port-channel, whose `Po` name CDP doesn't give), a port that moved, or a pair whose `missing` finding was ignored.
+// stays a finding for an admin: one-sided entries (stale, or a box that doesn't poll), a pair seen on several ports
+// that SNMP doesn't put in one Port-channel on each end, a port that moved, or a pair whose `missing` finding was
+// ignored. Several cables that are one port-channel on both ends become one bundle link, named by the channels.
 
 export type AutoLinkDevice = DriftDevice & { buildingId: number | null };
 
@@ -18,6 +20,8 @@ export type AutoLink = {
   bDeviceId: number;
   bPort: string;
   linkKind: "uplink" | "chain";
+  /** A port-channel's cables, in cable order (`a[i]` and `b[i]` are one cable); absent for one cable. */
+  members?: { a: string[]; b: string[] };
 };
 
 const isSwitch = (device: AutoLinkDevice) => device.kind === "switch" || device.kind === "core";
@@ -28,18 +32,22 @@ export function findAutoLinks({
   devices,
   links,
   neighbors,
+  channels,
   ignoredKeys,
 }: {
   devices: AutoLinkDevice[];
   links: DriftLink[];
   /** The current CDP entries (seen in the last hours). */
   neighbors: DriftNeighbor[];
+  /** The ports in a Port-channel: what makes several cables one bundle. */
+  channels: DriftChannel[];
   /** The drift findings an admin ignored: a `missing:<id>:<id>` among them keeps that pair unlinked. */
   ignoredKeys: ReadonlySet<string>;
 }): AutoLink[] {
   const byId = new Map(devices.map((device) => [device.id, device]));
   const byName = new Map(devices.map((device) => [device.name.toLowerCase(), device]));
   const byIp = new Map(devices.map((device) => [device.mgmtIp, device]));
+  const channelOf = channelLookup(channels);
 
   /*------ What Is Taken ------*/
   const usedPorts = new Set<string>();
@@ -93,14 +101,26 @@ export function findAutoLinks({
   for (const [key, sides] of seen) {
     if (linked.has(key) || ignoredKeys.has(`missing:${key}`)) continue;
     const agreed = [...sides.low].filter((pair) => sides.high.has(pair));
-    // None: one-sided. Several: a port-channel's members, which need its `Po` name.
-    if (agreed.length !== 1 || sides.low.size !== 1 || sides.high.size !== 1) continue;
+    // Every cable reported by both ends, and no other: anything one-sided may be stale.
+    if (agreed.length === 0 || sides.low.size !== agreed.length || sides.high.size !== agreed.length) continue;
 
     const [lowId, highId] = key.split(":").map(Number);
-    const [lowPort, highPort] = agreed[0].split("|");
     const low = byId.get(lowId)!;
     const high = byId.get(highId)!;
-    if (usedPorts.has(`${low.id}|${lowPort}`) || usedPorts.has(`${high.id}|${highPort}`)) continue;
+    const cables = agreed
+      .map((pair) => {
+        const [one, other] = pair.split("|");
+        return { one, other };
+      })
+      .toSorted((first, second) => comparePorts(first.one, second.one));
+    // Several cables: one port-channel on each end, or nothing to add.
+    const bundle = cables.length > 1 ? bundleOf({ cables, oneId: low.id, otherId: high.id, channelOf }) : null;
+    if (cables.length > 1 && !bundle) continue;
+    const [lowPort, highPort] = bundle ? [bundle.one, bundle.other] : [cables[0].one, cables[0].other];
+    const lowPorts = [lowPort, ...(bundle ? cables.map((cable) => cable.one) : [])];
+    const highPorts = [highPort, ...(bundle ? cables.map((cable) => cable.other) : [])];
+    if (lowPorts.some((port) => usedPorts.has(`${low.id}|${port}`))) continue;
+    if (highPorts.some((port) => usedPorts.has(`${high.id}|${port}`))) continue;
     if (low.kind === "core" && high.kind === "core") continue;
 
     const related =
@@ -120,13 +140,19 @@ export function findAutoLinks({
         (far(low) > far(high) || (far(low) === far(high) && low.name.localeCompare(high.name) > 0)));
     const [a, aPort, b, bPort] = lowIsA ? [low, lowPort, high, highPort] : [high, highPort, low, lowPort];
     // A port that sees two neighbours (a hub between them) is linked once.
-    usedPorts.add(`${low.id}|${lowPort}`).add(`${high.id}|${highPort}`);
+    for (const port of lowPorts) usedPorts.add(`${low.id}|${port}`);
+    for (const port of highPorts) usedPorts.add(`${high.id}|${port}`);
+    const lowMembers = cables.map((cable) => cable.one);
+    const highMembers = cables.map((cable) => cable.other);
     result.push({
       aDeviceId: a.id,
       aPort,
       bDeviceId: b.id,
       bPort,
       linkKind: b.kind === "core" ? "uplink" : "chain",
+      ...(bundle && {
+        members: lowIsA ? { a: lowMembers, b: highMembers } : { a: highMembers, b: lowMembers },
+      }),
     });
   }
   return result;

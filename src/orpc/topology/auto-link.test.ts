@@ -39,6 +39,7 @@ describe("findAutoLinks", () => {
       devices,
       links,
       ignoredKeys: new Set(),
+      channels: [],
       neighbors: [cdp(2, "Gi0/22", "s_213", "GigabitEthernet0/24"), cdp(3, "Gi0/24", "s_212", "GigabitEthernet0/22")],
     });
     expect(added).toEqual([{ aDeviceId: 3, aPort: "Gi0/24", bDeviceId: 2, bPort: "Gi0/22", linkKind: "chain" }]);
@@ -49,6 +50,7 @@ describe("findAutoLinks", () => {
       devices,
       links,
       ignoredKeys: new Set(),
+      channels: [],
       neighbors: [
         cdp(3, "Gi0/23", "core.univ.local", "GigabitEthernet1/0/9"),
         cdp(1, "Gi1/0/9", "s_213", "GigabitEthernet0/23"),
@@ -64,6 +66,7 @@ describe("findAutoLinks", () => {
       devices: [...devices, device(5, "s_214"), device(6, "s_215")],
       links,
       ignoredKeys: new Set(["missing:5:6"]),
+      channels: [],
       neighbors: [
         // One-sided: s_213 doesn't report s_212.
         cdp(2, "Gi0/21", "s_213", "GigabitEthernet0/24"),
@@ -81,5 +84,35 @@ describe("findAutoLinks", () => {
       ],
     });
     expect(added).toEqual([]);
+  });
+
+  it("adds a port-channel both ends report as one bundle link, named by its channels", () => {
+    const added = findAutoLinks({
+      devices,
+      links,
+      ignoredKeys: new Set(),
+      channels: [
+        { deviceId: 3, port: "Gi0/23", channel: "Po1" },
+        { deviceId: 3, port: "Gi0/24", channel: "Po1" },
+        { deviceId: 1, port: "Te1/11", channel: "Po10" },
+        { deviceId: 1, port: "Te1/12", channel: "Po10" },
+      ],
+      neighbors: [
+        cdp(3, "Gi0/23", "core", "TenGigabitEthernet1/11"),
+        cdp(3, "Gi0/24", "core", "TenGigabitEthernet1/12"),
+        cdp(1, "Te1/11", "s_213", "GigabitEthernet0/23"),
+        cdp(1, "Te1/12", "s_213", "GigabitEthernet0/24"),
+      ],
+    });
+    expect(added).toEqual([
+      {
+        aDeviceId: 3,
+        aPort: "Po1",
+        bDeviceId: 1,
+        bPort: "Po10",
+        linkKind: "uplink",
+        members: { a: ["Gi0/23", "Gi0/24"], b: ["Te1/11", "Te1/12"] },
+      },
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, max, sql } from "drizzle-orm";
 
 import type { Database } from "#/db/client.server";
 import { building, cdpNeighbor, device, deviceStatus, link, networkInterface, topologyIgnore } from "#/db/schema";
@@ -34,6 +34,18 @@ export function findDriftLinks({ db }: { db: Database }) {
     })
     .from(link)
     .orderBy(link.id);
+}
+
+/** The ports SNMP put in a Port-channel at the last discovery. */
+export function findChannels({ db }: { db: Database }) {
+  return db
+    .select({
+      deviceId: networkInterface.deviceId,
+      port: networkInterface.ifName,
+      channel: sql<string>`${networkInterface.channel}`,
+    })
+    .from(networkInterface)
+    .where(isNotNull(networkInterface.channel));
 }
 
 export function findCurrentNeighbors({ db, now }: { db: Database; now: Date }) {
@@ -98,12 +110,37 @@ export async function updateLinkPort({
     .where(eq(link.id, linkId));
 }
 
+/** Turns a link into a port-channel: both ends' ports become the channels, with their members. */
+export async function updateLinkEnds({
+  db,
+  linkId,
+  aPort,
+  bPort,
+  members,
+}: {
+  db: Database;
+  linkId: number;
+  aPort: string;
+  bPort: string;
+  members: { a: string[]; b: string[] };
+}): Promise<void> {
+  await db.update(link).set({ aPort, bPort, members }).where(eq(link.id, linkId));
+}
+
 export async function insertLink({
   db,
   values,
 }: {
   db: Database;
-  values: { aDeviceId: number; aPort: string; bDeviceId: number; bPort: string; kind: string };
+  values: {
+    aDeviceId: number;
+    aPort: string;
+    bDeviceId: number;
+    bPort: string;
+    kind: string;
+    /** A port-channel's members; absent for one cable. */
+    members?: { a: string[]; b: string[] };
+  };
 }): Promise<void> {
   await db.insert(link).values({ ...values, measureSide: "a" });
 }

@@ -228,6 +228,11 @@ export const networkInterface = pgTable(
      * went down (purple on the map, "down since" this); one with none was never connected.
      */
     lastUpAt: timestamptz("last_up_at"),
+    /**
+     * The Port-channel this port is bundled in (`Po1`), as SNMP reports it at discovery; null when it isn't in one, or
+     * the switch doesn't say. How the topology check tells a port-channel's cables from separate ones (PLAN.md 3.9).
+     */
+    channel: text("channel"),
     lastSeenAt: timestamptz("last_seen_at").notNull().defaultNow(),
   },
   (table) => [

@@ -61,6 +61,8 @@ export type SimPort = {
   errorRate: number;
   /** Output errors per second: some of those also have a duplex mismatch (late collisions on the way out). */
   outErrorRate: number;
+  /** A port-channel member's channel (`pagpGroupIfIndex`); absent for a port in none. */
+  channelIfIndex?: number;
 };
 
 export type SimCdpNeighbor = {
@@ -437,6 +439,7 @@ export function buildSimNetwork({ devices, links }: { devices: ModelDevice[]; li
           byName.get(end.port) ??
           addPort(end.port, { alias, speedMbps: 0, traffic: null, peerDeviceId: null, ...NO_ERRORS });
         channel.speedMbps = end.members.reduce((sum, member) => sum + speedOf(member), 0);
+        for (const member of physical) byName.get(member)!.channelIfIndex = channel.ifIndex;
         channel.peerDeviceId = peer?.id ?? null;
         channel.traffic = portTraffic ? { ...portTraffic, share: 1 } : null;
       }

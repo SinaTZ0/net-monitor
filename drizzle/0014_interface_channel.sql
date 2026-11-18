@@ -1,0 +1,1 @@
+ALTER TABLE "interface" ADD COLUMN "channel" text;

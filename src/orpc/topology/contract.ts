@@ -27,11 +27,21 @@ const changeSchema = z.discriminatedUnion("kind", [
     bPort: z.string(),
     linkKind: z.enum(["uplink", "chain", "ap"]),
   }),
+  z.object({
+    kind: z.literal("make_bundle"),
+    linkId: z.int().nullable(),
+    aDeviceId: z.int(),
+    aPort: z.string(),
+    bDeviceId: z.int(),
+    bPort: z.string(),
+    members: z.object({ a: z.array(z.string()), b: z.array(z.string()) }),
+    linkKind: z.enum(["uplink", "chain", "ap"]),
+  }),
 ]);
 
 const findingSchema = z.object({
   key: z.string(),
-  kind: z.enum(["port", "missing_link", "unknown", "silent"]),
+  kind: z.enum(["port", "missing_link", "unknown", "silent", "bundle"]),
   device: refSchema,
   localPort: z.string().nullable(),
   neighbor: z
@@ -44,6 +54,13 @@ const findingSchema = z.object({
     .nullable(),
   peer: refSchema.nullable(),
   linkId: z.int().nullable(),
+  /** For `bundle`: the port-channel's cables and the map's links between the two, `device`'s port first. */
+  bundle: z
+    .object({
+      cables: z.array(z.object({ local: z.string(), remote: z.string() })),
+      links: z.array(z.object({ local: z.string(), remote: z.string() })),
+    })
+    .nullable(),
   change: changeSchema.nullable(),
 });
 

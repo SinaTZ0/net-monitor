@@ -40,6 +40,14 @@ export const OID = {
   /** The neighbour's port in long form: `GigabitEthernet0/23`. */
   cdpCacheDevicePort: "1.3.6.1.4.1.9.9.23.1.2.1.1.7",
   cdpCachePlatform: "1.3.6.1.4.1.9.9.23.1.2.1.1.8",
+
+  /*------ Port-Channel Membership ------*/
+  // Both are indexed by a physical port's ifIndex and give the ifIndex of the Port-channel it is bundled in (0, or the
+  // port's own ifIndex, when it isn't). IOS fills the PAgP one for LACP channels too; the LAG one is the fallback.
+  /** CISCO-PAGP-MIB `pagpGroupIfIndex`. */
+  pagpGroupIfIndex: "1.3.6.1.4.1.9.9.98.1.1.1.1.8",
+  /** IEEE8023-LAG-MIB `dot3adAggPortAttachedAggID` (LACP only). */
+  dot3adAggPortAttachedAggID: "1.2.840.10006.300.43.1.2.1.1.13",
 } as const;
 
 /** `ifOperStatus` values (RFC 2863), by number. */
