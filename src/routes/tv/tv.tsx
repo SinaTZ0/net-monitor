@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ClientOnly, createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, redirect, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { WifiOffIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -9,7 +9,6 @@ import { Alert, AlertTitle } from "#/components/primitive/alert/alert";
 import { BuildingMap } from "#/components/shared/building-map/building-map";
 import { LastUpdated, StaleBanner } from "#/components/shared/collector-status/collector-status";
 import { DeviceStateIcon } from "#/components/shared/device-state/device-state";
-import { PageMessage } from "#/components/shared/page-message/page-message";
 import { StatusWall } from "#/components/shared/status-wall/status-wall";
 import { buildWall, isBroken } from "#/components/shared/status-wall/status-wall-model";
 import { BrandMark } from "#/components/shared/brand-mark/brand-mark";
@@ -23,8 +22,9 @@ import { m } from "#/paraglide/messages";
 import { CommandCenter } from "#/routes/tv/components/command-center";
 
 /*===== Route =====*/
-// The wall screen (PLAN.md 3.7): every building, dark, full screen, no chrome, signed in by the read-only key in its
-// link (`TV_TOKEN`) instead of an account. It opens on the command center (`live`): the whole network as one living
+// The wall screen (PLAN.md 3.7): every building, dark, full screen, no chrome. Outside the site's layout, for the
+// screen's own look, but behind the same sign-in as every page: a signed-out screen is sent to sign in and back. It
+// opens on the command center (`live`): the whole network as one living
 // drawing, with its health, traffic, problems and latest events around it. `?view=compact` shows the map's compact
 // view instead, every device a cell and problems first; `?view=map` the diagrams. With either of those,
 // `?rotate=<seconds>` shows one building at a time, in turn.
@@ -35,56 +35,51 @@ type TvViewName = (typeof TV_VIEWS)[number];
 const tvSearchDefaults = { view: "live", rotate: 0 } as const;
 
 const tvSearchSchema = z.object({
-  token: z.string().max(200).optional().catch(undefined),
   view: z.enum(TV_VIEWS).default(tvSearchDefaults.view).catch(tvSearchDefaults.view),
   rotate: z.number().int().min(0).max(3600).default(tvSearchDefaults.rotate).catch(tvSearchDefaults.rotate),
 });
 
-const tvViewQuery = (token: string) =>
-  orpc.tv.view.queryOptions({ input: { token }, refetchInterval: LIVE_REFETCH_MS, staleTime: LIVE_REFETCH_MS / 2 });
+const tvViewQuery = () =>
+  orpc.tv.view.queryOptions({ refetchInterval: LIVE_REFETCH_MS, staleTime: LIVE_REFETCH_MS / 2 });
 
 export const Route = createFileRoute("/tv")({
   validateSearch: tvSearchSchema,
   search: { middlewares: [stripSearchParams(tvSearchDefaults)] },
-  loaderDeps: ({ search: { token } }) => ({ token }),
-  loader: async ({ context, deps: { token } }) => {
-    if (!token) return { access: "missing" as const };
-    try {
-      await context.queryClient.ensureQueryData(tvViewQuery(token));
-      return { access: "granted" as const };
-    } catch (error) {
-      if (error instanceof ORPCError && error.code === "UNAUTHORIZED") return { access: "denied" as const };
-      throw error;
-    }
+  // The app layout's guard, as `/tv` sits outside it. It only shapes navigation: `tv.view` checks the session again.
+  beforeLoad: async ({ context, location }) => {
+    const viewer = await context.queryClient.ensureQueryData(orpc.session.viewer.queryOptions());
+    if (!viewer) throw redirect({ to: "/auth", search: { redirectTo: location.href } });
   },
+  loader: ({ context }) => context.queryClient.ensureQueryData(tvViewQuery()),
   head: (args) => pageMeta({ args, title: m.tv_title(), index: false }),
   component: TvPage,
 });
 
 /*===== TV Page =====*/
 function TvPage() {
-  const { access } = Route.useLoaderData();
-  const { token, view, rotate } = Route.useSearch();
+  const { view, rotate } = Route.useSearch();
 
   return (
     // `dark` here, whatever the viewer's theme: a wall screen is dark (PLAN.md 3.7).
     <main className="dark fixed inset-0 flex flex-col bg-background text-foreground">
-      {access === "granted" && token ? (
-        <TvScreen token={token} view={view} rotate={rotate} />
-      ) : (
-        <PageMessage
-          title={access === "missing" ? m.tv_missing_title() : m.tv_denied_title()}
-          details={access === "missing" ? m.tv_missing_details() : m.tv_denied_details()}
-        />
-      )}
+      <TvScreen view={view} rotate={rotate} />
     </main>
   );
 }
 
-function TvScreen({ token, view, rotate }: { token: string; view: TvViewName; rotate: number }) {
+function TvScreen({ view, rotate }: { view: TvViewName; rotate: number }) {
   // Not the loader's snapshot: the query keeps polling, and the screen follows it. A failed poll keeps the last data.
-  const { data, dataUpdatedAt, isError } = useSuspenseQuery(tvViewQuery(token));
+  const { data, dataUpdatedAt, isError, error } = useSuspenseQuery(tvViewQuery());
   const count = data.buildings.length;
+
+  /*------ Signed Out ------*/
+  // The session ended while the screen ran (it expired, or the account was blocked): sign in again and come back,
+  // rather than show old data under an "offline" notice forever.
+  const navigate = useNavigate();
+  const signedOut = error instanceof ORPCError && error.code === "UNAUTHORIZED";
+  useEffect(() => {
+    if (signedOut) void navigate({ to: "/auth", search: { redirectTo: window.location.href } });
+  }, [signedOut, navigate]);
 
   /*------ Rotation ------*/
   const [shown, setShown] = useState(0);

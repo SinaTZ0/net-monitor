@@ -3,8 +3,9 @@ import { z } from "zod";
 
 import { EVENT_TYPES } from "#/lib/network-constants";
 import { collectorStatusSchema } from "#/orpc/collector/contract";
-import { commonErrors, errorDataSchema } from "#/orpc/errors";
+import { commonErrors } from "#/orpc/errors";
 import { mapSnapshotSchema } from "#/orpc/map/contract";
+import { authErrors } from "#/orpc/middleware/auth/auth.errors";
 
 /*===== Schemas =====*/
 /**
@@ -42,18 +43,9 @@ const tvViewSchema = z.object({
 
 export type TvView = z.infer<typeof tvViewSchema>;
 
-/*===== Errors =====*/
-// Not `authErrors`: the screen has no account to sign in with, only a link that is wrong or was revoked.
-const tvErrors = {
-  UNAUTHORIZED: { message: "Wrong or revoked TV link.", data: errorDataSchema },
-};
-
 /*===== Procedures =====*/
-// Public, but only with the token from `TV_TOKEN`: the read-only key a wall screen keeps in its URL (PLAN.md 3.7, 8).
-export const tvViewContract = oc
-  .errors({ ...commonErrors, ...tvErrors })
-  .input(z.strictObject({ token: z.string().max(200) }))
-  .output(tvViewSchema);
+// Any signed-in user: the wall screen is a page of the app like the map (PLAN.md 3.7).
+export const tvViewContract = oc.errors({ ...commonErrors, ...authErrors }).output(tvViewSchema);
 
 export const tvContract = {
   view: tvViewContract,

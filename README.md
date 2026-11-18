@@ -196,9 +196,9 @@ Admins also get `/settings/topology`: where the switches' CDP neighbours disagre
 port, a connection the map lacks, a neighbour nobody listed, a link CDP doesn't confirm). Accept a difference to change
 the map, or ignore it.
 
-`/tv?token=<TV_TOKEN>` shows every building's map on a wall screen without signing in, read-only; add `&rotate=30` to
-show one building at a time, 30 s each. It is off while `TV_TOKEN` is empty, and changing the token revokes every link
-handed out (`openssl rand -hex 24` makes one).
+`/tv` is the wall screen: the whole network live, full screen and dark, for any signed-in account (sign the screen in
+once with a `viewer` account). `?view=compact` shows the status wall, `?view=map` the diagrams; add `&rotate=30` to
+either to show one building at a time, 30 s each.
 
 ## Layout
 

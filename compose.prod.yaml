@@ -84,7 +84,6 @@ services:
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/app
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       BETTER_AUTH_URL: ${SITE_SCHEME:-https}://${DOMAIN}
-      TV_TOKEN: ${TV_TOKEN:-}
       # Encrypts the notification channels' settings in the database (PLAN.md 3.6).
       NOTIFY_SECRET_KEY: ${NOTIFY_SECRET_KEY:?set NOTIFY_SECRET_KEY in .env}
       # The config archive's switch account (PLAN.md 3.5): the app's `config.fetch` job reads each switch over SSH.

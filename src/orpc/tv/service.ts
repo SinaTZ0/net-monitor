@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 import type { Database } from "#/db/client.server";
 import { EVENT_TYPES } from "#/lib/network-constants";
 import type { EventType, LinkSide } from "#/lib/network-constants";
@@ -8,18 +6,6 @@ import { readCollectorStatus } from "#/orpc/collector/service";
 import { readAllMapSnapshots } from "#/orpc/map/service";
 import type { Throughput, TvEvent, TvView } from "#/orpc/tv/contract";
 import { findCoreThroughput, findLastOutageAt, findRecentEvents } from "#/orpc/tv/repository";
-
-/*===== Token =====*/
-/**
- * Whether `token` is the wall screen's key. An empty `expected` (no `TV_TOKEN`) accepts nothing: `/tv` is off. Compared
- * in constant time, so the answer's timing doesn't give the key away a character at a time.
- */
-export function isTvToken({ token, expected }: { token: string; expected: string }): boolean {
-  if (expected === "") return false;
-  const given = Buffer.from(token);
-  const wanted = Buffer.from(expected);
-  return given.length === wanted.length && timingSafeEqual(given, wanted);
-}
 
 /*===== View =====*/
 /** Every building's map, in the campus order, the collector's status, the last hour's traffic and the latest events. */

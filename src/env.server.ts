@@ -74,12 +74,6 @@ const envSchema = z.object({
   // Encrypts the notification channels' settings (bot tokens, webhook URLs) in the database (PLAN.md 3.6). Changing it
   // makes every saved channel unreadable: enter them again. The collector doesn't send notifications, so it runs without.
   NOTIFY_SECRET_KEY: isCollector ? z.string().default("") : z.string().min(32),
-  // The read-only key in the wall screen's link (`/tv?token=…`, PLAN.md 3.7). Empty turns `/tv` off; changing it
-  // revokes every link handed out. Letters, digits and `-._~`, so it fits in a URL as it is.
-  TV_TOKEN: z
-    .string()
-    .regex(/^([A-Za-z0-9._~-]{32,})?$/, "empty, or at least 32 letters, digits or -._~")
-    .default(""),
 });
 
 /*===== Validation =====*/
