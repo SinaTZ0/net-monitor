@@ -175,8 +175,10 @@ export function DeviceNode({ id, data, width, selected }: NodeProps<DeviceNodeTy
           >
             {body}
           </button>
-          {/* `nodrag`: React Flow would take the press for a pan and swallow it (`noPanClassName` in `BuildingMap`). */}
-          <DeviceMenu device={device} state={menu} triggerClassName="nodrag -ms-1.5 shrink-0" />
+          {/* `nopan`: React Flow would take the press for a pan and swallow it, and the menu opens on the press. Not
+              `noPanClassName="nodrag"` on the canvas: React Flow puts that class on every draggable node, and
+              `nodrag` then stops each one from being dragged. */}
+          <DeviceMenu device={device} state={menu} triggerClassName="nodrag nopan -ms-1.5 shrink-0" />
         </div>
       ) : (
         <button

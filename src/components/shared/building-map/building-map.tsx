@@ -446,10 +446,6 @@ export function BuildingMapCanvas({
             nodesFocusable={false}
             edgesFocusable={false}
             panOnDrag={!kiosk}
-            // One opt-out class for both: what isn't dragged (a button in a node: a device's ⋮, a floor's name, an
-            // uplink cap) doesn't start a pan either. A pan swallowed the press, and the ⋮ menu, which opens on it,
-            // never opened from a pointer.
-            noPanClassName="nodrag"
             zoomOnScroll={!kiosk}
             fitView
             fitViewOptions={FIT_VIEW}
